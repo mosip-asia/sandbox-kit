@@ -1,6 +1,6 @@
 # Third-party material
 
-The kit itself is licensed under the [Apache License 2.0](LICENSE). The files below come from other projects and keep their own terms. Their exact bytes are pinned by SHA-256 in the manifests next to them (`terraform/upstream/*/source-manifest.json` and the `*.json` records in `terraform/upstream/`).
+The kit itself is licensed under the [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0). The files below come from other projects and keep their own terms. Their exact bytes are pinned by SHA-256 in the manifests next to them (`terraform/upstream/*/source-manifest.json` and the `*.json` records in `terraform/upstream/`).
 
 | Files | Source | Pinned commit or version | Licence |
 |---|---|---|---|
