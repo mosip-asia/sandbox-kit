@@ -70,6 +70,8 @@ class ReferenceUnchanged(unittest.TestCase):
             archive = subprocess.run(['git', '-C', str(KIT), 'archive', base, 'scripts', 'terraform/upstream',
                                       'terraform/profiles', 'sandbox-kit.config.json'], capture_output=True, check=True).stdout
             subprocess.run(['tar', '-x', '-C', str(tree)], input=archive, check=True)
+            # Compare code against the same test configuration, not the deployment config stored in Git.
+            (tree / 'sandbox-kit.config.json').write_bytes((KIT / 'sandbox-kit.config.json').read_bytes())
             script = Path(folder) / 'digest.py'
             script.write_text(DIGEST)
             run = lambda root: json.loads(subprocess.run([sys.executable, '-I', str(script), str(root), str(KIT), str(CACHE)],

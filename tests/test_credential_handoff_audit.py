@@ -51,11 +51,7 @@ class HandoffAuditTests(unittest.TestCase):
         text = (WORKFLOWS / 'sandbox-kit-orchestrator.yml').read_text()
         inputs = text[text.index('workflow_dispatch:'):text.index('\njobs:')]
         names = re.findall(r'^      ([a-z_]+):\n        description', inputs, re.M)
-        # `diagnostic` is a fixed choice (none or network), so it cannot carry a path, a credential or any other value.
-        self.assertTrue(set(names) <= {'operation', 'environment', 'lifecycle_scope', 'chain_id', 'esignet', 'esignet_enabled', 'diagnostic', 'confirm'}, names)
-        diagnostic = inputs[inputs.index('      diagnostic:'):]
-        self.assertIn('type: choice', diagnostic.split('\npermissions:')[0])
-        self.assertEqual(re.findall(r'^          - (\w+)$', diagnostic.split('\npermissions:')[0], re.M), ['none', 'network'])
+        self.assertEqual(set(names), {'operation', 'environment', 'confirm'})
         self.assertFalse([n for n in names if re.search(r'path|file|tfvars|credential|secret|key', n)])
 
 

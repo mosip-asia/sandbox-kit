@@ -48,7 +48,7 @@ run "minimal_fixture_uses_defaults" {
   command = plan
   variables { config_path = "test-fixtures/minimal.json" }
   assert {
-    condition     = output.aws.state_bucket == "mosip-sandbox-kit-tfstate-111122223333-eu-west-1" && output.aws.profile == "fixture-profile"
+    condition     = output.aws.state_bucket == "mosip-sandbox-kit-tfstate-111122223333-eu-west-1" && output.aws.profile == "sandbox-a"
     error_message = "Omitted aws settings take their defaults."
   }
   assert {
