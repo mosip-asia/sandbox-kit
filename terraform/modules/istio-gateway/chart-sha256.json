@@ -1,0 +1,9 @@
+{
+  ".gitignore": "7d272f2950aeaef8713f575b30bcf2f593e02ab41846c0941b90bc82b3fdea37",
+  "Chart.yaml": "70fb71382943a3286719062b7d005250a1e4cc3a2e0b059839dc4473cc0ac381",
+  "templates/authpolicies.yaml": "38aef4cd01ee3f0318a1a4389228b83c8fc14d7e1e47d2d108e657f5152a6b65",
+  "templates/gateway-internal.yaml": "f288f8c6cd5c7f418200154eec1c0fed70c80ab0f949e096c03f551888f8b59b",
+  "templates/gateway-public.yaml": "c2acf8db141d3577d3cf71bc24e8b1514c450d713f85f610cef9353283a296ad",
+  "templates/proxy-protocol.yaml": "848ab5313cd26ae4724624917d98e13eb7e166960426d3b65a8597699926d843",
+  "values.yaml": "8994d1846ef385fd845d031d282907af45372b089de4e56826bd58a21e3e8f08"
+}

@@ -1,0 +1,10 @@
+{
+  "schema_version": 1,
+  "dns": { "dns_suffix": "labs.example.invalid" },
+  "aws": { "account_id": "111122223333", "region": "eu-west-1" },
+  "github": { "repository": "other-org/other-kit" },
+  "capacity": { "vcpu_quota": 96 },
+  "environments": {
+    "fork-ref": { "profile": "rdi-reference", "size": "full" }
+  }
+}

@@ -1,0 +1,223 @@
+name: Sandbox Kit unattended chain
+run-name: Unattended chain | ${{ inputs.environment }} | ${{ inputs.lifecycle_scope }}
+
+'on':
+  workflow_call:
+    inputs:
+      environment:
+        required: true
+        type: string
+      lifecycle_scope:
+        required: true
+        type: string
+      authorization_id:
+        required: true
+        type: string
+      hold_days:
+        description: Development and selection-profile holds only; the hold the authorization was issued for. Empty for every normal run
+        required: false
+        type: string
+        default: ""
+    outputs:
+      chain_id:
+        description: Chain ID created by the caller-authorized start
+        value: ${{ jobs.start.outputs.chain_id }}
+      deployment_generation:
+        description: Deployment generation created by the chain start
+        value: ${{ jobs.start.outputs.deployment_generation }}
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  authorize:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      authorization_id: ${{ steps.persist.outputs.authorization_id || steps.inherited.outputs.authorization_id }}
+    env:
+      KIT_ENVIRONMENT: ${{ inputs.environment }}
+      KIT_LIFECYCLE_SCOPE: ${{ inputs.lifecycle_scope }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: ./.github/actions/verify-authorized-actor
+      - name: Resolve registered AWS identity
+        if: inputs.authorization_id == ''
+        id: scope
+        shell: bash
+        run: |
+          python3 - <<'PYCODE'
+          import os, sys
+          sys.path.insert(0, 'scripts/implementation')
+          import kit_environments as ke
+          config = ke.load()
+          environment = os.environ['KIT_ENVIRONMENT']
+          if (ke.check(config, only_environment=environment) or
+              environment not in config['environments'] or
+              os.environ.get('GITHUB_REPOSITORY') != config['github']['repository'] or
+              os.environ.get('GITHUB_REF') != 'refs/heads/' + config['github']['branch']):
+              raise ValueError('Invalid registered scope')
+          with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as output:
+              output.write('role=' + ke.identifiers(environment, config)['role_arn'] + '\n')
+              output.write('region=' + config['aws']['region'] + '\n')
+          PYCODE
+      - name: Obtain scoped AWS credentials
+        if: inputs.authorization_id == ''
+        uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd
+        with:
+          role-to-assume: ${{ steps.scope.outputs.role }}
+          aws-region: ${{ steps.scope.outputs.region }}
+          role-session-name: chain-authorize
+      - name: Persist the initial authorization
+        if: inputs.authorization_id == ''
+        id: persist
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 scripts/operations/chain_authorization_dispatch.py --environment "$KIT_ENVIRONMENT" --lifecycle-scope "$KIT_LIFECYCLE_SCOPE"
+      - name: Inherit the authorization from the browser workflow
+        id: inherited
+        if: inputs.authorization_id != ''
+        env:
+          KIT_AUTHORIZATION_ID: ${{ inputs.authorization_id }}
+        run: echo "authorization_id=$KIT_AUTHORIZATION_ID" >> "$GITHUB_OUTPUT"
+
+  preflight:
+    needs: authorize
+    uses: ./.github/workflows/sandbox-kit-chain-preflight.yml
+    with:
+      environment: ${{ inputs.environment }}
+      authorization_id: ${{ needs.authorize.outputs.authorization_id }}
+      hold_days: ${{ inputs.hold_days }}
+      lifecycle_scope: ${{ inputs.lifecycle_scope }}
+    secrets: inherit
+
+  start:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    needs: [authorize, preflight]
+    # One repository has one deployment: checking the other environments and taking ownership happen one run at a time across every starting workflow. GitHub keeps
+    # one waiting job per group; a further simultaneous start is cancelled here, before it owns anything.
+    concurrency:
+      group: sandbox-kit-acquire-${{ github.repository }}
+      cancel-in-progress: false
+    outputs:
+      chain_id: ${{ steps.chain.outputs.chain_id }}
+      deployment_generation: ${{ steps.chain.outputs.deployment_generation }}
+    env:
+      KIT_ENVIRONMENT: ${{ inputs.environment }}
+      KIT_LIFECYCLE_SCOPE: ${{ inputs.lifecycle_scope }}
+      KIT_AUTHORIZATION_ID: ${{ needs.authorize.outputs.authorization_id }}
+      KIT_DEV_HOLD_DAYS: ${{ inputs.hold_days }}
+      KIT_DEV_RECOVERY_LIMIT: ${{ inputs.hold_days && '4' || '' }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: ./.github/actions/verify-authorized-actor
+      - name: Resolve registered AWS identity
+        id: scope
+        shell: bash
+        run: |
+          python3 - <<'PYCODE'
+          import os, sys
+          sys.path.insert(0, 'scripts/implementation')
+          import kit_environments as ke
+          config = ke.load()
+          environment = os.environ['KIT_ENVIRONMENT']
+          if (ke.check(config, only_environment=environment) or
+              environment not in config['environments'] or
+              os.environ.get('GITHUB_REPOSITORY') != config['github']['repository'] or
+              os.environ.get('GITHUB_REF') != 'refs/heads/' + config['github']['branch']):
+              raise ValueError('Invalid registered scope')
+          with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as output:
+              output.write('role=' + ke.identifiers(environment, config)['role_arn'] + '\n')
+              output.write('region=' + config['aws']['region'] + '\n')
+          PYCODE
+      - name: Obtain scoped AWS credentials
+        uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd
+        with:
+          role-to-assume: ${{ steps.scope.outputs.role }}
+          aws-region: ${{ steps.scope.outputs.region }}
+          role-session-name: chain-start
+      - name: Refuse a second deployment, then take chain ownership and create durable state
+        id: chain
+        shell: bash
+        run: python3 scripts/operations/chain_start.py --environment "$KIT_ENVIRONMENT" --lifecycle-scope "$KIT_LIFECYCLE_SCOPE" --authorization-id "$KIT_AUTHORIZATION_ID"
+
+  credentials:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    needs: [authorize, start]
+    env:
+      KIT_ENVIRONMENT: ${{ inputs.environment }}
+      KIT_LIFECYCLE_SCOPE: ${{ inputs.lifecycle_scope }}
+      KIT_AUTHORIZATION_ID: ${{ needs.authorize.outputs.authorization_id }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: ./.github/actions/verify-authorized-actor
+      - name: Resolve registered AWS identity
+        id: scope
+        shell: bash
+        run: |
+          python3 - <<'PYCODE'
+          import os, sys
+          sys.path.insert(0, 'scripts/implementation')
+          import kit_environments as ke
+          config = ke.load()
+          environment = os.environ['KIT_ENVIRONMENT']
+          if (ke.check(config, only_environment=environment) or
+              environment not in config['environments'] or
+              os.environ.get('GITHUB_REPOSITORY') != config['github']['repository'] or
+              os.environ.get('GITHUB_REF') != 'refs/heads/' + config['github']['branch']):
+              raise ValueError('Invalid registered scope')
+          with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as output:
+              output.write('role=' + ke.identifiers(environment, config)['role_arn'] + '\n')
+              output.write('region=' + config['aws']['region'] + '\n')
+          PYCODE
+      - name: Obtain scoped AWS credentials
+        uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd
+        with:
+          role-to-assume: ${{ steps.scope.outputs.role }}
+          aws-region: ${{ steps.scope.outputs.region }}
+          role-session-name: chain-credentials
+      - name: Generate and retain the generation credentials
+        shell: bash
+        run: python3 scripts/operations/chain_credentials.py --environment "$KIT_ENVIRONMENT" --authorization-id "$KIT_AUTHORIZATION_ID"
+
+  stop-until-ready:
+    needs: [authorize, preflight, start, credentials]
+    if: always() && inputs.authorization_id == ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/verify-authorized-actor
+      - name: Explain preflight-only status
+        shell: bash
+        env:
+          PREFLIGHT_RESULT: ${{ needs.preflight.result }}
+          START_RESULT: ${{ needs.start.result }}
+          CREDENTIALS_RESULT: ${{ needs.credentials.result }}
+          ENVIRONMENT: ${{ inputs.environment }}
+          LIFECYCLE_SCOPE: ${{ inputs.lifecycle_scope }}
+          AUTHORIZATION_ID: ${{ needs.authorize.outputs.authorization_id }}
+        run: |
+          {
+            printf '%s\n' '## Unattended chain stopped after preflight' ''
+            printf '%s\n' "Environment: ${ENVIRONMENT}" "Requested lifecycle scope: ${LIFECYCLE_SCOPE}" "Preflight result: ${PREFLIGHT_RESULT}" "Chain start result: ${START_RESULT}" "Credentials result: ${CREDENTIALS_RESULT}" ''
+            if [[ -n "${AUTHORIZATION_ID}" ]]; then printf '%s\n' "Initial authorization: ${AUTHORIZATION_ID}" ''; fi
+            printf '%s\n' 'No plans were created and no stage was dispatched or applied.'
+            printf '%s\n' 'The authorization is persisted, but the chain remains unavailable until runner-side stage execution is implemented and every preflight check passes.'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit 1

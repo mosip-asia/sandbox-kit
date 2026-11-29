@@ -1,0 +1,132 @@
+{
+  "resources": [
+    {
+      "apiVersion": "v1",
+      "data": {
+        "s3-region": "",
+        "s3-user-key": "fixture-user"
+      },
+      "kind": "ConfigMap",
+      "metadata": {
+        "labels": {
+          "created-by-sandbox-kit": "true",
+          "sandbox-kit-environment": "hackathon-small-sandbox-kit"
+        },
+        "name": "s3",
+        "namespace": "s3"
+      }
+    },
+    {
+      "apiVersion": "v1",
+      "data": {
+        "s3-pretext-value": "",
+        "s3-user-secret": "Zml4dHVyZS1maXh0dXJlLWZpeHR1cmUtZml4dHVyZS1maXh0dXJlLWZpeHR1cmUtZml4dHVyZS1maXh0dXJlLQ=="
+      },
+      "kind": "Secret",
+      "metadata": {
+        "labels": {
+          "created-by-sandbox-kit": "true",
+          "sandbox-kit-environment": "hackathon-small-sandbox-kit"
+        },
+        "name": "s3",
+        "namespace": "s3"
+      },
+      "type": "Opaque"
+    },
+    {
+      "apiVersion": "v1",
+      "data": {
+        "admin-captcha-secret-key": "",
+        "admin-captcha-site-key": "",
+        "prereg-captcha-secret-key": "",
+        "prereg-captcha-site-key": "",
+        "resident-captcha-secret-key": "",
+        "resident-captcha-site-key": ""
+      },
+      "kind": "Secret",
+      "metadata": {
+        "labels": {
+          "created-by-sandbox-kit": "true",
+          "sandbox-kit-environment": "hackathon-small-sandbox-kit"
+        },
+        "name": "mosip-captcha",
+        "namespace": "captcha"
+      },
+      "type": "Opaque"
+    },
+    {
+      "apiVersion": "v1",
+      "data": {
+        "installation-domain": "hackathon-small.sandbox.fixture.invalid",
+        "installation-name": "hackathon-small.sandbox.fixture.invalid",
+        "is_glowroot_env": "absent",
+        "mosip-activemq-host": "activemq.hackathon-small.sandbox.fixture.invalid",
+        "mosip-admin-host": "admin.hackathon-small.sandbox.fixture.invalid",
+        "mosip-api-host": "api.hackathon-small.sandbox.fixture.invalid",
+        "mosip-api-internal-host": "api-internal.hackathon-small.sandbox.fixture.invalid",
+        "mosip-compliance-host": "compliance.hackathon-small.sandbox.fixture.invalid",
+        "mosip-esignet-host": "esignet.hackathon-small.sandbox.fixture.invalid",
+        "mosip-iam-external-host": "iam.hackathon-small.sandbox.fixture.invalid",
+        "mosip-kafka-host": "kafka.hackathon-small.sandbox.fixture.invalid",
+        "mosip-kibana-host": "kibana.hackathon-small.sandbox.fixture.invalid",
+        "mosip-minio-host": "minio.hackathon-small.sandbox.fixture.invalid",
+        "mosip-pmp-host": "pmp.hackathon-small.sandbox.fixture.invalid",
+        "mosip-pmp-revamp-ui-host": "pmp-revamp.hackathon-small.sandbox.fixture.invalid",
+        "mosip-postgres-host": "postgres.hackathon-small.sandbox.fixture.invalid",
+        "mosip-prereg-host": "prereg.hackathon-small.sandbox.fixture.invalid",
+        "mosip-regclient-host": "regclient.hackathon-small.sandbox.fixture.invalid",
+        "mosip-resident-host": "resident.hackathon-small.sandbox.fixture.invalid",
+        "mosip-signup-host": "signup.hackathon-small.sandbox.fixture.invalid",
+        "mosip-smtp-host": "smtp.hackathon-small.sandbox.fixture.invalid",
+        "mosip-version": "hackathon-small"
+      },
+      "kind": "ConfigMap",
+      "metadata": {
+        "labels": {
+          "created-by-sandbox-kit": "true",
+          "sandbox-kit-environment": "hackathon-small-sandbox-kit"
+        },
+        "name": "global",
+        "namespace": "landing-page"
+      }
+    },
+    {
+      "apiVersion": "v1",
+      "data": {
+        "sms-host": "mock-smtp.mock-smtp",
+        "sms-port": "8080",
+        "sms-username": "",
+        "smtp-host": "mock-smtp.mock-smtp",
+        "smtp-port": "8025",
+        "smtp-username": ""
+      },
+      "kind": "ConfigMap",
+      "metadata": {
+        "labels": {
+          "created-by-sandbox-kit": "true",
+          "sandbox-kit-environment": "hackathon-small-sandbox-kit"
+        },
+        "name": "msg-gateway",
+        "namespace": "msg-gateways"
+      }
+    },
+    {
+      "apiVersion": "v1",
+      "data": {
+        "sms-authkey": "YXV0aGtleQ==",
+        "sms-secret": "Jyc=",
+        "smtp-secret": "Jyc="
+      },
+      "kind": "Secret",
+      "metadata": {
+        "labels": {
+          "created-by-sandbox-kit": "true",
+          "sandbox-kit-environment": "hackathon-small-sandbox-kit"
+        },
+        "name": "msg-gateway",
+        "namespace": "msg-gateways"
+      },
+      "type": "Opaque"
+    }
+  ]
+}

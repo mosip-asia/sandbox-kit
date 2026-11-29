@@ -1,0 +1,108 @@
+{
+  "schema_version": 1,
+  "note": "Registered Kit environments, naming, DNS, TLS, options, shared base and non-secret AWS/GitHub scope (D6, D1, D4, D9). Read by scripts/implementation/kit_environments.py, scripts/implementation/kit_machines.py and terraform/modules/kit-environments. Secrets never belong here. A network section and protected credential references can be added in the planned single fork configuration file.",
+  "allow_sensitive_debug_logs": false,
+  "dns": {
+    "dns_suffix": "sandbox.fixture.invalid",
+    "hosted_zone_id": "ZEXAMPLE12345"
+  },
+  "aws": {
+    "account_id": "999900001111",
+    "region": "ap-south-1",
+    "state_bucket": "mosip-sandbox-kit-tfstate-999900001111-ap-south-1",
+    "store_reader_roles": [
+      "OrganizationAccountAccessRole"
+    ],
+    "profile": "fixture-profile"
+  },
+  "github": {
+    "repository": "mosip-asia/sandbox-kit"
+  },
+  "access": {
+    "private_probe_ip": "10.0.1.4",
+    "personal_vpn_expiry_hours": 24
+  },
+  "network": {
+    "availability_zones": [
+      "ap-south-1a",
+      "ap-south-1b"
+    ],
+    "network_cidr": "10.0.0.0/16",
+    "public_subnet_cidrs": [
+      "10.0.1.0/24",
+      "10.0.2.0/24"
+    ],
+    "private_subnet_cidrs": [
+      "10.0.3.0/24",
+      "10.0.4.0/24"
+    ],
+    "vpn_cidr": "10.200.0.0/24",
+    "udp_port": 51820,
+    "mtu": 1330,
+    "egress": {
+      "enabled": true,
+      "public_subnet_index": 0
+    }
+  },
+  "shared_base": {
+    "id": "sandboxkit",
+    "vms": {
+      "wireguard": {
+        "count": 1,
+        "roles": [
+          "wireguard"
+        ],
+        "instance_type": "t3a.medium",
+        "root_disk_gib": 64,
+        "data_disks": {}
+      }
+    }
+  },
+  "capacity": {
+    "vcpu_quota": 96,
+    "basis": "AWS Running On-Demand Standard instances vCPU quota for the account and region, as recorded in the 21 October 2026 quota review. Confirm it read-only before a run."
+  },
+  "environments": {
+    "sandboxkit": {
+      "profile": "rdi-reference",
+      "size": "full",
+      "status": "the deployed reference environment",
+      "tls": {
+        "mode": "provided"
+      },
+      "esignet": {
+        "captcha": false
+      },
+      "mosip_captcha": false,
+      "optional_groups": {
+        "esignet": false
+      },
+      "tags": {
+        "Purpose": "student-reference"
+      },
+      "dns_records": true
+    },
+    "hackathon-small": {
+      "profile": "hackathon",
+      "size": "small",
+      "status": "selected for R0; AWS registration pending",
+      "tls": {
+        "mode": "provided"
+      },
+      "esignet": {
+        "captcha": false
+      },
+      "optional_groups": {
+        "otp": true,
+        "esignet": false
+      },
+      "tags": {
+        "Purpose": "hackathon-training"
+      },
+      "dns_records": true
+    }
+  },
+  "compute": {
+    "ami_id": "ami-00000000000000001"
+  }
+}

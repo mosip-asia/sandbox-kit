@@ -1,0 +1,158 @@
+name: Sandbox Kit application update
+run-name: Application update | ${{ inputs.operation }} | ${{ inputs.environment }}
+
+# Updates the pinned register-id application on a retained RDI environment.
+# The operator supplies an immutable image digest from the pinned image repository.
+# It does not redeploy the MOSIP infrastructure.
+'on':
+  workflow_dispatch:
+    inputs:
+      operation:
+        description: Select an application operation.
+        required: true
+        type: choice
+        default: check
+        options:
+          - check
+          - deploy
+          - rollback
+          - status
+      environment:
+        description: RDI environment ID.
+        required: true
+        type: string
+      chain_id:
+        description: Current chain ID from lifecycle status.
+        required: true
+        type: string
+      image_digest:
+        description: Optional image digest; leave blank for the pinned image.
+        required: false
+        type: string
+
+permissions:
+  contents: read
+  actions: read
+  id-token: write
+
+# Check active lifecycle runs before joining the shared WireGuard queue.
+jobs:
+  precheck:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/verify-authorized-actor
+      - name: Refuse while a deployment or update is running
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/operations/app_run_precheck.py
+  application:
+    needs: precheck
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    concurrency:
+      group: sandbox-kit-wireguard-${{ github.repository }}
+      cancel-in-progress: false
+      queue: max
+    env:
+      ENVIRONMENT: ${{ inputs.environment }}
+      CHAIN_ID: ${{ inputs.chain_id }}
+      OPERATION: ${{ inputs.operation }}
+      IMAGE_DIGEST: ${{ inputs.image_digest }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/verify-authorized-actor
+      - name: Validate registered scope before AWS authentication
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$CHAIN_ID" =~ ^chain-[0-9]{6,20}$ && "$OPERATION" =~ ^(check|deploy|rollback|status)$ ]]
+          [[ -z "$IMAGE_DIGEST" || "$IMAGE_DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]
+          python3 scripts/operations/export_kit_scope.py --environment "$ENVIRONMENT" --prefix ''
+      - uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd
+        with:
+          role-to-assume: ${{ env.ROLE }}
+          aws-region: ${{ env.REGION }}
+          role-duration-seconds: 3600
+      - name: Refuse a paused or busy environment before connecting
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/operations/app_run_precheck.py --environment "$ENVIRONMENT" --require-running
+      - name: Install the transport dependencies and the pinned Helm and kubectl
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq > /dev/null 2>&1
+          sudo apt-get install -y wireguard-tools > /dev/null 2>&1
+          mkdir -p "$RUNNER_TEMP/application" "$RUNNER_TEMP/helm"
+          read -r URL SHA < <(python3 -c "import json; h = json.load(open('scripts/diagnostics/register-id/source-manifest.json'))['helm']; print(h['url'], h['linux_amd64_sha256'])")
+          curl -fsSL "$URL" -o "$RUNNER_TEMP/helm/helm.tgz"
+          echo "$SHA  $RUNNER_TEMP/helm/helm.tgz" | sha256sum -c - > /dev/null
+          tar -xzf "$RUNNER_TEMP/helm/helm.tgz" -C "$RUNNER_TEMP/helm" linux-amd64/helm
+          read -r URL SHA < <(python3 -c "import json; k = json.load(open('terraform/upstream/kubectl-tool.json')); print(k['url'], k['sha256'])")
+          curl -fsSL "$URL" -o "$RUNNER_TEMP/helm/kubectl"
+          echo "$SHA  $RUNNER_TEMP/helm/kubectl" | sha256sum -c - > /dev/null
+          chmod 700 "$RUNNER_TEMP/helm/kubectl"
+      - name: Connect the private cluster network
+        env:
+          KIT_WIREGUARD_CONFIG: ${{ secrets.KIT_WIREGUARD_CONFIG }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          printf '%s\n' "$KIT_WIREGUARD_CONFIG" > "$RUNNER_TEMP/kit-reference.conf"
+          sudo wg-quick up "$RUNNER_TEMP/kit-reference.conf" > "$RUNNER_TEMP/application/network.log" 2>&1
+      # The environment guard keeps a destroy, pause or verification from running beside a change. Reads (check and status) take no guard.
+      - name: Run the application operation
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          COMMAND=(python3 scripts/diagnostics/app_register_id.py --operation "$OPERATION" --environment "$ENVIRONMENT" --chain-id "$CHAIN_ID" --image-digest "$IMAGE_DIGEST"
+            --helm "$RUNNER_TEMP/helm/linux-amd64/helm" --kubectl "$RUNNER_TEMP/helm/kubectl" --work "$RUNNER_TEMP/application/work")
+          code=0
+          if [[ "$OPERATION" =~ ^(check|status)$ ]]; then
+            "${COMMAND[@]}" > "$RUNNER_TEMP/application/result.json" || code=$?
+          else
+            python3 scripts/operations/with_guard.py --oidc-role-arn "$ROLE" --account "$ACCOUNT" --region "$REGION" --bucket "$BUCKET" --scope environment --identity "$ENVIRONMENT" -- \
+              "${COMMAND[@]}" > "$RUNNER_TEMP/application/result.json" || code=$?
+          fi
+          # Application response fields and cluster object metadata are untrusted. Do not
+          # copy them to a public Actions log or summary, even on failure.
+          RESULT_FILE="$RUNNER_TEMP/application/result.json" python3 - <<'PYCODE'
+          import json, os
+          allowed = {'ready', 'deployed', 'rolled_back', 'reported', 'failed',
+                     'applied_but_not_healthy', 'rolled_back_but_not_healthy'}
+          try:
+              with open(os.environ['RESULT_FILE'], encoding='utf-8') as stream:
+                  text = stream.read()
+              result = None
+              # The guard can print a fixed status line before the JSON.
+              for index, char in enumerate(text):
+                  if char == '{':
+                      try:
+                          parsed, _ = json.JSONDecoder().raw_decode(text[index:])
+                      except ValueError:
+                          continue
+                      if isinstance(parsed, dict) and 'result' in parsed:
+                          result = parsed['result']
+                          break
+          except OSError:
+              result = None
+          result = result if isinstance(result, str) and result in allowed else 'unavailable'
+          print('Application update result: ' + result)
+          with open(os.environ['GITHUB_STEP_SUMMARY'], 'a', encoding='utf-8') as summary:
+              summary.write('## Application update\n\nResult: **' + result + '**.\n')
+          PYCODE
+          exit "$code"
+      - name: Disconnect and remove temporary secrets
+        if: always()
+        shell: bash
+        run: |
+          if sudo test -f "$RUNNER_TEMP/kit-reference.conf"; then sudo wg-quick down "$RUNNER_TEMP/kit-reference.conf" > /dev/null 2>&1 || true; fi
+          rm -rf "$RUNNER_TEMP/kit-reference.conf" "$RUNNER_TEMP/application/work"

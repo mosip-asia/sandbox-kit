@@ -1,0 +1,100 @@
+{
+  "schema_version": 1,
+  "profile": "rdi-reference",
+  "note": "The reference machine groups, one fixed layout (size full). Copied from the reviewed protected machine inputs of 21 October 2026 (no secret fields); the protected inputs stay the deployment source. Used for capacity planning (D9) and as the model for selection-profile layouts.",
+  "sizes": {
+    "full": {
+      "groups": {
+        "main-control": {
+          "count": 3,
+          "roles": [
+            "control-plane",
+            "etcd",
+            "worker"
+          ],
+          "instance_type": "t3a.2xlarge",
+          "root_disk_gib": 64,
+          "data_disks": {}
+        },
+        "main-etcd": {
+          "count": 3,
+          "roles": [
+            "etcd",
+            "worker"
+          ],
+          "instance_type": "t3a.2xlarge",
+          "root_disk_gib": 64,
+          "data_disks": {}
+        },
+        "main-support": {
+          "count": 1,
+          "roles": [
+            "activemq-storage",
+            "nfs",
+            "nginx",
+            "postgresql"
+          ],
+          "instance_type": "t3a.2xlarge",
+          "root_disk_gib": 24,
+          "data_disks": {
+            "activemq": {
+              "encrypted": true,
+              "retain_on_pause": true,
+              "size_gib": 30,
+              "type": "gp3"
+            },
+            "nfs": {
+              "encrypted": true,
+              "retain_on_pause": true,
+              "size_gib": 300,
+              "type": "gp3"
+            },
+            "postgres": {
+              "encrypted": true,
+              "retain_on_pause": true,
+              "size_gib": 200,
+              "type": "gp3"
+            }
+          }
+        },
+        "main-worker": {
+          "count": 2,
+          "roles": [
+            "worker"
+          ],
+          "instance_type": "t3a.2xlarge",
+          "root_disk_gib": 64,
+          "data_disks": {}
+        },
+        "observ-control": {
+          "count": 1,
+          "roles": [
+            "observ-control-plane",
+            "observ-etcd",
+            "observ-worker"
+          ],
+          "instance_type": "t3a.2xlarge",
+          "root_disk_gib": 32,
+          "data_disks": {}
+        },
+        "observ-support": {
+          "count": 1,
+          "roles": [
+            "observ-nfs",
+            "observ-nginx"
+          ],
+          "instance_type": "t3a.large",
+          "root_disk_gib": 24,
+          "data_disks": {
+            "nfs": {
+              "encrypted": true,
+              "retain_on_pause": true,
+              "size_gib": 64,
+              "type": "gp3"
+            }
+          }
+        }
+      }
+    }
+  }
+}

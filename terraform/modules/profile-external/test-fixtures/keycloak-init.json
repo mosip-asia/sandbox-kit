@@ -1,0 +1,129 @@
+{
+  "sets": {
+    "keycloak.realms.mosip.realm_config.attributes.frontendUrl": "https://iam.hackathon-small.sandbox.fixture.invalid/auth",
+    "keycloak.realms.mosip.realm_config.smtpServer.auth": "false",
+    "keycloak.realms.mosip.realm_config.smtpServer.from": "mosipqa@gmail.com",
+    "keycloak.realms.mosip.realm_config.smtpServer.host": "smtp.gmail.com",
+    "keycloak.realms.mosip.realm_config.smtpServer.port": "465",
+    "keycloak.realms.mosip.realm_config.smtpServer.ssl": "true",
+    "keycloak.realms.mosip.realm_config.smtpServer.starttls": "false",
+    "keycloakExternalHost": "iam.hackathon-small.sandbox.fixture.invalid",
+    "keycloakInternalHost": "keycloak.keycloak"
+  },
+  "values": {
+    "clientSecrets": [
+      {
+        "name": "mosip_abis_client_secret",
+        "secret": "fixture-mosip_abis_client_secret----------------------------------------"
+      },
+      {
+        "name": "mosip_admin_client_secret",
+        "secret": "fixture-mosip_admin_client_secret----------------------------------------"
+      },
+      {
+        "name": "mosip_admin_services_client_secret",
+        "secret": "fixture-mosip_admin_services_client_secret----------------------------------------"
+      },
+      {
+        "name": "mosip_auth_client_secret",
+        "secret": "fixture-mosip_auth_client_secret----------------------------------------"
+      },
+      {
+        "name": "mosip_crereq_client_secret",
+        "secret": "fixture-mosip_crereq_client_secret----------------------------------------"
+      },
+      {
+        "name": "mosip_creser_client_secret",
+        "secret": "fixture-mosip_creser_client_secret----------------------------------------"
+      },
+      {
+        "name": "mosip_creser_idpass_client_secret",
+        "secret": "fixture-mosip_creser_idpass_client_secret----------------------------------------"
+      },
+      {
+        "name": "mosip_datsha_client_secret",
+        "secret": "fixture-mosip_datsha_client_secret----------------------------------------"
+      },
+      {
+        "name": "mosip_deployment_client_secret",
+        "secret": "fixture-mosip_deployment_client_secret----------------------------------------"
+      },
+      {
+        "name": "mosip_digitalcard_client_secret",
+        "secret": "fixture-mosip_digitalcard_client_secret----------------------------------------"
+      },
+      {
+        "name": "mosip_hotlist_client_secret",
+        "secret": "fixture-mosip_hotlist_client_secret----------------------------------------"
+      },
+      {
+        "name": "mosip_ida_client_secret",
+        "secret": "fixture-mosip_ida_client_secret----------------------------------------"
+      },
+      {
+        "name": "mosip_idrepo_client_secret",
+        "secret": "fixture-mosip_idrepo_client_secret----------------------------------------"
+      },
+      {
+        "name": "mosip_misp_client_secret",
+        "secret": "fixture-mosip_misp_client_secret----------------------------------------"
+      },
+      {
+        "name": "mosip_pms_client_secret",
+        "secret": "fixture-mosip_pms_client_secret----------------------------------------"
+      },
+      {
+        "name": "mosip_policymanager_client_secret",
+        "secret": "fixture-mosip_policymanager_client_secret----------------------------------------"
+      },
+      {
+        "name": "mosip_prereg_client_secret",
+        "secret": "fixture-mosip_prereg_client_secret----------------------------------------"
+      },
+      {
+        "name": "mosip_reg_client_secret",
+        "secret": "fixture-mosip_reg_client_secret----------------------------------------"
+      },
+      {
+        "name": "mosip_regproc_client_secret",
+        "secret": "fixture-mosip_regproc_client_secret----------------------------------------"
+      },
+      {
+        "name": "mosip_resident_client_secret",
+        "secret": "fixture-mosip_resident_client_secret----------------------------------------"
+      },
+      {
+        "name": "mosip_syncdata_client_secret",
+        "secret": "fixture-mosip_syncdata_client_secret----------------------------------------"
+      },
+      {
+        "name": "mosip_testrig_client_secret",
+        "secret": "fixture-mosip_testrig_client_secret----------------------------------------"
+      },
+      {
+        "name": "mpartner_default_auth_secret",
+        "secret": "fixture-mpartner_default_auth_secret----------------------------------------"
+      },
+      {
+        "name": "mpartner_default_digitalcard_secret",
+        "secret": "fixture-mpartner_default_digitalcard_secret----------------------------------------"
+      },
+      {
+        "name": "mpartner_default_mobile_secret",
+        "secret": "fixture-mpartner_default_mobile_secret----------------------------------------"
+      },
+      {
+        "name": "mpartner_default_opencrvs_secret",
+        "secret": "fixture-mpartner_default_opencrvs_secret----------------------------------------"
+      },
+      {
+        "name": "mpartner_default_print_secret",
+        "secret": "fixture-mpartner_default_print_secret----------------------------------------"
+      },
+      {
+        "name": "mpartner_default_template_secret",
+        "secret": "fixture-mpartner_default_template_secret----------------------------------------"
+      }
+    ]
+  }
+}

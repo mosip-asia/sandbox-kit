@@ -1,0 +1,139 @@
+name: Sandbox Kit chain preflight
+run-name: Chain preflight | ${{ inputs.environment }}
+
+'on':
+  workflow_call:
+    inputs:
+      environment:
+        required: true
+        type: string
+      authorization_id:
+        required: false
+        type: string
+      lifecycle_scope:
+        required: false
+        type: string
+      hold_days:
+        description: Development and selection-profile holds only; the hold the authorization was issued for, so its longer lifetime is the one checked. Empty for every normal run
+        required: false
+        type: string
+        default: ""
+    secrets:
+      KIT_WIREGUARD_CONFIG:
+        required: false
+      ESIGNET_CAPTCHA_SITE_KEY:
+        required: false
+      ESIGNET_CAPTCHA_SECRET_KEY:
+        required: false
+      MOSIP_CAPTCHA_SITE_KEY:
+        required: false
+      MOSIP_CAPTCHA_SECRET_KEY:
+        required: false
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  preflight:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      KIT_ENVIRONMENT: ${{ inputs.environment }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: ./.github/actions/verify-authorized-actor
+      - name: Check masterdata tools and host dependency manifest before chain start
+        run: python3 scripts/operations/masterdata_source_lock_check.py
+      - name: Resolve registered AWS identity
+        id: scope
+        continue-on-error: true
+        shell: bash
+        run: |
+          python3 - <<'PYCODE'
+          import os, sys
+          sys.path.insert(0, 'scripts/implementation')
+          import kit_environments as ke
+          config = ke.load()
+          environment = os.environ['KIT_ENVIRONMENT']
+          if (ke.check(config) or environment not in config['environments'] or
+              os.environ.get('GITHUB_REPOSITORY') != config['github']['repository'] or
+              os.environ.get('GITHUB_REF') != 'refs/heads/' + config['github']['branch']):
+              raise ValueError('Invalid registered scope')
+          with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as output:
+              output.write('role=' + ke.identifiers(environment, config)['role_arn'] + '\n')
+              output.write('region=' + config['aws']['region'] + '\n')
+          PYCODE
+      - name: Obtain AWS read credentials
+        if: steps.scope.outcome == 'success'
+        continue-on-error: true
+        uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd
+        with:
+          role-to-assume: ${{ steps.scope.outputs.role }}
+          aws-region: ${{ steps.scope.outputs.region }}
+          role-session-name: chain-preflight
+      - name: Check inputs and report incomplete checks
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          KIT_AUTHORIZATION_ID: ${{ inputs.authorization_id || '' }}
+          KIT_LIFECYCLE_SCOPE: ${{ inputs.lifecycle_scope || '' }}
+          KIT_DEV_HOLD_DAYS: ${{ inputs.hold_days || '' }}
+          KIT_DEV_RECOVERY_LIMIT: ${{ inputs.hold_days && '4' || '' }}
+          GH_TOKEN: ${{ github.token }}
+          KIT_WIREGUARD_CONFIG: ${{ secrets.KIT_WIREGUARD_CONFIG }}
+          ESIGNET_CAPTCHA_SITE_KEY: ${{ secrets.ESIGNET_CAPTCHA_SITE_KEY }}
+          ESIGNET_CAPTCHA_SECRET_KEY: ${{ secrets.ESIGNET_CAPTCHA_SECRET_KEY }}
+          MOSIP_CAPTCHA_SITE_KEY: ${{ secrets.MOSIP_CAPTCHA_SITE_KEY }}
+          MOSIP_CAPTCHA_SECRET_KEY: ${{ secrets.MOSIP_CAPTCHA_SECRET_KEY }}
+        run: |
+          set -euo pipefail
+          result=0
+          python3 scripts/operations/orchestrator_preflight.py --environment "$KIT_ENVIRONMENT" > "$RUNNER_TEMP/chain-preflight.json" || result=$?
+          python3 - "$RUNNER_TEMP/chain-preflight.json" <<'PY'
+          import json
+          import os
+          import re
+          import sys
+
+          report = json.loads(open(sys.argv[1], encoding='utf-8').read())
+          checks = report['checks']
+          if not isinstance(checks, dict) or not checks:
+              raise ValueError('Invalid preflight report')
+          rows = []
+          for name, value in sorted(checks.items()):
+              if not re.fullmatch(r'[A-Za-z0-9_]+', name) or not isinstance(value, dict):
+                  raise ValueError('Invalid preflight check')
+              status = value.get('status')
+              if status not in ('passed', 'failed', 'blocked'):
+                  raise ValueError('Invalid preflight status')
+              detail = ''
+              if status == 'blocked':
+                  blocked_by = value.get('blocked_by')
+                  if not isinstance(blocked_by, str) or not re.fullmatch(r'[A-Za-z0-9_]+', blocked_by):
+                      raise ValueError('Invalid blocking check')
+                  detail = 'Blocked by ' + blocked_by
+              elif status == 'failed':
+                  reason = value.get('reason')
+                  if reason not in ('check_failed', 'not_implemented'):
+                      raise ValueError('Invalid failure reason')
+                  detail = reason
+                  code = value.get('code')
+                  if isinstance(code, str) and re.fullmatch(r'[A-Za-z0-9]{1,40}', code):
+                      detail += ' ' + code
+                  diagnostic = value.get('diagnostic')
+                  if isinstance(diagnostic, str) and re.fullmatch(r'managed_types=[A-Za-z0-9_,:=]{1,180}', diagnostic):
+                      detail += ' ' + diagnostic
+              rows.append('| ' + name + ' | ' + status + ' | ' + detail + ' |')
+          text = ('## Chain preflight\n\n'
+                  'Read-only input checks. Unimplemented checks fail or are blocked; this report does not authorize deployment.\n\n'
+                  '| Check | Status | Detail |\n| --- | --- | --- |\n' + '\n'.join(rows) + '\n')
+          with open(os.environ['GITHUB_STEP_SUMMARY'], 'a', encoding='utf-8') as output:
+              output.write(text)
+          print(text)
+          if report.get('passed') is not True or any(row.get('status') != 'passed' for row in checks.values()):
+              sys.exit(1)
+          PY
+          exit "$result"

@@ -1,0 +1,36 @@
+{
+  "resources": [
+    {
+      "apiVersion": "v1",
+      "data": {
+        "activemq-core-port": "61616",
+        "activemq-host": "activemq-excluded.invalid"
+      },
+      "kind": "ConfigMap",
+      "metadata": {
+        "labels": {
+          "created-by-sandbox-kit": "true",
+          "sandbox-kit-environment": "hackathon-small-sandbox-kit"
+        },
+        "name": "activemq-activemq-artemis-share",
+        "namespace": "activemq"
+      }
+    },
+    {
+      "apiVersion": "v1",
+      "data": {
+        "artemis-password": "ZXhjbHVkZWQtYnJva2VyLW5vdC1kZXBsb3llZA=="
+      },
+      "kind": "Secret",
+      "metadata": {
+        "labels": {
+          "created-by-sandbox-kit": "true",
+          "sandbox-kit-environment": "hackathon-small-sandbox-kit"
+        },
+        "name": "activemq-activemq-artemis",
+        "namespace": "activemq"
+      },
+      "type": "Opaque"
+    }
+  ]
+}

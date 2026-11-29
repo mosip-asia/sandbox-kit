@@ -1,0 +1,96 @@
+name: Sandbox Kit personal VPN access
+run-name: VPN access | ${{ inputs.operation }} | ${{ inputs.environment }}
+
+# Personal VPN peers for the websites of one environment. A person creates a WireGuard keypair on their own device and gives only the PUBLIC key. No private key is
+# received, generated, printed or stored. Anyone who may operate the repository may run this for that person.
+'on':
+  workflow_call:
+    inputs:
+      operation: { required: true, type: string }
+      environment: { required: true, type: string }
+      best_effort: { required: false, type: boolean, default: false }
+  workflow_dispatch:
+    inputs:
+      operation:
+        description: Select a VPN peer operation.
+        required: true
+        type: choice
+        default: add
+        options:
+          - add
+          - replace
+          - revoke
+          - revoke-environment
+          - list
+      environment:
+        description: Environment ID from sandbox-kit.config.json.
+        required: true
+        type: string
+      person:
+        description: 'Person label: lowercase letters, digits and hyphens.'
+        required: false
+        type: string
+      device:
+        description: Device label, such as laptop.
+        required: false
+        type: string
+      public_key:
+        description: Device public key for add or replace. NEVER paste a private key.
+        required: false
+        type: string
+
+permissions:
+  contents: read
+  id-token: write
+
+# One change of the gateway's peers at a time (the gateway also locks).
+concurrency:
+  group: sandbox-kit-vpn-${{ github.repository }}
+  cancel-in-progress: false
+
+jobs:
+  vpn_access:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      KIT_OPERATION: ${{ inputs.operation }}
+      KIT_ENVIRONMENT: ${{ inputs.environment }}
+      KIT_PERSON: ${{ inputs.person }}
+      KIT_DEVICE: ${{ inputs.device }}
+      KIT_PUBLIC_KEY: ${{ inputs.public_key }}
+      KIT_BEST_EFFORT: ${{ inputs.best_effort }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: ./.github/actions/verify-authorized-actor
+      - name: Resolve registered AWS identity
+        id: scope
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import os, sys
+          sys.path.insert(0, 'scripts/implementation')
+          import kit_environments as ke
+          config = ke.load()
+          environment = os.environ['KIT_ENVIRONMENT']
+          if (ke.check(config, only_environment=environment) or environment not in config['environments'] or
+              os.environ.get('GITHUB_REPOSITORY') != config['github']['repository'] or
+              os.environ.get('GITHUB_REF') != 'refs/heads/' + config['github']['branch']):
+              raise ValueError('Invalid registered scope')
+          with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as output:
+              output.write('role=' + ke.identifiers(environment, config)['role_arn'] + '\n')
+              output.write('region=' + config['aws']['region'] + '\n')
+          PY
+      - uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd
+        with:
+          role-to-assume: ${{ steps.scope.outputs.role }}
+          aws-region: ${{ steps.scope.outputs.region }}
+          role-session-name: vpn-access
+      - name: Apply the request on the gateway and show the settings
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 scripts/operations/vpn_access.py --operation "$KIT_OPERATION" --environment "$KIT_ENVIRONMENT" $([[ "$KIT_BEST_EFFORT" == true ]] && echo --best-effort)

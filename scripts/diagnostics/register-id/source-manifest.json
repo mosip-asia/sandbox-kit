@@ -1,0 +1,34 @@
+{
+  "schema_version": 1,
+  "source": {
+    "repository": "https://github.com/mosip-asia/dpi-register-id",
+    "commit": "297e751a8b086e35a529dd7846ee4cc3393dc1a2",
+    "path": "helm/register-id",
+    "license": "MIT (LICENSE beside this file)"
+  },
+  "image": {
+    "repository": "ghcr.io/mosip-asia/dpi-register-id",
+    "digest": "sha256:80f0823e20a9d83525909ff6bb635a76677dd73d7fe0b86838f6f6bf48554bd2",
+    "revision": "297e751a8b086e35a529dd7846ee4cc3393dc1a2"
+  },
+  "redis": {
+    "image": "docker.io/library/redis@sha256:c1e88455c85225310bbea54816e9c3f4b5295815e6dbf80c34d40afc6df28275",
+    "tag": "7.4.1-alpine"
+  },
+  "helm": {
+    "version": "v3.15.4",
+    "linux_amd64_sha256": "11400fecfc07fd6f034863e4e0c4c4445594673fd2a129e701fe41f31170cfa9",
+    "url": "https://get.helm.sh/helm-v3.15.4-linux-amd64.tar.gz"
+  },
+  "kube_version": "1.28.9",
+  "files": {
+    "LICENSE": "8e4f778c16d276a5acef33448c1d3a954aaa9e4121145ec9311425e74b03cfbf",
+    "chart/Chart.yaml": "6a5f67ab6cd425739232c3d61ccd80630d467daea9289f339507b157c88808d1",
+    "chart/README.md": "5b2ad3ace37ecf51d6d786ca9f263f4ed906635e923613ed313e0e30cf19d449",
+    "chart/templates/NOTES.txt": "90e543e68bade975913830259ada85ee7f36aaaa8d8c1233a06f391540109359",
+    "chart/templates/_helpers.tpl": "d9808b7085964765d226e22a9c68d2d9ace463f71644a8e4c367502b3edeba49",
+    "chart/templates/deployment.yaml": "9239c3040b6bba9b0db81d39f7a30c1f70b9bd41f6e3d655cf7e097ab0825810",
+    "chart/templates/service.yaml": "e730b47533d5ef1ec12ecc6b2755cb43291428393c81bfb5b8d922d37396b746",
+    "chart/values.yaml": "e1e1c0cd93523bc3eb798cf780e504d49b8a43525ca7db301d63b9e8da72fbb6"
+  }
+}

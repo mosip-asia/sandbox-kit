@@ -1,0 +1,220 @@
+{
+  "keymanager/idle-timeout-inbound-filter": {
+    "apiVersion": "networking.istio.io/v1alpha3",
+    "kind": "EnvoyFilter",
+    "metadata": {
+      "name": "idle-timeout-inbound-filter",
+      "namespace": "keymanager"
+    },
+    "spec": {
+      "configPatches": [
+        {
+          "applyTo": "NETWORK_FILTER",
+          "match": {
+            "context": "SIDECAR_INBOUND",
+            "listener": {
+              "filterChain": {
+                "filter": {
+                  "name": "envoy.filters.network.tcp_proxy"
+                }
+              }
+            }
+          },
+          "patch": {
+            "operation": "MERGE",
+            "value": {
+              "name": "envoy.filters.network.tcp_proxy",
+              "typed_config": {
+                "@type": "type.googleapis.com/envoy.extensions.filters.network.tcp_proxy.v3.TcpProxy",
+                "idle_timeout": "0s"
+              }
+            }
+          }
+        }
+      ]
+    }
+  },
+  "admin/admin-proxy": {
+    "apiVersion": "apps/v1",
+    "kind": "Deployment",
+    "metadata": {
+      "labels": {
+        "app": "admin-proxy"
+      },
+      "name": "admin-proxy",
+      "namespace": "admin"
+    },
+    "spec": {
+      "replicas": 1,
+      "selector": {
+        "matchLabels": {
+          "app": "admin-proxy"
+        }
+      },
+      "template": {
+        "metadata": {
+          "labels": {
+            "app": "admin-proxy"
+          }
+        },
+        "spec": {
+          "containers": [
+            {
+              "name": "admin-proxy",
+              "image": "nginxinc/nginx-unprivileged:1.21.6-alpine",
+              "ports": [
+                {
+                  "name": "http",
+                  "containerPort": 8080
+                }
+              ],
+              "livenessProbe": {
+                "httpGet": {
+                  "path": "/ping",
+                  "port": 8080
+                },
+                "initialDelaySeconds": 5,
+                "periodSeconds": 20,
+                "timeoutSeconds": 1,
+                "failureThreshold": 2,
+                "successThreshold": 1
+              },
+              "readinessProbe": {
+                "httpGet": {
+                  "path": "/ping",
+                  "port": 8080
+                },
+                "initialDelaySeconds": 5,
+                "periodSeconds": 10,
+                "timeoutSeconds": 1,
+                "failureThreshold": 2,
+                "successThreshold": 1
+              },
+              "volumeMounts": [
+                {
+                  "name": "nginx-conf",
+                  "mountPath": "/etc/nginx/"
+                }
+              ]
+            }
+          ],
+          "volumes": [
+            {
+              "name": "nginx-conf",
+              "configMap": {
+                "name": "admin-proxy"
+              }
+            }
+          ]
+        }
+      }
+    }
+  },
+  "prereg/local-rate-limit": {
+    "apiVersion": "networking.istio.io/v1alpha3",
+    "kind": "EnvoyFilter",
+    "metadata": {
+      "name": "local-rate-limit",
+      "namespace": "prereg"
+    },
+    "spec": {
+      "workloadSelector": {
+        "labels": {
+          "app.kubernetes.io/instance": "prereg-ui"
+        }
+      },
+      "configPatches": [
+        {
+          "applyTo": "HTTP_FILTER",
+          "match": {
+            "context": "SIDECAR_INBOUND",
+            "listener": {
+              "filterChain": {
+                "filter": {
+                  "name": "envoy.filters.network.http_connection_manager"
+                }
+              }
+            }
+          },
+          "patch": {
+            "operation": "INSERT_BEFORE",
+            "value": {
+              "name": "envoy.filters.http.local_ratelimit",
+              "typed_config": {
+                "@type": "type.googleapis.com/udpa.type.v1.TypedStruct",
+                "type_url": "type.googleapis.com/envoy.extensions.filters.http.local_ratelimit.v3.LocalRateLimit",
+                "value": {
+                  "stat_prefix": "http_local_rate_limiter",
+                  "token_bucket": {
+                    "max_tokens": 100,
+                    "tokens_per_fill": 100,
+                    "fill_interval": "50ms"
+                  },
+                  "filter_enabled": {
+                    "runtime_key": "local_rate_limit_enabled",
+                    "default_value": {
+                      "numerator": 100,
+                      "denominator": "HUNDRED"
+                    }
+                  },
+                  "filter_enforced": {
+                    "runtime_key": "local_rate_limit_enforced",
+                    "default_value": {
+                      "numerator": 100,
+                      "denominator": "HUNDRED"
+                    }
+                  },
+                  "response_headers_to_add": [
+                    {
+                      "append": false,
+                      "header": {
+                        "key": "x-local-rate-limit",
+                        "value": "true"
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  },
+  "admin/admin-proxy-configmap": {
+    "apiVersion": "v1",
+    "kind": "ConfigMap",
+    "metadata": {
+      "name": "admin-proxy",
+      "namespace": "admin"
+    },
+    "data": {
+      "nginx.conf": "worker_processes  auto;\nerror_log  /var/log/nginx/error.log notice;\npid        /tmp/nginx.pid;\nevents {\n    worker_connections  1024;\n}\nhttp {\n    proxy_temp_path /tmp/proxy_temp;\n    client_body_temp_path /tmp/client_temp;\n    fastcgi_temp_path /tmp/fastcgi_temp;\n    uwsgi_temp_path /tmp/uwsgi_temp;\n    scgi_temp_path /tmp/scgi_temp;\n\n    #include       /etc/nginx/mime.types;\n    #default_type  application/octet-stream;\n\n    log_format  main  '$remote_addr - $remote_user [$time_local] \"$request\" '\n                      '$status $body_bytes_sent \"$http_referer\" '\n                      '\"$http_user_agent\" \"$http_x_forwarded_for\"';\n\n    access_log  /var/log/nginx/access.log  main;\n\n    proxy_buffer_size  128k;\n    proxy_buffers  4 256k;\n    proxy_busy_buffers_size 256k;\n\n    sendfile on;\n    tcp_nopush on;\n    tcp_nodelay on;\n    keepalive_timeout 65;\n    types_hash_max_size 2048;\n    gzip  on;\n\n    server {\n        listen 8080;\n\n        location /v1/masterdata {\n            proxy_pass                      http://masterdata.kernel;\n            proxy_http_version              1.1;\n            proxy_set_header                Upgrade $http_upgrade;\n            proxy_set_header                Connection \"upgrade\";\n            proxy_set_header                Host $host;\n            proxy_set_header                Referer $http_referer;\n            proxy_set_header                X-Real-IP $remote_addr;\n            proxy_set_header                X-Forwarded-For $proxy_add_x_forwarded_for;\n            proxy_set_header                X-Forwarded-Proto $scheme;\n            proxy_pass_request_headers      on;\n        }\n\n        location /v1/keymanager {\n            proxy_pass                      http://keymanager.keymanager;\n            proxy_http_version              1.1;\n            proxy_set_header                Upgrade $http_upgrade;\n            proxy_set_header                Connection \"upgrade\";\n            proxy_set_header                Host $host;\n            proxy_set_header                Referer $http_referer;\n            proxy_set_header                X-Real-IP $remote_addr;\n            proxy_set_header                X-Forwarded-For $proxy_add_x_forwarded_for;\n            proxy_set_header                X-Forwarded-Proto $scheme;\n            proxy_pass_request_headers      on;\n        }\n        location /ping {\n            return 200 'ping';\n        }\n    }\n}"
+    }
+  },
+  "admin/admin-proxy-service": {
+    "apiVersion": "v1",
+    "kind": "Service",
+    "metadata": {
+      "labels": {
+        "app": "admin-proxy"
+      },
+      "name": "admin-proxy",
+      "namespace": "admin"
+    },
+    "spec": {
+      "type": "ClusterIP",
+      "ports": [
+        {
+          "name": "http",
+          "port": 80,
+          "protocol": "TCP",
+          "targetPort": 8080
+        }
+      ],
+      "selector": {
+        "app": "admin-proxy"
+      }
+    }
+  }
+}

@@ -1,0 +1,85 @@
+name: Sandbox Kit chain capacity review
+run-name: Capacity review | ${{ inputs.environment }} | ${{ inputs.chain_id }}
+
+'on':
+  workflow_call:
+    inputs:
+      environment:
+        required: true
+        type: string
+      chain_id:
+        required: true
+        type: string
+    outputs:
+      bundle_sha256:
+        description: Capacity bundle digest retained by the review job
+        value: ${{ jobs.review.outputs.bundle_sha256 }}
+      review_sha256:
+        description: review_sha256 produced by the gated stage workflow
+        value: ${{ jobs.review.outputs.review_sha256 }}
+      review_issued_at:
+        description: review_issued_at produced by the gated stage workflow
+        value: ${{ jobs.review.outputs.review_issued_at }}
+      attempt:
+        description: attempt produced by the gated stage workflow
+        value: ${{ jobs.review.outputs.attempt }}
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  review:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    outputs:
+      bundle_sha256: ${{ steps.build.outputs.review_sha256 }}
+      review_sha256: ${{ steps.build.outputs.review_sha256 }}
+      review_issued_at: ${{ steps.build.outputs.review_issued_at }}
+      attempt: ${{ steps.build.outputs.attempt }}
+    env:
+      KIT_ENVIRONMENT: ${{ inputs.environment }}
+      KIT_CHAIN_ID: ${{ inputs.chain_id }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: ./.github/actions/verify-authorized-actor
+      - name: Resolve registered AWS identity
+        id: scope
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import os, sys
+          sys.path.insert(0, 'scripts/implementation')
+          import kit_environments as ke
+          config = ke.load()
+          environment = os.environ['KIT_ENVIRONMENT']
+          if (ke.check(config) or environment not in config['environments'] or
+              os.environ.get('GITHUB_REPOSITORY') != config['github']['repository'] or
+              os.environ.get('GITHUB_REF') != 'refs/heads/' + config['github']['branch']):
+              raise ValueError('Invalid registered scope')
+          with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as output:
+              output.write('role=' + ke.identifiers(environment, config)['role_arn'] + '\n')
+              output.write('region=' + config['aws']['region'] + '\n')
+          PY
+      - name: Obtain scoped AWS credentials
+        uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd
+        with:
+          role-to-assume: ${{ steps.scope.outputs.role }}
+          aws-region: ${{ steps.scope.outputs.region }}
+          role-session-name: capacity-review
+      - name: Install the pinned AWS SDK
+        run: python3 -m pip install --quiet 'boto3==1.35.99'
+      - name: Build and upload the capacity review
+        id: build
+        run: python3 scripts/operations/capacity_review_runner.py --environment "$KIT_ENVIRONMENT" --chain-id "$KIT_CHAIN_ID"
+      - name: Summarize boundary
+        if: always()
+        run: |
+          {
+            echo '## Capacity review'
+            echo ''
+            echo 'Built on the runner from the config, shared-base outputs and the retained SSH key; only the review digest is shown. It authorizes nothing: planning and applying are separate gated steps.'
+          } >> "$GITHUB_STEP_SUMMARY"

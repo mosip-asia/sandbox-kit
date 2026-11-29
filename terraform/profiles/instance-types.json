@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "note": "vCPU and memory of the instance types Kit profiles use (AWS published shapes). The AWS Running On-Demand Standard instances quota counts vCPU for all of these families (t, m, r). Prices are not recorded here; see the cost sheet.",
+  "types": {
+    "t3a.medium": {
+      "vcpu": 2,
+      "memory_gib": 4
+    },
+    "t3a.large": {
+      "vcpu": 2,
+      "memory_gib": 8
+    },
+    "t3a.2xlarge": {
+      "vcpu": 8,
+      "memory_gib": 32
+    },
+    "r6a.2xlarge": {
+      "vcpu": 8,
+      "memory_gib": 64
+    },
+    "m7a.4xlarge": {
+      "vcpu": 16,
+      "memory_gib": 64
+    }
+  }
+}

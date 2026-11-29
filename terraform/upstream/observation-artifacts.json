@@ -1,0 +1,163 @@
+{
+  "charts": [
+    {
+      "name": "rancher",
+      "version": "2.8.3",
+      "url": "https://releases.rancher.com/server-charts/latest/rancher-2.8.3.tgz",
+      "sha256": "88f800c1174ba34c0027e6eab365a546ef409c8361670d244e8553a024fd23a2",
+      "bytes": 15130,
+      "inventory": {
+        "metadata": {
+          "apiVersion": "v2",
+          "appVersion": "v2.8.3",
+          "description": "Install Rancher Server to manage Kubernetes clusters across providers.",
+          "home": "https://rancher.com",
+          "icon": "https://github.com/rancher/ui/blob/master/public/assets/images/logos/welcome-cow.svg",
+          "keywords": [
+            "rancher"
+          ],
+          "kubeVersion": "< 1.29.0-0",
+          "maintainers": [
+            {
+              "email": "charts@rancher.com",
+              "name": "Rancher Labs"
+            }
+          ],
+          "name": "rancher",
+          "sources": [
+            "https://github.com/rancher/rancher",
+            "https://github.com/rancher/server-chart"
+          ],
+          "version": "2.8.3"
+        },
+        "lock": null,
+        "bundled_dependencies": []
+      },
+      "status": "collected_not_runtime_verified"
+    },
+    {
+      "name": "ingress-nginx",
+      "version": "4.10.0",
+      "url": "https://github.com/kubernetes/ingress-nginx/releases/download/helm-chart-4.10.0/ingress-nginx-4.10.0.tgz",
+      "sha256": "74f6590786bee20295bbe76f914514d9a111d7e9317acf13d26de482ae8abc1a",
+      "bytes": 54067,
+      "inventory": {
+        "metadata": {
+          "annotations": {
+            "artifacthub.io/changes": "- \"Update Ingress-Nginx version controller-v1.10.0\"",
+            "artifacthub.io/prerelease": "false"
+          },
+          "apiVersion": "v2",
+          "appVersion": "1.10.0",
+          "description": "Ingress controller for Kubernetes using NGINX as a reverse proxy and load balancer",
+          "home": "https://github.com/kubernetes/ingress-nginx",
+          "icon": "https://upload.wikimedia.org/wikipedia/commons/thumb/c/c5/Nginx_logo.svg/500px-Nginx_logo.svg.png",
+          "keywords": [
+            "ingress",
+            "nginx"
+          ],
+          "kubeVersion": ">=1.20.0-0",
+          "maintainers": [
+            {
+              "name": "rikatz"
+            },
+            {
+              "name": "strongjz"
+            },
+            {
+              "name": "tao12345666333"
+            }
+          ],
+          "name": "ingress-nginx",
+          "sources": [
+            "https://github.com/kubernetes/ingress-nginx"
+          ],
+          "version": "4.10.0"
+        },
+        "lock": null,
+        "bundled_dependencies": []
+      },
+      "status": "collected_not_runtime_verified"
+    }
+  ],
+  "image_manifests": [
+    {
+      "image": "docker.io/mosipid/mosip-artemis-keycloak:1.2.0.1",
+      "status": "manifest_resolved",
+      "registry": "docker.io",
+      "repository": "mosipid/mosip-artemis-keycloak",
+      "tag_or_digest": "1.2.0.1",
+      "manifest_digest": "sha256:e7bb55c76ae03b1bc09c323c90f30b8ebe8d23c9bca2b40929ed013223dfcd9f",
+      "linux_amd64_digest": "sha256:e7bb55c76ae03b1bc09c323c90f30b8ebe8d23c9bca2b40929ed013223dfcd9f",
+      "image_config_digest": "sha256:db93eefc63dbfe117b3e64dd8bdf0124c3092f9447978fef05680f5f5aaa760c",
+      "layers_downloaded": false,
+      "executable_functionality_tested": false
+    },
+    {
+      "image": "docker.io/mosipint/postgresql:14.2.0-debian-10-r70",
+      "status": "manifest_resolved",
+      "registry": "docker.io",
+      "repository": "mosipint/postgresql",
+      "tag_or_digest": "14.2.0-debian-10-r70",
+      "manifest_digest": "sha256:595adb190d97b9ebf7e6ef1557dcd71c913b451f54973a33d234c7fe15185d08",
+      "linux_amd64_digest": "sha256:595adb190d97b9ebf7e6ef1557dcd71c913b451f54973a33d234c7fe15185d08",
+      "image_config_digest": "sha256:06c9e40fb4c3793ed933cfbe0424c025dddc1c403f90c01fc7effc00723f5149",
+      "layers_downloaded": false,
+      "executable_functionality_tested": false
+    },
+    {
+      "image": "rancher/rancher:v2.8.3",
+      "status": "manifest_resolved",
+      "registry": "docker.io",
+      "repository": "rancher/rancher",
+      "tag_or_digest": "v2.8.3",
+      "manifest_digest": "sha256:0c8932d64c47c6e74f914cc02ce6cf606da188f6246dd34f92508fc594c63e38",
+      "linux_amd64_digest": "sha256:eba768ec9ae18720eb1889b1c01285d6d74360e7a525f771ee9f66116d099500",
+      "image_config_digest": "sha256:4f371bef5b3ce6f82614e56e3438f78c3b20717f070b57e96e61e5eeec0d267c",
+      "layers_downloaded": false,
+      "executable_functionality_tested": false
+    },
+    {
+      "image": "rancher/shell:v0.1.23",
+      "status": "manifest_resolved",
+      "registry": "docker.io",
+      "repository": "rancher/shell",
+      "tag_or_digest": "v0.1.23",
+      "manifest_digest": "sha256:5f8ed4770080893bd7a03d8627acfa476d7c4b8d10f533bdf32cfaf059bc85a4",
+      "linux_amd64_digest": "sha256:cf5632bc04e06c7b16d07165c92240c07f8fa147c08373828cb303dc97ec984d",
+      "image_config_digest": "sha256:cf4efe61147d5768ac5fe81005cc43df579af76c73517d6b88cefa004595886c",
+      "layers_downloaded": false,
+      "executable_functionality_tested": false
+    },
+    {
+      "image": "registry.k8s.io/ingress-nginx/controller:v1.10.0@sha256:42b3f0e5d0846876b1791cd3afeb5f1cbbe4259d6f35651dcc1b5c980925379c",
+      "status": "manifest_resolved",
+      "registry": "registry.k8s.io",
+      "repository": "ingress-nginx/controller",
+      "tag_or_digest": "v1.10.0",
+      "manifest_digest": "sha256:42b3f0e5d0846876b1791cd3afeb5f1cbbe4259d6f35651dcc1b5c980925379c",
+      "linux_amd64_digest": "sha256:67f647d99b087bebd5e8c7792cc7d5dd715343354698c43ea0edab81896b75f0",
+      "image_config_digest": "sha256:ffcc66479b5baa5a65f94b8b7c73c6ee5ed989ec0b7f8f9371999f335ce4f44c",
+      "layers_downloaded": false,
+      "executable_functionality_tested": false
+    },
+    {
+      "image": "registry.k8s.io/ingress-nginx/kube-webhook-certgen:v1.4.0@sha256:44d1d0e9f19c63f58b380c5fddaca7cf22c7cee564adeff365225a5df5ef3334",
+      "status": "manifest_resolved",
+      "registry": "registry.k8s.io",
+      "repository": "ingress-nginx/kube-webhook-certgen",
+      "tag_or_digest": "v1.4.0",
+      "manifest_digest": "sha256:44d1d0e9f19c63f58b380c5fddaca7cf22c7cee564adeff365225a5df5ef3334",
+      "linux_amd64_digest": "sha256:261843b59d96d7e8a91e89545c7f27a066b1ab5cddbea8236cf1695c31889023",
+      "image_config_digest": "sha256:b29d748098e32a42a2ac743679dd53501184ba9c4a1009248b6f60a370895135",
+      "layers_downloaded": false,
+      "executable_functionality_tested": false
+    }
+  ],
+  "runtime_accepted": false,
+  "transitive_rancher_images_closed": false,
+  "notes": [
+    "Rancher Helm chart is not the complete Rancher-generated system component image closure.",
+    "No live group is enabled by this artifact record."
+  ]
+}

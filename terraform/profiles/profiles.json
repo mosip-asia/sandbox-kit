@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "note": "Registry of Kit profiles. Every profile keeps machines.json (machine groups per size) in terraform/profiles/<directory>/. A selection profile also keeps selection.json (hand-written), sizes.json (hand-written size policy), and the generated sizes.resolved.json and tiers*.json. The environment contract accepts every profile named here.",
+  "size_names": [
+    "nano",
+    "small",
+    "full"
+  ],
+  "profiles": {
+    "rdi-reference": {
+      "kind": "reference",
+      "description": "The full pinned Infra demo selection, owned by the reference modules and layers.",
+      "deployment_gate": "reference stages",
+      "directory": "rdi-reference"
+    },
+    "hackathon": {
+      "kind": "selection",
+      "directory": "hackathon",
+      "description": "Minimum MOSIP and eSignet core for the Track 2 face authentication journeys.",
+      "deployment_gate": "upstream-lock.json hackathon.deployment_available"
+    }
+  }
+}

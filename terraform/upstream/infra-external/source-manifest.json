@@ -1,0 +1,12 @@
+{
+  "commit": "9b708fefbda9af5dd0b566317a2ce3b25d76dfe9",
+  "files_sha256": {
+    "Helmsman/hooks/s3-setup.sh": "d3ae065ca22442fdeee6014c0e04d65459539f6a733b28c64572de43bf2cae34",
+    "Helmsman/hooks/landing-page.sh": "f4a6dc045a8e409a8cc98e19ea678185de7c0a5b782e5f30520e95a3ca8e46fe",
+    "Helmsman/hooks/captcha-setup.sh": "2cdf19614b05dbd008cd8582099dbc59282e435f2137bce9d22a3872a16284a3",
+    "Helmsman/hooks/msg-gateways-setup.sh": "73986b268761900abb5db92ae54df3014ebb5d419cab8d2b58c0dc2d27c8ebab",
+    "Helmsman/dsf/mosip-platform-java21/external-dsf.yaml": "3ae51b4c0900fd7fa6936fa7e148b8757d2abf7230039616c3c946d10307967c",
+    "Helmsman/utils/keycloak-postgres-values.yaml": "f5e409ea2a0acb8cc6d971c559b718066e441ff0a008022d02f415af74a0dba0"
+  },
+  "execution": "Source retained as data; compiled into explicit owned resources, not executed"
+}

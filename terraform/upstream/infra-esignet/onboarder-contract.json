@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "image": "docker.io/mosipid/partner-onboarder:1.2.0.1",
+  "linux_amd64_digest": "sha256:41d91fdd644f41a9806dabd032b8ff2d9b452ef96dacacff44f7dad74c0fe429",
+  "image_source_commit": "ca3bccd8a65f74d44a55bf1a7408cf97c1949785",
+  "files_sha256": {
+    "home/mosip/default-esignet-misp-policy.json": "b0eafd86fe5ef0c8c50cfc46690b21b72d2404506fc8cba25bb8acd43b9969d8",
+    "home/mosip/onboarding.postman_collection.json": "51bba97cf258d93101acb94591303f7e82ee77390f8f886e0b99a5ed6f243d92",
+    "home/mosip/default.sh": "40cd410e537de4cef084ae3d55ba554aa882d0d12c258669e9a9d352e95f0346",
+    "home/mosip/entrypoint.sh": "ee1f493d0dba258fafbd214d40131ec31fca7e7b6031515eee24f451343fbc0c"
+  },
+  "partner_id": "mpartner-default-esignet",
+  "policy_name": "mpolicy-default-esignet",
+  "policy_group_name": "mpolicygroup-default-esignet",
+  "temporary_iam_user": "esignet-kc-mockusername",
+  "namespace": "esignet",
+  "secret_name": "esignet-misp-onboarder-key",
+  "secret_key": "mosip-esignet-misp-key",
+  "certificate_application": "OIDC_PARTNER",
+  "certificate_domain": "MISP"
+}

@@ -1,0 +1,26 @@
+{
+  "source_repository": "https://github.com/alan-turing-institute/automating-mosip-deployment",
+  "source_commit": "44d1186362f1b1a2c2c2ca0774307d3ff6db438a",
+  "source_files_sha256": {
+    "terraform/mosip_deployment/modules/monitoring/main.tf": "6192db7c0a21adc6c4a0d5eead1ebe2416f33efc936b4f6f0163bfaf6ac22292",
+    "terraform/mosip_deployment/modules/monitoring/variables.tf": "cf902e2e6a29ec28f847312b77ef0a42f659074e935c12f2a58d376b5e219efb"
+  },
+  "license_files_present_at_pin": [],
+  "imported_resources": [
+    "helm_release.rancher_monitoring_crd",
+    "helm_release.rancher_monitoring"
+  ],
+  "kit_modules": [
+    "terraform/modules/monitoring-crds",
+    "terraform/modules/monitoring"
+  ],
+  "adaptations": [
+    "Split the release owners to insert the pinned Infra Istio bootstrap between CRDs and monitoring.",
+    "Use exact retained reference chart packages and reviewed compiled values, without mutable Helm repository resolution or Allen resource-size overrides.",
+    "Reuse the CRD chart readiness Job; remove the fixed time_sleep/provider.",
+    "Keep namespace ownership explicit and label rendered resources/Pod templates; retain image digest pinning.",
+    "The locked CRD package compresses its YAMLs, leaving its .Files.Glob readiness loop empty. Append a bounded Established check for the eight exact payload CRDs in the existing Job, and propagate initialization failure.",
+    "Grant only the missing CRD watch read permission needed by kubectl wait, and label the eight Job-created CRDs with the environment owner."
+  ],
+  "runtime_accepted": false
+}

@@ -1,0 +1,9 @@
+register-id is installed.
+
+Image: {{ include "register-id.image" . }}
+The Sandbox Kit owns Ingress. This chart does not render one.
+{{- $publicHost := include "register-id.host" . | trim }}
+{{- if $publicHost }}
+
+Public host: {{ $publicHost }}
+{{- end }}

@@ -1,0 +1,25 @@
+{
+  "infra_commit": "9b708fefbda9af5dd0b566317a2ce3b25d76dfe9",
+  "infra_chart_prefix": "Helmsman/utils/istio-gateway/",
+  "files_sha256": {
+    ".gitignore": "7d272f2950aeaef8713f575b30bcf2f593e02ab41846c0941b90bc82b3fdea37",
+    "Chart.yaml": "70fb71382943a3286719062b7d005250a1e4cc3a2e0b059839dc4473cc0ac381",
+    "README.md": "b60a278e2f0274f8cba65ce7a161cadbd99af12416cd02dc92041053be8d3ec7",
+    "templates/authpolicies.yaml": "38aef4cd01ee3f0318a1a4389228b83c8fc14d7e1e47d2d108e657f5152a6b65",
+    "templates/gateway-internal.yaml": "f288f8c6cd5c7f418200154eec1c0fed70c80ab0f949e096c03f551888f8b59b",
+    "templates/gateway-public.yaml": "be6915fc31b6e9140dae3e1523bdcd4cfd4d39635ccbe2b412e756fdbdc5908b",
+    "templates/proxy-protocol.yaml": "848ab5313cd26ae4724624917d98e13eb7e166960426d3b65a8597699926d843",
+    "values.yaml": "387fc68b9d8e2847d78f8d02a0f2abb69682dcd63d7de38840cba17eccc0fc0d"
+  },
+  "allen_commit": "44d1186362f1b1a2c2c2ca0774307d3ff6db438a",
+  "allen_resource": "terraform/mosip_deployment/modules/istio/main.tf:helm_release.istio_addons",
+  "adaptations": [
+    "Retain the Allen Helm release owner with the exact Infra gateway chart and nested values interface.",
+    "Use explicit reviewed domain input instead of a live ConfigMap read during planning.",
+    "Set proxyProtocol.enabled=false as the pinned Infra hook does.",
+    "The platform root must order this release after the separately owned Istio operator and ingress readiness. The original hook must not install another istio-addons release."
+  ],
+  "operator_version_from_pinned_workflow": "1.22.0",
+  "chart_app_version_is_not_operator_version": true,
+  "runtime_accepted": false
+}

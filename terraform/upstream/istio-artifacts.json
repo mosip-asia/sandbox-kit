@@ -1,0 +1,71 @@
+{
+  "infra_commit": "9b708fefbda9af5dd0b566317a2ce3b25d76dfe9",
+  "workflow_path": ".github/workflows/helmsman_external.yml",
+  "workflow_sha256": "3a9198c15e3c3c8eafb631fe3d1b2bf48c8adb3e2fab6ce301d07663903b311f",
+  "artifacts": [
+    {
+      "name": "istio",
+      "version": "1.22.0",
+      "platform": "linux-amd64",
+      "url": "https://github.com/istio/istio/releases/download/1.22.0/istio-1.22.0-linux-amd64.tar.gz",
+      "sha256": "5ae49f8efa20944c1dfb3a88485cc7388c33233d3e0d1f1f5029785171909bcf",
+      "bytes": 26666062,
+      "cache_filename": "5ae49f8efa20944c1dfb3a88485cc7388c33233d3e0d1f1f5029785171909bcf.tgz",
+      "checksum_url": "https://github.com/istio/istio/releases/download/1.22.0/istio-1.22.0-linux-amd64.tar.gz.sha256",
+      "checksum_file_sha256": "cd2d5c73ecd52962b418405fc3576af58677df45b40b00e9f3afdcdb76a808eb",
+      "istioctl_binary_sha256": "f494ca3b20ca70e6571b424ac559d30242244a26e76da7d0df0680a85187ee2f",
+      "chart_file_count": 221,
+      "chart_file_manifest_sha256": "9f58780e95c47df0af1d829965d14ac99a64c441404bb6fa4c86013828552989",
+      "package_verified": true,
+      "installer_executed": false
+    },
+    {
+      "name": "istio",
+      "version": "1.22.0",
+      "platform": "osx-arm64",
+      "url": "https://github.com/istio/istio/releases/download/1.22.0/istio-1.22.0-osx-arm64.tar.gz",
+      "sha256": "5ed8c065d80dd4f4062a19a1523faeb0d505308d5ef3dfd0f2a33c150974e903",
+      "bytes": 25572527,
+      "cache_filename": "5ed8c065d80dd4f4062a19a1523faeb0d505308d5ef3dfd0f2a33c150974e903.tgz",
+      "checksum_url": "https://github.com/istio/istio/releases/download/1.22.0/istio-1.22.0-osx-arm64.tar.gz.sha256",
+      "checksum_file_sha256": "29e71fd2b5a86ac4141e615049d1a036ac5e7b678eafa796772355c35b813ba7",
+      "istioctl_binary_sha256": "b13bf8664337a29aba8f421f4549f1edc96f5048af9d20ecf9935655bca0ea57",
+      "chart_file_count": 221,
+      "chart_file_manifest_sha256": "9f58780e95c47df0af1d829965d14ac99a64c441404bb6fa4c86013828552989",
+      "package_verified": true,
+      "installer_executed": false
+    }
+  ],
+  "collector_sha256": "249ba61ca51bd7a28859ae007f9a6ca3257b5d5f6768ae2bf421296b4b7e944b",
+  "operator_chart": {
+    "name": "istio-operator",
+    "version": "1.22.0",
+    "sha256": "6392806a0c19acd7ffeb63e0721273461475e39fc94ddb5bea23796724d1af49",
+    "cache_filename": "6392806a0c19acd7ffeb63e0721273461475e39fc94ddb5bea23796724d1af49.tgz",
+    "source_archive_sha256": "5ae49f8efa20944c1dfb3a88485cc7388c33233d3e0d1f1f5029785171909bcf",
+    "source_prefix": "istio-1.22.0/manifests/charts/istio-operator/",
+    "files_sha256": {
+      "Chart.yaml": "9f276a7cd2e7e92b931946c62db15515eae9f8254ecd359059655660b22f3c12",
+      "crds/crd-operator.yaml": "edfd3374b43298a7c4027d903bc36dbf703c734a93e0a102c30e7cea8b3ef339",
+      "files/profile-ambient.yaml": "d1e9bce448e4e2d8892e04656b037ff98eff077a80e05ea35f06b58a4ffa7167",
+      "files/profile-compatibility-version-1.20.yaml": "3130acf2bf150bc95a8be8eaea052c8ee401ef2e897505f673864261af855bd1",
+      "files/profile-compatibility-version-1.21.yaml": "783930f72311c6ee202e8a6932a3dc6c52798343b96a3def333664e36b11055b",
+      "files/profile-demo.yaml": "2ba17fd79eff63db18f0487ca1e6b475ba80abebefc3da0340ecd8b91d3288aa",
+      "files/profile-openshift-ambient.yaml": "612450fc508968f3e7c2181eb8e36ba7b611beb9db755fb45e5b33a7218ee307",
+      "files/profile-openshift.yaml": "b57020cf9915ba09373babf13def4f76d574f4fca2afd963d5a960b0a71431e3",
+      "files/profile-preview.yaml": "55f6448208417a04f0a4ec88a8eefb7f845b5128e931ed6a7656cf946513341d",
+      "files/profile-stable.yaml": "c62169b981edfe7f5fc122c653609a39a440f5532ec22510c57491b48ca95524",
+      "templates/clusterrole.yaml": "d43d54059fa38ec9202159fcc97232066f6167788dfd5723839d3e640d352c92",
+      "templates/clusterrole_binding.yaml": "bbd35304ffe5892500143a9299aa4c564da137778f908e5eae36996977b78691",
+      "templates/crds.yaml": "8845b9751cc03f51ffbe0ebebe034d093f97ad896927bb3c43bde80b791f0366",
+      "templates/deployment.yaml": "f932f28dc321c2edb4f9a780a387c09cdf5cc37aeafd3562f045694ddbf18b60",
+      "templates/service.yaml": "432ed0fb8d9ce1e77140e90573c6c89a2a4471bdec5371d37b210251830e2a31",
+      "templates/service_account.yaml": "1bac3827cc6480b0e7e411e3e0c6abcdc4d6d3e7a5bbde3d23f0b9fa5f817a5b",
+      "templates/zzz_profile.yaml": "d0ec572c4dfaac98ab0bd7109ae8b429f38ea21d08b466037f90f2adbe6dba5c",
+      "values.yaml": "cd6f02f37818910317a7c604133262a747302cad9c34b455d0086086dc01b6e6"
+    },
+    "vendor_file_bytes_unchanged": true
+  },
+  "cloud_changes": false,
+  "runtime_accepted": false
+}

@@ -1,0 +1,18 @@
+{
+  "architecture": "amd64",
+  "captured_at_utc": "2026-10-18T09:54:45.617836+00:00",
+  "os": {
+    "ID": "ubuntu",
+    "VERSION_CODENAME": "noble",
+    "VERSION_ID": "24.04"
+  },
+  "package_count": 651,
+  "schema_version": 1,
+  "status_sha256": "8abb44088618beff1d1a4d1de9b5555248d0539d6d0415cab09c6ad58105e3cd",
+  "ami": "ami-065d2b03fb493085a",
+  "instance_id": "i-035362750d8935aab",
+  "owner_account": "472876920525",
+  "user_data_sha256": "10b308e4f22d89c416ce466c20db305c931b8a3c7eda2b2c3a432be3c03c8261",
+  "cloud_actions": "read-only EC2 inventory/console",
+  "packages_installed": false
+}

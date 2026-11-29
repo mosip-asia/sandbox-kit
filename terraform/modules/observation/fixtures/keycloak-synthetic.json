@@ -1,0 +1,9 @@
+{
+  "version": "7.1.18",
+  "namespace": "keycloak",
+  "values": {
+    "ingress": {
+      "hostname": "iam-observ.sandboxkit.sandbox.fixture.invalid"
+    }
+  }
+}

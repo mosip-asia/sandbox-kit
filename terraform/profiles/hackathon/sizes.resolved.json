@@ -1,0 +1,431 @@
+{
+  "generated_by": "scripts/implementation/profile_sizes.py",
+  "ledger_inputs": {
+    "group_states": [
+      "none",
+      "otp"
+    ],
+    "live_pods": "2026-10-25-resume-repair/runtime-ready/main-pods.json",
+    "renders": [
+      "kit-exclusion-render",
+      "profile-renders/hackathon/full",
+      "profile-renders/hackathon/full-otp"
+    ],
+    "supplements": [
+      {
+        "base_state": "none",
+        "delta": {
+          "cpu_m": 50.0,
+          "memory_mi": 320
+        },
+        "method": "recorded base state plus the measured difference between two ledgers built from the same inputs",
+        "releases_added": [
+          "admin-ui",
+          "prereg-ui"
+        ],
+        "size": "small",
+        "state": "portals"
+      },
+      {
+        "base_state": "otp",
+        "delta": {
+          "cpu_m": 50.0,
+          "memory_mi": 320
+        },
+        "method": "recorded base state plus the measured difference between two ledgers built from the same inputs",
+        "releases_added": [],
+        "size": "small",
+        "state": "otp+portals"
+      },
+      {
+        "base_state": "otp",
+        "delta": {
+          "cpu_m": 600.0,
+          "memory_mi": 11840
+        },
+        "method": "recorded base state plus the measured difference between two ledgers built from the same inputs",
+        "releases_added": [
+          "admin-hotlist",
+          "admin-service",
+          "prereg-application",
+          "prereg-batchjob",
+          "prereg-booking",
+          "prereg-datasync",
+          "pridgenerator"
+        ],
+        "size": "small",
+        "state": "otp+portal-services+portals"
+      }
+    ],
+    "usage": [
+      "2026-10-24-browser-reapply/final-verification-result/commands/collect-112.stdout",
+      "2026-10-25-resume-repair/verification-result/commands/collect-112.stdout",
+      "2026-10-25-clean-recovery/verification-result/commands/collect-112.stdout",
+      "2026-10-30-esignet-resume/verification-retry-result/commands/collect-112.stdout",
+      "2026-10-30-esignet-resume/verification-post-integration-r4-result/commands/collect-112.stdout"
+    ]
+  },
+  "profile": "hackathon",
+  "schema_version": 2,
+  "sizes": {
+    "full": {
+      "fit_by_groups": {
+        "none": {
+          "fits_node": true,
+          "node_requests": {
+            "cpu_m": 13205.0,
+            "memory_mi": 54360
+          }
+        },
+        "otp": {
+          "fits_node": true,
+          "node_requests": {
+            "cpu_m": 14745.0,
+            "memory_mi": 60376
+          }
+        }
+      },
+      "total_vcpu": 18,
+      "workload_values": {}
+    },
+    "nano": {
+      "fit_by_groups": {
+        "none": {
+          "fits_node": false,
+          "node_requests": {
+            "cpu_m": 7295.0,
+            "memory_mi": 34262
+          }
+        },
+        "otp": {
+          "fits_node": false,
+          "node_requests": {
+            "cpu_m": 7825.0,
+            "memory_mi": 38102
+          }
+        }
+      },
+      "total_vcpu": 10,
+      "workload_values": {
+        "artifactory": {
+          "resources.requests.cpu": "20m",
+          "resources.requests.memory": "128Mi"
+        },
+        "auditmanager": {
+          "resources.requests.cpu": "290m",
+          "resources.requests.memory": "1152Mi"
+        },
+        "authmanager": {
+          "resources.requests.cpu": "40m",
+          "resources.requests.memory": "1152Mi"
+        },
+        "biosdk-service": {
+          "resources.requests.cpu": "160m",
+          "resources.requests.memory": "1152Mi"
+        },
+        "config-server": {
+          "resources.requests.cpu": "70m",
+          "resources.requests.memory": "1152Mi"
+        },
+        "credential": {
+          "resources.requests.cpu": "30m",
+          "resources.requests.memory": "1152Mi"
+        },
+        "credentialrequest": {
+          "resources.requests.cpu": "120m",
+          "resources.requests.memory": "1152Mi"
+        },
+        "datashare": {
+          "resources.requests.cpu": "190m",
+          "resources.requests.memory": "1152Mi"
+        },
+        "ida-auth": {
+          "resources.requests.cpu": "300m",
+          "resources.requests.memory": "1408Mi"
+        },
+        "ida-internal": {
+          "resources.requests.cpu": "60m",
+          "resources.requests.memory": "1408Mi"
+        },
+        "ida-otp": {
+          "resources.requests.cpu": "230m",
+          "resources.requests.memory": "1152Mi"
+        },
+        "identity": {
+          "resources.requests.cpu": "230m",
+          "resources.requests.memory": "1408Mi"
+        },
+        "idgenerator": {
+          "resources.requests.cpu": "50m",
+          "resources.requests.memory": "1152Mi"
+        },
+        "kafka": {
+          "resources.requests.cpu": "500m",
+          "resources.requests.memory": "1536Mi",
+          "zookeeper.resources.requests.cpu": "110m",
+          "zookeeper.resources.requests.memory": "768Mi"
+        },
+        "keycloak": {
+          "postgresql.primary.resources.requests.cpu": "20m",
+          "postgresql.primary.resources.requests.memory": "128Mi",
+          "resources.requests.cpu": "110m",
+          "resources.requests.memory": "640Mi"
+        },
+        "keymanager": {
+          "resources.requests.cpu": "440m",
+          "resources.requests.memory": "1920Mi"
+        },
+        "masterdata": {
+          "resources.requests.cpu": "110m",
+          "resources.requests.memory": "1152Mi"
+        },
+        "minio": {
+          "resources.requests.cpu": "20m",
+          "resources.requests.memory": "192Mi"
+        },
+        "mock-smtp": {
+          "resources.requests.cpu": "20m",
+          "resources.requests.memory": "128Mi"
+        },
+        "mosip-file-server": {
+          "resources.requests.cpu": "20m",
+          "resources.requests.memory": "128Mi"
+        },
+        "notifier": {
+          "resources.requests.cpu": "110m",
+          "resources.requests.memory": "1152Mi"
+        },
+        "otpmanager": {
+          "resources.requests.cpu": "130m",
+          "resources.requests.memory": "1152Mi"
+        },
+        "pms-partner": {
+          "resources.requests.cpu": "40m",
+          "resources.requests.memory": "1152Mi"
+        },
+        "pms-policy": {
+          "resources.requests.cpu": "40m",
+          "resources.requests.memory": "1152Mi"
+        },
+        "softhsm-ida": {
+          "resources.requests.cpu": "20m",
+          "resources.requests.memory": "128Mi"
+        },
+        "softhsm-kernel": {
+          "resources.requests.cpu": "20m",
+          "resources.requests.memory": "128Mi"
+        },
+        "vid": {
+          "resources.requests.cpu": "100m",
+          "resources.requests.memory": "1152Mi"
+        },
+        "websub": {
+          "resources.requests.cpu": "300m",
+          "resources.requests.memory": "1152Mi"
+        },
+        "websub-consolidator": {
+          "resources.requests.cpu": "80m",
+          "resources.requests.memory": "512Mi"
+        }
+      }
+    },
+    "small": {
+      "fit_by_groups": {
+        "none": {
+          "fits_node": true,
+          "node_requests": {
+            "cpu_m": 7295.0,
+            "memory_mi": 55254
+          }
+        },
+        "otp": {
+          "fits_node": true,
+          "node_requests": {
+            "cpu_m": 7825.0,
+            "memory_mi": 61142
+          }
+        },
+        "otp+portal-services+portals": {
+          "fits_node": false,
+          "node_requests": {
+            "cpu_m": 8425.0,
+            "memory_mi": 72982
+          }
+        },
+        "otp+portals": {
+          "fits_node": true,
+          "node_requests": {
+            "cpu_m": 7875.0,
+            "memory_mi": 61462
+          }
+        },
+        "portals": {
+          "fits_node": true,
+          "node_requests": {
+            "cpu_m": 7345.0,
+            "memory_mi": 55574
+          }
+        }
+      },
+      "total_vcpu": 10,
+      "workload_values": {
+        "admin-hotlist": {
+          "resources.requests.cpu": "60m",
+          "resources.requests.memory": "1216Mi"
+        },
+        "admin-service": {
+          "resources.requests.cpu": "100m",
+          "resources.requests.memory": "1920Mi"
+        },
+        "admin-ui": {
+          "resources.requests.cpu": "20m",
+          "resources.requests.memory": "128Mi"
+        },
+        "artifactory": {
+          "resources.requests.cpu": "20m",
+          "resources.requests.memory": "128Mi"
+        },
+        "auditmanager": {
+          "resources.requests.cpu": "290m",
+          "resources.requests.memory": "2560Mi"
+        },
+        "authmanager": {
+          "resources.requests.cpu": "40m",
+          "resources.requests.memory": "3008Mi"
+        },
+        "biosdk-service": {
+          "resources.requests.cpu": "160m",
+          "resources.requests.memory": "2496Mi"
+        },
+        "config-server": {
+          "resources.requests.cpu": "70m",
+          "resources.requests.memory": "1728Mi"
+        },
+        "credential": {
+          "resources.requests.cpu": "30m",
+          "resources.requests.memory": "2048Mi"
+        },
+        "credentialrequest": {
+          "resources.requests.cpu": "120m",
+          "resources.requests.memory": "2624Mi"
+        },
+        "datashare": {
+          "resources.requests.cpu": "190m",
+          "resources.requests.memory": "2048Mi"
+        },
+        "ida-auth": {
+          "resources.requests.cpu": "300m",
+          "resources.requests.memory": "2368Mi"
+        },
+        "ida-internal": {
+          "resources.requests.cpu": "60m",
+          "resources.requests.memory": "2880Mi"
+        },
+        "ida-otp": {
+          "resources.requests.cpu": "230m",
+          "resources.requests.memory": "2176Mi"
+        },
+        "identity": {
+          "resources.requests.cpu": "230m",
+          "resources.requests.memory": "3072Mi"
+        },
+        "idgenerator": {
+          "resources.requests.cpu": "50m",
+          "resources.requests.memory": "1920Mi"
+        },
+        "kafka": {
+          "resources.requests.cpu": "500m",
+          "resources.requests.memory": "1792Mi",
+          "zookeeper.resources.requests.cpu": "110m",
+          "zookeeper.resources.requests.memory": "896Mi"
+        },
+        "keycloak": {
+          "postgresql.primary.resources.requests.cpu": "20m",
+          "postgresql.primary.resources.requests.memory": "128Mi",
+          "resources.requests.cpu": "110m",
+          "resources.requests.memory": "704Mi"
+        },
+        "keymanager": {
+          "resources.requests.cpu": "440m",
+          "resources.requests.memory": "5120Mi"
+        },
+        "masterdata": {
+          "resources.requests.cpu": "110m",
+          "resources.requests.memory": "1664Mi"
+        },
+        "minio": {
+          "resources.requests.cpu": "20m",
+          "resources.requests.memory": "256Mi"
+        },
+        "mock-smtp": {
+          "resources.requests.cpu": "20m",
+          "resources.requests.memory": "128Mi"
+        },
+        "mosip-file-server": {
+          "resources.requests.cpu": "20m",
+          "resources.requests.memory": "128Mi"
+        },
+        "notifier": {
+          "resources.requests.cpu": "110m",
+          "resources.requests.memory": "1344Mi"
+        },
+        "otpmanager": {
+          "resources.requests.cpu": "130m",
+          "resources.requests.memory": "1984Mi"
+        },
+        "pms-partner": {
+          "resources.requests.cpu": "40m",
+          "resources.requests.memory": "1472Mi"
+        },
+        "pms-policy": {
+          "resources.requests.cpu": "40m",
+          "resources.requests.memory": "1344Mi"
+        },
+        "prereg-application": {
+          "resources.requests.cpu": "110m",
+          "resources.requests.memory": "2304Mi"
+        },
+        "prereg-batchjob": {
+          "resources.requests.cpu": "50m",
+          "resources.requests.memory": "1216Mi"
+        },
+        "prereg-booking": {
+          "resources.requests.cpu": "40m",
+          "resources.requests.memory": "1728Mi"
+        },
+        "prereg-datasync": {
+          "resources.requests.cpu": "90m",
+          "resources.requests.memory": "1728Mi"
+        },
+        "prereg-ui": {
+          "resources.requests.cpu": "20m",
+          "resources.requests.memory": "128Mi"
+        },
+        "pridgenerator": {
+          "resources.requests.cpu": "70m",
+          "resources.requests.memory": "1216Mi"
+        },
+        "softhsm-ida": {
+          "resources.requests.cpu": "20m",
+          "resources.requests.memory": "128Mi"
+        },
+        "softhsm-kernel": {
+          "resources.requests.cpu": "20m",
+          "resources.requests.memory": "128Mi"
+        },
+        "vid": {
+          "resources.requests.cpu": "100m",
+          "resources.requests.memory": "2624Mi"
+        },
+        "websub": {
+          "resources.requests.cpu": "300m",
+          "resources.requests.memory": "2560Mi"
+        },
+        "websub-consolidator": {
+          "resources.requests.cpu": "80m",
+          "resources.requests.memory": "576Mi"
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,91 @@
+name: Sandbox Kit chain teardown review
+run-name: Teardown review | ${{ inputs.environment }} | ${{ inputs.chain_id }}
+
+'on':
+  workflow_call:
+    inputs:
+      environment:
+        required: true
+        type: string
+      chain_id:
+        required: true
+        type: string
+      bundle_sha256:
+        required: true
+        type: string
+      operation_authorization_id:
+        description: A later operation's own authorization id (destroy, pause, resume); empty for the run that created the chain
+        required: false
+        type: string
+        default: ""
+      continuation_authorization_id:
+        description: DEV cleanup only. The cleanup run's own authorization id; empty for the finish and every normal run
+        required: false
+        type: string
+        default: ''
+    outputs:
+      review_sha256:
+        description: review_sha256 produced by the gated stage workflow
+        value: ${{ jobs.review.outputs.review_sha256 }}
+      review_issued_at:
+        description: review_issued_at produced by the gated stage workflow
+        value: ${{ jobs.review.outputs.review_issued_at }}
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  review:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    outputs:
+      review_sha256: ${{ steps.build.outputs.review_sha256 }}
+      review_issued_at: ${{ steps.build.outputs.review_issued_at }}
+    env:
+      KIT_ENVIRONMENT: ${{ inputs.environment }}
+      KIT_CHAIN_ID: ${{ inputs.chain_id }}
+      KIT_BUNDLE_SHA: ${{ inputs.bundle_sha256 }}
+      KIT_CONTINUATION_AUTHORIZATION_ID: ${{ inputs.continuation_authorization_id }}
+      KIT_OPERATION_AUTHORIZATION_ID: ${{ inputs.operation_authorization_id }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: ./.github/actions/verify-authorized-actor
+      - name: Resolve registered AWS identity
+        id: scope
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import os, sys
+          sys.path.insert(0, 'scripts/implementation')
+          import kit_environments as ke
+          config = ke.load()
+          environment = os.environ['KIT_ENVIRONMENT']
+          if (ke.check(config) or environment not in config['environments'] or
+              os.environ.get('GITHUB_REPOSITORY') != config['github']['repository'] or
+              os.environ.get('GITHUB_REF') != 'refs/heads/' + config['github']['branch']):
+              raise ValueError('Invalid registered scope')
+          with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as output:
+              output.write('role=' + ke.identifiers(environment, config)['role_arn'] + '\n')
+              output.write('region=' + config['aws']['region'] + '\n')
+          PY
+      - name: Obtain scoped AWS credentials
+        uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd
+        with:
+          role-to-assume: ${{ steps.scope.outputs.role }}
+          aws-region: ${{ steps.scope.outputs.region }}
+          role-session-name: teardown-review
+      - name: Build and upload the machines disposal review
+        id: build
+        run: python3 scripts/operations/capacity_teardown_review.py --environment "$KIT_ENVIRONMENT" --chain-id "$KIT_CHAIN_ID" --bundle-sha256 "$KIT_BUNDLE_SHA"
+      - name: Summarize boundary
+        if: always()
+        run: |
+          {
+            echo '## Teardown review'
+            echo ''
+            echo 'Derived on the runner from the capacity review of this chain; only the digest is shown. It authorizes nothing: planning and applying are separate gated steps.'
+          } >> "$GITHUB_STEP_SUMMARY"

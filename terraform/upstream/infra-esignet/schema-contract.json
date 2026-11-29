@@ -1,0 +1,612 @@
+{
+  "check_constraints": {
+    "esignet.client_detail": [],
+    "esignet.key_alias": [],
+    "esignet.key_policy_def": [],
+    "esignet.key_store": [],
+    "esignet.public_key_registry": [],
+    "esignet.consent_detail": [],
+    "esignet.consent_history": []
+  },
+  "constraints": {
+    "esignet.client_detail": [
+      {
+        "kind": "p",
+        "columns": [
+          "id"
+        ],
+        "references": null,
+        "on_update": "a",
+        "on_delete": "a",
+        "match": "s",
+        "nulls_not_distinct": false,
+        "deferrable": false,
+        "initially_deferred": false,
+        "validated": true
+      },
+      {
+        "kind": "u",
+        "columns": [
+          "public_key"
+        ],
+        "references": null,
+        "on_update": "a",
+        "on_delete": "a",
+        "match": "s",
+        "nulls_not_distinct": false,
+        "deferrable": false,
+        "initially_deferred": false,
+        "validated": true
+      }
+    ],
+    "esignet.key_alias": [
+      {
+        "kind": "p",
+        "columns": [
+          "id"
+        ],
+        "references": null,
+        "on_update": "a",
+        "on_delete": "a",
+        "match": "s",
+        "nulls_not_distinct": false,
+        "deferrable": false,
+        "initially_deferred": false,
+        "validated": true
+      },
+      {
+        "kind": "u",
+        "columns": [
+          "uni_ident"
+        ],
+        "references": null,
+        "on_update": "a",
+        "on_delete": "a",
+        "match": "s",
+        "nulls_not_distinct": false,
+        "deferrable": false,
+        "initially_deferred": false,
+        "validated": true
+      }
+    ],
+    "esignet.key_policy_def": [
+      {
+        "kind": "p",
+        "columns": [
+          "app_id"
+        ],
+        "references": null,
+        "on_update": "a",
+        "on_delete": "a",
+        "match": "s",
+        "nulls_not_distinct": false,
+        "deferrable": false,
+        "initially_deferred": false,
+        "validated": true
+      }
+    ],
+    "esignet.key_store": [
+      {
+        "kind": "p",
+        "columns": [
+          "id"
+        ],
+        "references": null,
+        "on_update": "a",
+        "on_delete": "a",
+        "match": "s",
+        "nulls_not_distinct": false,
+        "deferrable": false,
+        "initially_deferred": false,
+        "validated": true
+      }
+    ],
+    "esignet.public_key_registry": [
+      {
+        "kind": "p",
+        "columns": [
+          "id_hash",
+          "auth_factor"
+        ],
+        "references": null,
+        "on_update": "a",
+        "on_delete": "a",
+        "match": "s",
+        "nulls_not_distinct": false,
+        "deferrable": false,
+        "initially_deferred": false,
+        "validated": true
+      }
+    ],
+    "esignet.consent_detail": [
+      {
+        "kind": "u",
+        "columns": [
+          "client_id",
+          "psu_token"
+        ],
+        "references": null,
+        "on_update": "a",
+        "on_delete": "a",
+        "match": "s",
+        "nulls_not_distinct": false,
+        "deferrable": false,
+        "initially_deferred": false,
+        "validated": true
+      },
+      {
+        "kind": "p",
+        "columns": [
+          "id"
+        ],
+        "references": null,
+        "on_update": "a",
+        "on_delete": "a",
+        "match": "s",
+        "nulls_not_distinct": false,
+        "deferrable": false,
+        "initially_deferred": false,
+        "validated": true
+      }
+    ],
+    "esignet.consent_history": [
+      {
+        "kind": "p",
+        "columns": [
+          "id"
+        ],
+        "references": null,
+        "on_update": "a",
+        "on_delete": "a",
+        "match": "s",
+        "nulls_not_distinct": false,
+        "deferrable": false,
+        "initially_deferred": false,
+        "validated": true
+      }
+    ]
+  },
+  "database": "mosip_esignet",
+  "version": "4a1055b70c9c1c0ec764b92c9a02d38778d5f509",
+  "repository": "https://github.com/mosip/esignet",
+  "source_files_sha256": {
+    "db_scripts/mosip_esignet/ddl.sql": "d0e2ba5d92be483a087a9613878805348dc666d185374918f25f9184288b577a",
+    "db_scripts/mosip_esignet/ddl/esignet-client_detail.sql": "f1b01fe87a52b086541fa8b49919e3900c37683aa740e45982dacd435d3a43c2",
+    "db_scripts/mosip_esignet/ddl/esignet-consent.sql": "e6ca25bbecd065b4f198dc1828ad134c842dbc49996a4594b478c7ff687a73ef",
+    "db_scripts/mosip_esignet/ddl/esignet-consent_history.sql": "20c6af3c954849255af233efb7893876f461a6d4d7e856cc8886dbb1c527ddda",
+    "db_scripts/mosip_esignet/ddl/esignet-key_alias.sql": "50af41cb141058ffcf8c8aacc93b6dbb7c79725958a2cbda3580cf62f58c46bc",
+    "db_scripts/mosip_esignet/ddl/esignet-key_policy_def.sql": "6ba7fa4bfe59839eef83953892ee78d1950cef485717ac2e60bdff7bcb3d63ca",
+    "db_scripts/mosip_esignet/ddl/esignet-key_store.sql": "2ab83a229966e0c1edca0a4385248e6889a2d7202c0f8383345f59fa9082f9a4",
+    "db_scripts/mosip_esignet/ddl/esignet-public_key_registry.sql": "a5b4d6c47eb3f53407deffaf374bbe0091f2b5e757beac394b597c9503c29c09",
+    "db_scripts/mosip_esignet/db.sql": "243d1217fa1077c99e5cea1a4268ee9ac40e436f0a9eefe688ddd275d3f9d0ef"
+  },
+  "tables": {
+    "esignet.client_detail": [
+      {
+        "name": "id",
+        "type": "character varying(100)",
+        "nullable": false
+      },
+      {
+        "name": "name",
+        "type": "character varying(256)",
+        "nullable": false
+      },
+      {
+        "name": "rp_id",
+        "type": "character varying(100)",
+        "nullable": false
+      },
+      {
+        "name": "logo_uri",
+        "type": "character varying(2048)",
+        "nullable": false
+      },
+      {
+        "name": "redirect_uris",
+        "type": "character varying",
+        "nullable": false
+      },
+      {
+        "name": "claims",
+        "type": "character varying",
+        "nullable": false
+      },
+      {
+        "name": "acr_values",
+        "type": "character varying",
+        "nullable": false
+      },
+      {
+        "name": "public_key",
+        "type": "character varying",
+        "nullable": false
+      },
+      {
+        "name": "grant_types",
+        "type": "character varying",
+        "nullable": false
+      },
+      {
+        "name": "auth_methods",
+        "type": "character varying",
+        "nullable": false
+      },
+      {
+        "name": "status",
+        "type": "character varying(20)",
+        "nullable": false
+      },
+      {
+        "name": "cr_dtimes",
+        "type": "timestamp without time zone",
+        "nullable": false
+      },
+      {
+        "name": "upd_dtimes",
+        "type": "timestamp without time zone",
+        "nullable": true
+      }
+    ],
+    "esignet.consent_detail": [
+      {
+        "name": "id",
+        "type": "uuid",
+        "nullable": false
+      },
+      {
+        "name": "client_id",
+        "type": "character varying",
+        "nullable": false
+      },
+      {
+        "name": "psu_token",
+        "type": "character varying",
+        "nullable": false
+      },
+      {
+        "name": "claims",
+        "type": "character varying",
+        "nullable": false
+      },
+      {
+        "name": "authorization_scopes",
+        "type": "character varying",
+        "nullable": false
+      },
+      {
+        "name": "cr_dtimes",
+        "type": "timestamp without time zone",
+        "nullable": false
+      },
+      {
+        "name": "expire_dtimes",
+        "type": "timestamp without time zone",
+        "nullable": true
+      },
+      {
+        "name": "signature",
+        "type": "character varying",
+        "nullable": true
+      },
+      {
+        "name": "hash",
+        "type": "character varying",
+        "nullable": true
+      },
+      {
+        "name": "accepted_claims",
+        "type": "character varying",
+        "nullable": true
+      },
+      {
+        "name": "permitted_scopes",
+        "type": "character varying",
+        "nullable": true
+      }
+    ],
+    "esignet.consent_history": [
+      {
+        "name": "id",
+        "type": "uuid",
+        "nullable": false
+      },
+      {
+        "name": "client_id",
+        "type": "character varying",
+        "nullable": false
+      },
+      {
+        "name": "psu_token",
+        "type": "character varying",
+        "nullable": false
+      },
+      {
+        "name": "claims",
+        "type": "character varying",
+        "nullable": false
+      },
+      {
+        "name": "authorization_scopes",
+        "type": "character varying",
+        "nullable": false
+      },
+      {
+        "name": "cr_dtimes",
+        "type": "timestamp without time zone",
+        "nullable": false
+      },
+      {
+        "name": "expire_dtimes",
+        "type": "timestamp without time zone",
+        "nullable": true
+      },
+      {
+        "name": "signature",
+        "type": "character varying",
+        "nullable": true
+      },
+      {
+        "name": "hash",
+        "type": "character varying",
+        "nullable": true
+      },
+      {
+        "name": "accepted_claims",
+        "type": "character varying",
+        "nullable": true
+      },
+      {
+        "name": "permitted_scopes",
+        "type": "character varying",
+        "nullable": true
+      }
+    ],
+    "esignet.key_alias": [
+      {
+        "name": "id",
+        "type": "character varying(36)",
+        "nullable": false
+      },
+      {
+        "name": "app_id",
+        "type": "character varying(36)",
+        "nullable": false
+      },
+      {
+        "name": "ref_id",
+        "type": "character varying(128)",
+        "nullable": true
+      },
+      {
+        "name": "key_gen_dtimes",
+        "type": "timestamp without time zone",
+        "nullable": true
+      },
+      {
+        "name": "key_expire_dtimes",
+        "type": "timestamp without time zone",
+        "nullable": true
+      },
+      {
+        "name": "status_code",
+        "type": "character varying(36)",
+        "nullable": true
+      },
+      {
+        "name": "lang_code",
+        "type": "character varying(3)",
+        "nullable": true
+      },
+      {
+        "name": "cr_by",
+        "type": "character varying(256)",
+        "nullable": false
+      },
+      {
+        "name": "cr_dtimes",
+        "type": "timestamp without time zone",
+        "nullable": false
+      },
+      {
+        "name": "upd_by",
+        "type": "character varying(256)",
+        "nullable": true
+      },
+      {
+        "name": "upd_dtimes",
+        "type": "timestamp without time zone",
+        "nullable": true
+      },
+      {
+        "name": "is_deleted",
+        "type": "boolean",
+        "nullable": true
+      },
+      {
+        "name": "del_dtimes",
+        "type": "timestamp without time zone",
+        "nullable": true
+      },
+      {
+        "name": "cert_thumbprint",
+        "type": "character varying(100)",
+        "nullable": true
+      },
+      {
+        "name": "uni_ident",
+        "type": "character varying(50)",
+        "nullable": true
+      }
+    ],
+    "esignet.key_policy_def": [
+      {
+        "name": "app_id",
+        "type": "character varying(36)",
+        "nullable": false
+      },
+      {
+        "name": "key_validity_duration",
+        "type": "smallint",
+        "nullable": true
+      },
+      {
+        "name": "is_active",
+        "type": "boolean",
+        "nullable": false
+      },
+      {
+        "name": "pre_expire_days",
+        "type": "smallint",
+        "nullable": true
+      },
+      {
+        "name": "access_allowed",
+        "type": "character varying(1024)",
+        "nullable": true
+      },
+      {
+        "name": "cr_by",
+        "type": "character varying(256)",
+        "nullable": false
+      },
+      {
+        "name": "cr_dtimes",
+        "type": "timestamp without time zone",
+        "nullable": false
+      },
+      {
+        "name": "upd_by",
+        "type": "character varying(256)",
+        "nullable": true
+      },
+      {
+        "name": "upd_dtimes",
+        "type": "timestamp without time zone",
+        "nullable": true
+      },
+      {
+        "name": "is_deleted",
+        "type": "boolean",
+        "nullable": true
+      },
+      {
+        "name": "del_dtimes",
+        "type": "timestamp without time zone",
+        "nullable": true
+      }
+    ],
+    "esignet.key_store": [
+      {
+        "name": "id",
+        "type": "character varying(36)",
+        "nullable": false
+      },
+      {
+        "name": "master_key",
+        "type": "character varying(36)",
+        "nullable": false
+      },
+      {
+        "name": "private_key",
+        "type": "character varying(2500)",
+        "nullable": false
+      },
+      {
+        "name": "certificate_data",
+        "type": "character varying",
+        "nullable": false
+      },
+      {
+        "name": "cr_by",
+        "type": "character varying(256)",
+        "nullable": false
+      },
+      {
+        "name": "cr_dtimes",
+        "type": "timestamp without time zone",
+        "nullable": false
+      },
+      {
+        "name": "upd_by",
+        "type": "character varying(256)",
+        "nullable": true
+      },
+      {
+        "name": "upd_dtimes",
+        "type": "timestamp without time zone",
+        "nullable": true
+      },
+      {
+        "name": "is_deleted",
+        "type": "boolean",
+        "nullable": true
+      },
+      {
+        "name": "del_dtimes",
+        "type": "timestamp without time zone",
+        "nullable": true
+      }
+    ],
+    "esignet.public_key_registry": [
+      {
+        "name": "id_hash",
+        "type": "character varying(100)",
+        "nullable": false
+      },
+      {
+        "name": "auth_factor",
+        "type": "character varying(25)",
+        "nullable": false
+      },
+      {
+        "name": "psu_token",
+        "type": "character varying(256)",
+        "nullable": false
+      },
+      {
+        "name": "public_key",
+        "type": "character varying",
+        "nullable": false
+      },
+      {
+        "name": "expire_dtimes",
+        "type": "timestamp without time zone",
+        "nullable": false
+      },
+      {
+        "name": "wallet_binding_id",
+        "type": "character varying(256)",
+        "nullable": false
+      },
+      {
+        "name": "public_key_hash",
+        "type": "character varying(100)",
+        "nullable": false
+      },
+      {
+        "name": "certificate",
+        "type": "character varying",
+        "nullable": false
+      },
+      {
+        "name": "cr_dtimes",
+        "type": "timestamp without time zone",
+        "nullable": false
+      },
+      {
+        "name": "thumbprint",
+        "type": "character varying",
+        "nullable": false
+      }
+    ]
+  },
+  "scope": "exact columns/types/nullability and primary/unique/foreign-key and text-membership CHECK semantics",
+  "excluded": [
+    "defaults",
+    "indexes",
+    "grants",
+    "seed data",
+    "migration history"
+  ]
+}

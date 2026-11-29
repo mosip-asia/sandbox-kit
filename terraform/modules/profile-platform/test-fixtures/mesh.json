@@ -1,0 +1,480 @@
+{
+  "resources": [
+    {
+      "apiVersion": "install.istio.io/v1alpha1",
+      "kind": "IstioOperator",
+      "metadata": {
+        "labels": {
+          "created-by-sandbox-kit": "true",
+          "sandbox-kit-environment": "hackathon-small-sandbox-kit"
+        },
+        "name": "istio-operators-mosip",
+        "namespace": "istio-system"
+      },
+      "spec": {
+        "components": {
+          "ingressGateways": [
+            {
+              "enabled": true,
+              "k8s": {
+                "overlays": [
+                  {
+                    "apiVersion": "apps/v1",
+                    "kind": "Deployment",
+                    "name": "istio-ingressgateway",
+                    "patches": [
+                      {
+                        "path": "metadata.labels.created-by-sandbox-kit",
+                        "value": "true"
+                      },
+                      {
+                        "path": "metadata.labels.sandbox-kit-environment",
+                        "value": "hackathon-small-sandbox-kit"
+                      },
+                      {
+                        "path": "spec.template.metadata.labels.created-by-sandbox-kit",
+                        "value": "true"
+                      },
+                      {
+                        "path": "spec.template.metadata.labels.sandbox-kit-environment",
+                        "value": "hackathon-small-sandbox-kit"
+                      }
+                    ]
+                  }
+                ],
+                "service": {
+                  "ports": [
+                    {
+                      "name": "status-port",
+                      "nodePort": 30521,
+                      "port": 15021,
+                      "protocol": "TCP",
+                      "targetPort": 15021
+                    },
+                    {
+                      "name": "http2",
+                      "nodePort": 30080,
+                      "port": 80,
+                      "protocol": "TCP",
+                      "targetPort": 8080
+                    }
+                  ],
+                  "type": "NodePort"
+                }
+              },
+              "name": "istio-ingressgateway"
+            },
+            {
+              "enabled": true,
+              "k8s": {
+                "overlays": [
+                  {
+                    "apiVersion": "apps/v1",
+                    "kind": "Deployment",
+                    "name": "istio-ingressgateway-internal",
+                    "patches": [
+                      {
+                        "path": "metadata.labels.created-by-sandbox-kit",
+                        "value": "true"
+                      },
+                      {
+                        "path": "metadata.labels.sandbox-kit-environment",
+                        "value": "hackathon-small-sandbox-kit"
+                      },
+                      {
+                        "path": "spec.template.metadata.labels.created-by-sandbox-kit",
+                        "value": "true"
+                      },
+                      {
+                        "path": "spec.template.metadata.labels.sandbox-kit-environment",
+                        "value": "hackathon-small-sandbox-kit"
+                      }
+                    ]
+                  }
+                ],
+                "service": {
+                  "ports": [
+                    {
+                      "name": "status-port",
+                      "nodePort": 31521,
+                      "port": 15021,
+                      "protocol": "TCP",
+                      "targetPort": 15021
+                    },
+                    {
+                      "name": "http2",
+                      "nodePort": 31080,
+                      "port": 80,
+                      "protocol": "TCP",
+                      "targetPort": 8080
+                    },
+                    {
+                      "name": "activemq",
+                      "nodePort": 31616,
+                      "port": 61616,
+                      "protocol": "TCP",
+                      "targetPort": 61616
+                    },
+                    {
+                      "name": "postgres",
+                      "nodePort": 31432,
+                      "port": 5432,
+                      "protocol": "TCP",
+                      "targetPort": 5432
+                    },
+                    {
+                      "name": "minio",
+                      "nodePort": 30900,
+                      "port": 9000,
+                      "protocol": "TCP",
+                      "targetPort": 9000
+                    }
+                  ],
+                  "type": "NodePort"
+                }
+              },
+              "label": {
+                "istio": "ingressgateway-internal"
+              },
+              "name": "istio-ingressgateway-internal"
+            }
+          ],
+          "pilot": {
+            "k8s": {
+              "overlays": [
+                {
+                  "apiVersion": "apps/v1",
+                  "kind": "Deployment",
+                  "name": "istiod",
+                  "patches": [
+                    {
+                      "path": "metadata.labels.created-by-sandbox-kit",
+                      "value": "true"
+                    },
+                    {
+                      "path": "metadata.labels.sandbox-kit-environment",
+                      "value": "hackathon-small-sandbox-kit"
+                    },
+                    {
+                      "path": "spec.template.metadata.labels.created-by-sandbox-kit",
+                      "value": "true"
+                    },
+                    {
+                      "path": "spec.template.metadata.labels.sandbox-kit-environment",
+                      "value": "hackathon-small-sandbox-kit"
+                    }
+                  ]
+                }
+              ],
+              "resources": {
+                "requests": {
+                  "cpu": "100m",
+                  "memory": "512Mi"
+                }
+              }
+            }
+          }
+        },
+        "hub": "docker.io/istio",
+        "meshConfig": {
+          "accessLogFile": "/dev/stdout",
+          "accessLogFormat": null,
+          "defaultConfig": {
+            "gatewayTopology": {
+              "numTrustedProxies": 2
+            },
+            "holdApplicationUntilProxyStarts": true,
+            "proxyMetadata": {
+              "ISTIO_META_IDLE_TIMEOUT": "0s"
+            }
+          },
+          "extensionProviders": [
+            {
+              "envoyExtAuthzHttp": {
+                "headersToDownstreamOnDeny": [
+                  "content-type",
+                  "set-cookie"
+                ],
+                "headersToUpstreamOnAllow": [
+                  "authorization",
+                  "path",
+                  "x-auth-access-token",
+                  "x-auth-request-user",
+                  "x-auth-request-email",
+                  "x-auth-request-preferred-username",
+                  "x-auth-request-groups"
+                ],
+                "includeAdditionalHeadersInCheck": {
+                  "X-Auth-Request-Redirect": "https://%REQ(:authority)%%REQ(:path)%"
+                },
+                "includeRequestHeadersInCheck": [
+                  "authorization",
+                  "cookie"
+                ],
+                "port": 80,
+                "service": "oauth2-proxy.oauth2-proxy.svc.cluster.local"
+              },
+              "name": "oauth2-proxy"
+            }
+          ],
+          "pathNormalization": {
+            "normalization": "MERGE_SLASHES"
+          }
+        },
+        "profile": "default",
+        "tag": "1.22.0",
+        "values": {
+          "global": {
+            "proxy": {
+              "image": "proxyv2",
+              "resources": {
+                "limits": {
+                  "cpu": "2000m",
+                  "memory": "1024Mi"
+                },
+                "requests": {
+                  "cpu": "10m",
+                  "memory": "64Mi"
+                }
+              }
+            },
+            "tag": "1.22.0@sha256:f2e9a7aeef49412ab327e3c0f21b7a382a403d8999b138b28918a8bd4da612de"
+          },
+          "pilot": {
+            "image": "docker.io/istio/pilot@sha256:eca2a141ae7784568f083dc128f2748491f13346212c5a423b94d4deb737964d"
+          }
+        }
+      }
+    },
+    {
+      "apiVersion": "monitoring.coreos.com/v1",
+      "kind": "PodMonitor",
+      "metadata": {
+        "labels": {
+          "created-by-sandbox-kit": "true",
+          "monitoring": "istio-proxies",
+          "release": "istio",
+          "sandbox-kit-environment": "hackathon-small-sandbox-kit"
+        },
+        "name": "envoy-stats-monitor",
+        "namespace": "istio-system"
+      },
+      "spec": {
+        "jobLabel": "envoy-stats",
+        "namespaceSelector": {
+          "any": true
+        },
+        "podMetricsEndpoints": [
+          {
+            "interval": "15s",
+            "path": "/stats/prometheus",
+            "relabelings": [
+              {
+                "action": "keep",
+                "regex": "istio-proxy",
+                "sourceLabels": [
+                  "__meta_kubernetes_pod_container_name"
+                ]
+              },
+              {
+                "action": "keep",
+                "sourceLabels": [
+                  "__meta_kubernetes_pod_annotationpresent_prometheus_io_scrape"
+                ]
+              },
+              {
+                "action": "replace",
+                "regex": "([^:]+)(?::\\d+)?;(\\d+)",
+                "replacement": "$1:$2",
+                "sourceLabels": [
+                  "__address__",
+                  "__meta_kubernetes_pod_annotation_prometheus_io_port"
+                ],
+                "targetLabel": "__address__"
+              },
+              {
+                "action": "labeldrop",
+                "regex": "__meta_kubernetes_pod_label_(.+)"
+              },
+              {
+                "action": "replace",
+                "sourceLabels": [
+                  "__meta_kubernetes_namespace"
+                ],
+                "targetLabel": "namespace"
+              },
+              {
+                "action": "replace",
+                "sourceLabels": [
+                  "__meta_kubernetes_pod_name"
+                ],
+                "targetLabel": "pod_name"
+              }
+            ]
+          }
+        ],
+        "selector": {
+          "matchExpressions": [
+            {
+              "key": "istio-prometheus-ignore",
+              "operator": "DoesNotExist"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "apiVersion": "monitoring.coreos.com/v1",
+      "kind": "ServiceMonitor",
+      "metadata": {
+        "labels": {
+          "created-by-sandbox-kit": "true",
+          "monitoring": "istio-components",
+          "release": "istio",
+          "sandbox-kit-environment": "hackathon-small-sandbox-kit"
+        },
+        "name": "istio-component-monitor",
+        "namespace": "istio-system"
+      },
+      "spec": {
+        "endpoints": [
+          {
+            "interval": "15s",
+            "port": "http-monitoring"
+          }
+        ],
+        "jobLabel": "istio",
+        "namespaceSelector": {
+          "any": true
+        },
+        "selector": {
+          "matchExpressions": [
+            {
+              "key": "istio",
+              "operator": "In",
+              "values": [
+                "pilot"
+              ]
+            }
+          ]
+        },
+        "targetLabels": [
+          "app"
+        ]
+      }
+    },
+    {
+      "apiVersion": "v1",
+      "kind": "ServiceAccount",
+      "metadata": {
+        "labels": {
+          "created-by-sandbox-kit": "true",
+          "sandbox-kit-environment": "hackathon-small-sandbox-kit"
+        },
+        "name": "kit-ready-a495cacf2fd6",
+        "namespace": "istio-system"
+      }
+    },
+    {
+      "apiVersion": "rbac.authorization.k8s.io/v1",
+      "kind": "Role",
+      "metadata": {
+        "labels": {
+          "created-by-sandbox-kit": "true",
+          "sandbox-kit-environment": "hackathon-small-sandbox-kit"
+        },
+        "name": "kit-ready-a495cacf2fd6",
+        "namespace": "istio-system"
+      },
+      "rules": [
+        {
+          "apiGroups": [
+            "apps"
+          ],
+          "resources": [
+            "deployments"
+          ],
+          "verbs": [
+            "get",
+            "list",
+            "watch"
+          ]
+        }
+      ]
+    },
+    {
+      "apiVersion": "rbac.authorization.k8s.io/v1",
+      "kind": "RoleBinding",
+      "metadata": {
+        "labels": {
+          "created-by-sandbox-kit": "true",
+          "sandbox-kit-environment": "hackathon-small-sandbox-kit"
+        },
+        "name": "kit-ready-a495cacf2fd6",
+        "namespace": "istio-system"
+      },
+      "roleRef": {
+        "apiGroup": "rbac.authorization.k8s.io",
+        "kind": "Role",
+        "name": "kit-ready-a495cacf2fd6"
+      },
+      "subjects": [
+        {
+          "kind": "ServiceAccount",
+          "name": "kit-ready-a495cacf2fd6",
+          "namespace": "istio-system"
+        }
+      ]
+    },
+    {
+      "apiVersion": "batch/v1",
+      "kind": "Job",
+      "metadata": {
+        "annotations": {
+          "helm.sh/hook": "post-install,post-upgrade",
+          "helm.sh/hook-delete-policy": "before-hook-creation"
+        },
+        "labels": {
+          "created-by-sandbox-kit": "true",
+          "sandbox-kit-environment": "hackathon-small-sandbox-kit"
+        },
+        "name": "kit-ready-a495cacf2fd6",
+        "namespace": "istio-system"
+      },
+      "spec": {
+        "activeDeadlineSeconds": 1800,
+        "backoffLimit": 0,
+        "template": {
+          "metadata": {
+            "annotations": {
+              "sidecar.istio.io/inject": "false"
+            },
+            "labels": {
+              "created-by-sandbox-kit": "true",
+              "sandbox-kit-environment": "hackathon-small-sandbox-kit"
+            }
+          },
+          "spec": {
+            "containers": [
+              {
+                "command": [
+                  "/bin/sh",
+                  "-c",
+                  "set -eu\nattempt=0\nuntil timeout 15s kubectl --namespace istio-system get deployment istiod >/dev/null 2>&1; do\n  attempt=$((attempt + 1)); if [ \"$attempt\" -ge 30 ]; then timeout 15s kubectl --namespace istio-system get deployment istiod; exit 1; fi; sleep 10\ndone\ntimeout 330s kubectl --namespace istio-system rollout status deployment/istiod --timeout=300s\nattempt=0\nuntil timeout 15s kubectl --namespace istio-system get deployment istio-ingressgateway >/dev/null 2>&1; do\n  attempt=$((attempt + 1)); if [ \"$attempt\" -ge 30 ]; then timeout 15s kubectl --namespace istio-system get deployment istio-ingressgateway; exit 1; fi; sleep 10\ndone\ntimeout 330s kubectl --namespace istio-system rollout status deployment/istio-ingressgateway --timeout=300s\nattempt=0\nuntil timeout 15s kubectl --namespace istio-system get deployment istio-ingressgateway-internal >/dev/null 2>&1; do\n  attempt=$((attempt + 1)); if [ \"$attempt\" -ge 30 ]; then timeout 15s kubectl --namespace istio-system get deployment istio-ingressgateway-internal; exit 1; fi; sleep 10\ndone\ntimeout 330s kubectl --namespace istio-system rollout status deployment/istio-ingressgateway-internal --timeout=300s\nattempt=0; streak=0\nwhile [ \"$streak\" -lt 3 ]; do\n  if timeout 15s kubectl get --raw /apis/networking.istio.io/v1alpha3 2>/dev/null | grep -q '\"name\": *\"envoyfilters\"' && timeout 15s kubectl get --raw /apis/networking.istio.io/v1alpha3 2>/dev/null | grep -q '\"name\": *\"gateways\"' && timeout 15s kubectl get --raw /apis/networking.istio.io/v1beta1 2>/dev/null | grep -q '\"name\": *\"gateways\"' && timeout 15s kubectl get --raw /apis/networking.istio.io/v1beta1 2>/dev/null | grep -q '\"name\": *\"virtualservices\"' && timeout 15s kubectl get --raw /apis/security.istio.io/v1beta1 2>/dev/null | grep -q '\"name\": *\"authorizationpolicies\"'; then streak=$((streak + 1)); else streak=0; fi\n  attempt=$((attempt + 1))\n  if [ \"$streak\" -lt 3 ] && [ \"$attempt\" -ge 80 ]; then echo \"The API does not serve every required resource type\"; exit 1; fi\n  sleep 5\ndone"
+                ],
+                "image": "docker.io/rancher/shell@sha256:07bc80fa8be9d4ace7b41315387e0686f8e8c99e36802af20e795ed32784dbe0",
+                "name": "readiness"
+              }
+            ],
+            "restartPolicy": "Never",
+            "securityContext": {
+              "runAsNonRoot": false,
+              "runAsUser": 0
+            },
+            "serviceAccountName": "kit-ready-a495cacf2fd6"
+          }
+        }
+      }
+    }
+  ]
+}

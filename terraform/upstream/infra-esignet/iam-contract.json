@@ -1,0 +1,124 @@
+{
+  "schema_version": 1,
+  "version": "48cb0c959d54f02b8b168f08e1692efd9804284acb2a2e489d3537f46debb9f1",
+  "values_sha256": "48cb0c959d54f02b8b168f08e1692efd9804284acb2a2e489d3537f46debb9f1",
+  "realms": {
+    "mosip": {
+      "enabled": true,
+      "roles": [
+        "PARTNER_ADMIN",
+        "PUBLISH_OIDC_CLIENT_CREATED_GENERAL",
+        "PUBLISH_OIDC_CLIENT_UPDATED_GENERAL",
+        "PUBLISH_APIKEY_APPROVED_GENERAL",
+        "PUBLISH_APIKEY_UPDATED_GENERAL",
+        "PUBLISH_CA_CERTIFICATE_UPLOADED_GENERAL",
+        "PUBLISH_MISP_LICENSE_GENERATED_GENERAL",
+        "PUBLISH_MISP_LICENSE_UPDATED_GENERAL",
+        "PUBLISH_PARTNER_UPDATED_GENERAL",
+        "PUBLISH_POLICY_UPDATED_GENERAL",
+        "ZONAL_ADMIN",
+        "CREATE_SHARE",
+        "DEVICE_PROVIDER",
+        "PARTNER",
+        "PMS_ADMIN",
+        "PMS_USER",
+        "REGISTRATION_PROCESSOR",
+        "SUBSCRIBE_OIDC_CLIENT_CREATED_GENERAL",
+        "SUBSCRIBE_OIDC_CLIENT_UPDATED_GENERAL"
+      ],
+      "client_scopes": [
+        "add_oidc_client",
+        "update_oidc_client",
+        "get_certificate",
+        "upload_certificate",
+        "sending_binding_otp",
+        "wallet_binding"
+      ],
+      "scope_settings": {
+        "add_oidc_client": {
+          "protocol": "openid-connect",
+          "attributes": {
+            "display.on.consent.screen": "false",
+            "include.in.token.scope": "true"
+          }
+        },
+        "update_oidc_client": {
+          "protocol": "openid-connect",
+          "attributes": {
+            "display.on.consent.screen": "false",
+            "include.in.token.scope": "true"
+          }
+        },
+        "get_certificate": {
+          "protocol": "openid-connect",
+          "attributes": {
+            "display.on.consent.screen": "false",
+            "include.in.token.scope": "true"
+          }
+        },
+        "upload_certificate": {
+          "protocol": "openid-connect",
+          "attributes": {
+            "display.on.consent.screen": "false",
+            "include.in.token.scope": "true"
+          }
+        },
+        "sending_binding_otp": {
+          "protocol": "openid-connect",
+          "attributes": {
+            "display.on.consent.screen": "false",
+            "include.in.token.scope": "true"
+          }
+        },
+        "wallet_binding": {
+          "protocol": "openid-connect",
+          "attributes": {
+            "display.on.consent.screen": "false",
+            "include.in.token.scope": "true"
+          }
+        }
+      },
+      "clients": {
+        "mosip-pms-client": {
+          "mappers": [],
+          "service_account_roles": [
+            "PARTNER_ADMIN",
+            "PUBLISH_OIDC_CLIENT_CREATED_GENERAL",
+            "PUBLISH_OIDC_CLIENT_UPDATED_GENERAL",
+            "PUBLISH_APIKEY_APPROVED_GENERAL",
+            "PUBLISH_APIKEY_UPDATED_GENERAL",
+            "PUBLISH_CA_CERTIFICATE_UPLOADED_GENERAL",
+            "PUBLISH_MISP_LICENSE_GENERATED_GENERAL",
+            "PUBLISH_MISP_LICENSE_UPDATED_GENERAL",
+            "PUBLISH_PARTNER_UPDATED_GENERAL",
+            "PUBLISH_POLICY_UPDATED_GENERAL",
+            "ZONAL_ADMIN",
+            "CREATE_SHARE",
+            "DEVICE_PROVIDER",
+            "PARTNER",
+            "PMS_ADMIN",
+            "PMS_USER",
+            "REGISTRATION_PROCESSOR"
+          ],
+          "default_client_scopes": [
+            "update_oidc_client",
+            "add_oidc_client",
+            "get_certificate",
+            "upload_certificate"
+          ]
+        },
+        "mpartner-default-auth": {
+          "mappers": [],
+          "service_account_roles": [
+            "SUBSCRIBE_OIDC_CLIENT_CREATED_GENERAL",
+            "SUBSCRIBE_OIDC_CLIENT_UPDATED_GENERAL"
+          ],
+          "default_client_scopes": [
+            "update_oidc_client",
+            "add_oidc_client"
+          ]
+        }
+      }
+    }
+  }
+}

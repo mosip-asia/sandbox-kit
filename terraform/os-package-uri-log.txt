@@ -1,0 +1,393 @@
+Reading package lists...
+Building dependency tree...
+The following additional packages will be installed:
+  adduser ansible-core apt base-passwd dbus dbus-bin dbus-daemon
+  dbus-session-bus-common dbus-system-bus-common debconf dirmngr
+  distro-info-data dpkg gcc-14-base gir1.2-girepository-2.0 gir1.2-glib-2.0
+  gir1.2-packagekitglib-1.0 git-man gnupg-utils gpg gpg-agent gpgconf gpgsm
+  gpgv ieee-data init-system-helpers iproute2 iso-codes keyboxd keyutils
+  libacl1 libapparmor1 libappstream5 libapt-pkg6.0t64 libargon2-1 libassuan0
+  libattr1 libaudit-common libaudit1 libblkid1 libbpf1 libbrotli1 libbsd0
+  libbz2-1.0 libc-bin libc6 libcap-ng0 libcap2 libcap2-bin libcbor0.10
+  libcom-err2 libcrypt1 libcryptsetup12 libcurl3t64-gnutls libcurl4t64
+  libdb5.3t64 libdbus-1-3 libdebconfclient0 libdevmapper1.02.1 libduktape207
+  libdw1t64 libedit2 libelf1t64 liberror-perl libevent-core-2.1-7t64 libexpat1
+  libfdisk1 libffi8 libfido2-1 libgcc-s1 libgcrypt20 libgdbm-compat4t64
+  libgdbm6t64 libgirepository-1.0-1 libglib2.0-0t64 libglib2.0-bin
+  libglib2.0-data libgmp10 libgnutls30t64 libgpg-error0 libgssapi-krb5-2
+  libgstreamer1.0-0 libhogweed6t64 libicu74 libidn2-0 libinih1 libip4tc2
+  libip6tc2 libjq1 libjson-c5 libjson-perl libk5crypto3 libkeyutils1 libkmod2
+  libkrb5-3 libkrb5support0 libksba8 libldap2 libllvm19 liblz4-1 liblzma5
+  libmd0 libmnl0 libmount1 libncursesw6 libnetfilter-conntrack3 libnettle8t64
+  libnfnetlink0 libnfsidmap1 libnftnl11 libnghttp2-14 libnpth0t64 libonig5
+  libp11-kit0 libpackagekit-glib2-18 libpam-modules libpam-modules-bin
+  libpam-runtime libpam-systemd libpam0g libpcre2-8-0 libperl5.38t64
+  libpolkit-agent-1-0 libpolkit-gobject-1-0 libpopt0 libpq5 libproc2-0
+  libpsl5t64 libpython3-stdlib libpython3.12-minimal libpython3.12-stdlib
+  libreadline8t64 librtmp1 libsasl2-2 libsasl2-modules-db libseccomp2
+  libselinux1 libsemanage-common libsemanage2 libsepol2 libsmartcols1
+  libsqlite3-0 libssh-4 libssl3t64 libstdc++6 libstemmer0d libsystemd-shared
+  libsystemd0 libtasn1-6 libtinfo6 libtirpc-common libtirpc3t64 libudev1
+  libunistring5 libunwind8 liburcu8t64 libuuid1 libwrap0 libxml2 libxmlb2
+  libxslt1.1 libxtables12 libxxhash0 libyaml-0-2 libzstd1 locales lsb-base
+  media-types mount netbase nginx-common packagekit passwd perl perl-base
+  perl-modules-5.38 pinentry-curses polkitd postgresql-client-common
+  postgresql-common procps python-apt-common python3-apt python3-blinker
+  python3-cffi-backend python3-cryptography python3-dbus python3-distro
+  python3-dnspython python3-gi python3-httplib2 python3-jinja2 python3-jwt
+  python3-launchpadlib python3-lazr.restfulclient python3-lazr.uri
+  python3-markupsafe python3-minimal python3-netaddr python3-oauthlib
+  python3-packaging python3-pkg-resources python3-pyparsing python3-resolvelib
+  python3-six python3-software-properties python3-wadllib python3-yaml
+  python3.12 python3.12-minimal readline-common rpcbind sed sensible-utils
+  sgml-base ssl-cert systemd systemd-dev systemd-sysv sysvinit-utils tzdata
+  ubuntu-keyring ucf xml-core zlib1g
+Suggested packages:
+  liblocale-gettext-perl cron quota ecryptfs-utils cowsay python3-jsonschema
+  sshpass apt-doc aptitude | synaptic | wajig dpkg-dev powermgmt-base
+  default-dbus-session-bus | dbus-session-bus debconf-doc debconf-kde-helper
+  debconf-utils libgtk3-perl libnet-ldap-perl libterm-readline-gnu-perl
+  whiptail | dialog dbus-user-session pinentry-gnome3 tor debsig-verify
+  gettext-base git-daemon-run | git-daemon-sysvinit git-doc git-email git-gui
+  gitk gitweb git-cvs git-mediawiki git-svn parcimonie xloadimage
+  gpg-wks-server scdaemon less iproute2-doc firewalld kmod isoquery manpages
+  glibc-doc libnss-nis libnss-nisplus rng-tools gdbm-l10n low-memory-monitor
+  gnutls-bin krb5-doc krb5-user gstreamer1.0-tools cryptsetup-bin libpam-doc
+  libpq-oauth open-iscsi watchdog fcgiwrap nginx-doc keychain libpam-ssh
+  monkeysphere ssh-askpass molly-guard ufw perl-doc libterm-readline-gnu-perl
+  | libterm-readline-perl-perl make libtap-harness-archive-perl pinentry-doc
+  polkitd-pkla postgresql-doc-15 python3-doc python3-tk python3-venv
+  python-apt-doc python-blinker-doc python-cryptography-doc
+  python3-cryptography-vectors python-dbus-doc python3-trio python3-aioquic
+  python3-h2 python3-httpx python3-httpcore python-jinja2-doc python3-crypto
+  python3-keyring python3-testresources ipython3 python-netaddr-docs
+  python3-setuptools python-psycopg2-doc python-pyparsing-doc python3.12-venv
+  python3.12-doc binutils binfmt-support readline-doc python3-braceexpand
+  sgml-base-doc systemd-container systemd-homed systemd-userdbd systemd-boot
+  libqrencode4 libtss2-esys-3.0.2-0 libtss2-mu-4.0.1-0 libtss2-rc0
+  libtss2-tcti-device0 bzip2 ncompress xz-utils tar-scripts tar-doc zip
+  dosfstools kbd util-linux-extra util-linux-locales xfsdump acl attr
+  debhelper
+Recommended packages:
+  python3-argcomplete python3-jmespath python3-kerberos python3-libcloud
+  python3-selinux python3-winrm python3-xmltodict python3-passlib apt-utils
+  debconf-i18n patch less gnupg-l10n gpg-wks-client libatm1t64 nftables
+  libpam-cap dmsetup shared-mime-info xdg-user-dirs libgpg-error-l10n
+  libjson-xs-perl krb5-locales libldap-common libgpm2 dbus-user-session
+  publicsuffix libsasl2-modules uuid-runtime xauth ncurses-term ssh-import-id
+  appstream packagekit-tools sysstat e2fsprogs logrotate psmisc python3-idna
+  python3-babel unattended-upgrades networkd-dispatcher systemd-timesyncd
+  | time-daemon systemd-hwe-hwdb
+The following NEW packages will be installed:
+  adduser ansible ansible-core apt apt-transport-https base-passwd
+  ca-certificates coreutils curl dbus dbus-bin dbus-daemon
+  dbus-session-bus-common dbus-system-bus-common debconf dirmngr
+  distro-info-data dpkg findutils gcc-14-base gir1.2-girepository-2.0
+  gir1.2-glib-2.0 gir1.2-packagekitglib-1.0 git git-man gnupg gnupg-utils gpg
+  gpg-agent gpgconf gpgsm gpgv gzip ieee-data init-system-helpers iproute2
+  iptables iso-codes jq keyboxd keyutils libacl1 libapparmor1 libappstream5
+  libapt-pkg6.0t64 libargon2-1 libassuan0 libattr1 libaudit-common libaudit1
+  libblkid1 libbpf1 libbrotli1 libbsd0 libbz2-1.0 libc-bin libc6 libcap-ng0
+  libcap2 libcap2-bin libcbor0.10 libcom-err2 libcrypt1 libcryptsetup12
+  libcurl3t64-gnutls libcurl4t64 libdb5.3t64 libdbus-1-3 libdebconfclient0
+  libdevmapper1.02.1 libduktape207 libdw1t64 libedit2 libelf1t64 liberror-perl
+  libevent-core-2.1-7t64 libexpat1 libfdisk1 libffi8 libfido2-1 libgcc-s1
+  libgcrypt20 libgdbm-compat4t64 libgdbm6t64 libgirepository-1.0-1
+  libglib2.0-0t64 libglib2.0-bin libglib2.0-data libgmp10 libgnutls30t64
+  libgpg-error0 libgssapi-krb5-2 libgstreamer1.0-0 libhogweed6t64 libicu74
+  libidn2-0 libinih1 libip4tc2 libip6tc2 libjq1 libjson-c5 libjson-perl
+  libk5crypto3 libkeyutils1 libkmod2 libkrb5-3 libkrb5support0 libksba8
+  libldap2 libllvm19 liblz4-1 liblzma5 libmd0 libmnl0 libmount1 libncursesw6
+  libnetfilter-conntrack3 libnettle8t64 libnfnetlink0 libnfsidmap1 libnftnl11
+  libnghttp2-14 libnginx-mod-stream libnpth0t64 libnss-systemd libonig5
+  libp11-kit0 libpackagekit-glib2-18 libpam-modules libpam-modules-bin
+  libpam-runtime libpam-systemd libpam0g libpcre2-8-0 libperl5.38t64
+  libpolkit-agent-1-0 libpolkit-gobject-1-0 libpopt0 libpq5 libproc2-0
+  libpsl5t64 libpython3-stdlib libpython3.12-minimal libpython3.12-stdlib
+  libreadline8t64 librtmp1 libsasl2-2 libsasl2-modules-db libseccomp2
+  libselinux1 libsemanage-common libsemanage2 libsepol2 libsmartcols1
+  libsqlite3-0 libssh-4 libssl3t64 libstdc++6 libstemmer0d libsystemd-shared
+  libsystemd0 libtasn1-6 libtinfo6 libtirpc-common libtirpc3t64 libudev1
+  libunistring5 libunwind8 liburcu8t64 libuuid1 libwrap0 libxml2 libxmlb2
+  libxslt1.1 libxtables12 libxxhash0 libyaml-0-2 libzstd1 locales lsb-base
+  lsb-release media-types mount netbase nfs-common nfs-kernel-server nginx
+  nginx-common openssh-client openssh-server openssh-sftp-server openssl
+  packagekit passwd perl perl-base perl-modules-5.38 pinentry-curses polkitd
+  postgresql-15 postgresql-client-15 postgresql-client-common
+  postgresql-common procps python-apt-common python3 python3-apt
+  python3-bcrypt python3-blinker python3-cffi-backend python3-cryptography
+  python3-dbus python3-distro python3-dnspython python3-gi python3-httplib2
+  python3-jinja2 python3-jwt python3-launchpadlib python3-lazr.restfulclient
+  python3-lazr.uri python3-markupsafe python3-minimal python3-netaddr
+  python3-oauthlib python3-packaging python3-pkg-resources python3-psycopg2
+  python3-pyparsing python3-resolvelib python3-six python3-software-properties
+  python3-wadllib python3-yaml python3.12 python3.12-minimal readline-common
+  rpcbind rsync sed sensible-utils sgml-base software-properties-common
+  ssl-cert systemd systemd-dev systemd-resolved systemd-sysv sysvinit-utils
+  tar tzdata ubuntu-keyring ucf udev unzip util-linux wget wireguard-tools
+  xfsprogs xml-core zlib1g
+0 upgraded, 261 newly installed, 0 to remove and 0 not upgraded.
+Need to get 162 MB of archives.
+After this operation, 885 MB of additional disk space will be used.
+'https://apt.postgresql.org/pub/repos/apt/pool/main/p/postgresql-common/postgresql-client-common_295.pgdg24.04%2b1_all.deb' postgresql-client-common_295.pgdg24.04+1_all.deb 48892 MD5Sum:f083082863080450a90153c72cdd3422
+'https://apt.postgresql.org/pub/repos/apt/pool/main/p/postgresql-common/postgresql-common_295.pgdg24.04%2b1_all.deb' postgresql-common_295.pgdg24.04+1_all.deb 108080 MD5Sum:5a4252218c49ec1fd1b1722f42a51554
+'https://apt.postgresql.org/pub/repos/apt/pool/main/p/postgresql-18/libpq5_18.7-1.pgdg24.04%2b2_amd64.deb' libpq5_18.7-1.pgdg24.04+2_amd64.deb 265004 MD5Sum:1bb299d7d4dedbfacf6d9656bf4823e4
+'https://apt.postgresql.org/pub/repos/apt/pool/main/p/postgresql-15/postgresql-client-15_15.20-1.pgdg24.04%2b1_amd64.deb' postgresql-client-15_15.20-1.pgdg24.04+1_amd64.deb 1763596 MD5Sum:a7a1172e71061066baf59da18994e4db
+'https://apt.postgresql.org/pub/repos/apt/pool/main/p/postgresql-15/postgresql-15_15.20-1.pgdg24.04%2b1_amd64.deb' postgresql-15_15.20-1.pgdg24.04+1_amd64.deb 15526556 MD5Sum:396d10e8a9bb82ec3f82f8ba95f25f74
+'https://apt.postgresql.org/pub/repos/apt/pool/main/p/psycopg2/python3-psycopg2_2.9.10-1.pgdg24.04%2b1_amd64.deb' python3-psycopg2_2.9.10-1.pgdg24.04+1_amd64.deb 123488 MD5Sum:24ba566e6c0062ae417018bc8f71b57d
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/g/gcc-14/gcc-14-base_14.2.0-4ubuntu2%7e24.04.1_amd64.deb' gcc-14-base_14.2.0-4ubuntu2~24.04.1_amd64.deb 51014 MD5Sum:f6c586006a8a1ddd2b219d2631c2406e
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/g/glibc/libc6_2.39-0ubuntu8.9_amd64.deb' libc6_2.39-0ubuntu8.9_amd64.deb 3264314 MD5Sum:fd972176e462d8c0f224bf4c9ad9465b
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/g/gcc-14/libgcc-s1_14.2.0-4ubuntu2%7e24.04.1_amd64.deb' libgcc-s1_14.2.0-4ubuntu2~24.04.1_amd64.deb 78392 MD5Sum:411f8e32d3e5f2bafbc96efd150a9aaa
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/a/acl/libacl1_2.3.2-1build1.1_amd64.deb' libacl1_2.3.2-1build1.1_amd64.deb 16792 MD5Sum:df76688358be9fa3039b37a826bb7ed5
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/a/attr/libattr1_2.5.2-1ubuntu0.1_amd64.deb' libattr1_1%3a2.5.2-1ubuntu0.1_amd64.deb 11748 MD5Sum:1c52cb614905118844cd97e14037a5ee
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/g/gmp/libgmp10_6.3.0%2bdfsg-2ubuntu6.1_amd64.deb' libgmp10_2%3a6.3.0+dfsg-2ubuntu6.1_amd64.deb 253460 MD5Sum:c1cebf5d51e183d352a27f529d68dc76
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/p/pcre2/libpcre2-8-0_10.42-4ubuntu2.1_amd64.deb' libpcre2-8-0_10.42-4ubuntu2.1_amd64.deb 226662 MD5Sum:0df7aefb0d61f62eeb977918bc30f461
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/libs/libselinux/libselinux1_3.5-2ubuntu2.1_amd64.deb' libselinux1_3.5-2ubuntu2.1_amd64.deb 79660 MD5Sum:20876929d518571eae6f1f0b414a418f
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/o/openssl/libssl3t64_3.0.13-0ubuntu3.16_amd64.deb' libssl3t64_3.0.13-0ubuntu3.16_amd64.deb 1945300 MD5Sum:43898326b39b0d71f75f279caa1e0f25
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/c/coreutils/coreutils_9.4-3ubuntu6.3_amd64.deb' coreutils_9.4-3ubuntu6.3_amd64.deb 1413428 MD5Sum:9c78902f2e65ed5e2b5c16da780f9683
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/b/bzip2/libbz2-1.0_1.0.8-5.1ubuntu0.1_amd64.deb' libbz2-1.0_1.0.8-5.1ubuntu0.1_amd64.deb 34562 MD5Sum:5572af4564e8bc4ecb9f218bebdde248
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/x/xz-utils/liblzma5_5.6.1%2breally5.4.5-1ubuntu0.3_amd64.deb' liblzma5_5.6.1+really5.4.5-1ubuntu0.3_amd64.deb 127352 MD5Sum:e3bd77ec446fa48dad44cf2b5ce55424
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/libm/libmd/libmd0_1.1.0-2build1.1_amd64.deb' libmd0_1.1.0-2build1.1_amd64.deb 26976 MD5Sum:01013b170fb4c73e8c719af24985ed33
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/libz/libzstd/libzstd1_1.5.5%2bdfsg2-2build1.1_amd64.deb' libzstd1_1.5.5+dfsg2-2build1.1_amd64.deb 299472 MD5Sum:3b76797d41ac6d5fea8799c7923574d9
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/z/zlib/zlib1g_1.3.dfsg-3.1ubuntu2.2_amd64.deb' zlib1g_1%3a1.3.dfsg-3.1ubuntu2.2_amd64.deb 62988 MD5Sum:ac8249c8981641ce42a7bbe9b6950253
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/t/tar/tar_1.35%2bdfsg-3ubuntu0.4_amd64.deb' tar_1.35+dfsg-3ubuntu0.4_amd64.deb 256392 MD5Sum:e7501f02ce65b9202a2ad700406e5d6c
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/d/dpkg/dpkg_1.22.6ubuntu6.6_amd64.deb' dpkg_1.22.6ubuntu6.6_amd64.deb 1282284 MD5Sum:c7a882a9d2a38e52608429667b431589
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/f/findutils/findutils_4.9.0-5build1_amd64.deb' findutils_4.9.0-5build1_amd64.deb 298296 MD5Sum:fb5883982fbd44d86b09539d5d277ffc
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/g/gzip/gzip_1.12-1ubuntu3.2_amd64.deb' gzip_1.12-1ubuntu3.2_amd64.deb 99204 MD5Sum:9b30a73123d3f1fac5891c52e3734f97
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/libx/libxcrypt/libcrypt1_4.4.36-4build1_amd64.deb' libcrypt1_1%3a4.4.36-4build1_amd64.deb 82302 MD5Sum:db6ddb49a773d3afd70912922fcf18d6
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/p/perl/perl-base_5.38.2-3.2ubuntu0.6_amd64.deb' perl-base_5.38.2-3.2ubuntu0.6_amd64.deb 1825574 MD5Sum:c4ed0dd91aff0bda9e46592a721cf89a
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/s/sed/sed_4.9-2ubuntu0.24.04.1_amd64.deb' sed_4.9-2ubuntu0.24.04.1_amd64.deb 193590 MD5Sum:fb8ce3ef3dd64cb98a721a3af8c552ab
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/u/util-linux/libblkid1_2.39.3-9ubuntu6.6_amd64.deb' libblkid1_2.39.3-9ubuntu6.6_amd64.deb 124124 MD5Sum:04857b2835a543ab73b5ca3027ebd3ce
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/libc/libcap-ng/libcap-ng0_0.8.4-2build2_amd64.deb' libcap-ng0_0.8.4-2build2_amd64.deb 15180 MD5Sum:dfa589eee933411613a06b82a94bcbb0
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/u/util-linux/libmount1_2.39.3-9ubuntu6.6_amd64.deb' libmount1_2.39.3-9ubuntu6.6_amd64.deb 134082 MD5Sum:5e845d6a0f3412323efff681ab6a0652
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/a/audit/libaudit-common_3.1.2-2.1ubuntu0.1_all.deb' libaudit-common_1%3a3.1.2-2.1ubuntu0.1_all.deb 5948 MD5Sum:337953d3de0ade2c28c74c748516b18e
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/a/audit/libaudit1_3.1.2-2.1ubuntu0.1_amd64.deb' libaudit1_1%3a3.1.2-2.1ubuntu0.1_amd64.deb 47082 MD5Sum:86cf970e6b7dc764169188728c2100c3
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/d/debconf/debconf_1.5.86ubuntu1_all.deb' debconf_1.5.86ubuntu1_all.deb 124096 MD5Sum:9a9d121b367a8761a272fc780f673451
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/p/pam/libpam0g_1.5.3-5ubuntu5.7_amd64.deb' libpam0g_1.5.3-5ubuntu5.7_amd64.deb 68124 MD5Sum:422837499c50031560f02063f49f4ab2
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/u/util-linux/libsmartcols1_2.39.3-9ubuntu6.6_amd64.deb' libsmartcols1_2.39.3-9ubuntu6.6_amd64.deb 66282 MD5Sum:c0cab7650c47a9cde528e1ddc44ca0eb
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/libc/libcap2/libcap2_2.66-5ubuntu2.4_amd64.deb' libcap2_1%3a2.66-5ubuntu2.4_amd64.deb 30500 MD5Sum:1df64377d21b7fe8e557d62f1e4aeae3
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/libg/libgpg-error/libgpg-error0_1.47-3build2.1_amd64.deb' libgpg-error0_1.47-3build2.1_amd64.deb 70092 MD5Sum:7200397e93b1f0fe132489f7665381f6
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/libg/libgcrypt20/libgcrypt20_1.10.3-2ubuntu0.2_amd64.deb' libgcrypt20_1.10.3-2ubuntu0.2_amd64.deb 536494 MD5Sum:848693aae9c57a1c9017847bf6891190
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/l/lz4/liblz4-1_1.9.4-1build1.1_amd64.deb' liblz4-1_1.9.4-1build1.1_amd64.deb 63062 MD5Sum:43513d607baece3ce29eb08d4da91269
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/s/systemd/libsystemd0_255.4-1ubuntu8.17_amd64.deb' libsystemd0_255.4-1ubuntu8.17_amd64.deb 431784 MD5Sum:6328ce38098062475fbf0b3aff215992
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/n/ncurses/libtinfo6_6.4%2b20240113-1ubuntu2.2_amd64.deb' libtinfo6_6.4+20240113-1ubuntu2.2_amd64.deb 108086 MD5Sum:1bb945fc177aa4cb893f542e338e977d
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/s/systemd/libudev1_255.4-1ubuntu8.17_amd64.deb' libudev1_255.4-1ubuntu8.17_amd64.deb 177608 MD5Sum:11f2b8b3e0e6ace5d39fc0ed318d4e41
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/u/util-linux/libuuid1_2.39.3-9ubuntu6.6_amd64.deb' libuuid1_2.39.3-9ubuntu6.6_amd64.deb 36596 MD5Sum:29a557432c40d38ccbf4f7a22fa5624b
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/u/util-linux/util-linux_2.39.3-9ubuntu6.6_amd64.deb' util-linux_2.39.3-9ubuntu6.6_amd64.deb 1128326 MD5Sum:072ff51d1fd91163dbea92ad9b9a9715
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/c/cdebconf/libdebconfclient0_0.271ubuntu3_amd64.deb' libdebconfclient0_0.271ubuntu3_amd64.deb 11398 MD5Sum:f459c828cdd3f81681b6beed5e84f062
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/b/base-passwd/base-passwd_3.6.3build1_amd64.deb' base-passwd_3.6.3build1_amd64.deb 51060 MD5Sum:311c4a520b99354b8067c60f9cdc8a64
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/i/init-system-helpers/init-system-helpers_1.66ubuntu1_all.deb' init-system-helpers_1.66ubuntu1_all.deb 39402 MD5Sum:542981daa1d5635d5af29aa3a5383939
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/g/glibc/libc-bin_2.39-0ubuntu8.9_amd64.deb' libc-bin_2.39-0ubuntu8.9_amd64.deb 682164 MD5Sum:91034ea9df1e73ebd7fa2855f261cb96
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/s/sysvinit/sysvinit-utils_3.08-6ubuntu3_amd64.deb' sysvinit-utils_3.08-6ubuntu3_amd64.deb 34170 MD5Sum:9cad39d055582995581715f2f4dfd46b
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/libs/libsemanage/libsemanage-common_3.5-1build5_all.deb' libsemanage-common_3.5-1build5_all.deb 10144 MD5Sum:0cab8150a59cde6fce9ae9f7e1cd5865
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/libs/libsepol/libsepol2_3.5-2build1_amd64.deb' libsepol2_3.5-2build1_amd64.deb 302950 MD5Sum:dbf0b758d534b892a58e108a7c2466fb
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/libs/libsemanage/libsemanage2_3.5-1build5_amd64.deb' libsemanage2_3.5-1build5_amd64.deb 93178 MD5Sum:891014e28eb4e02e8ed2720f3e963f27
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/d/db5.3/libdb5.3t64_5.3.28%2bdfsg2-7_amd64.deb' libdb5.3t64_5.3.28+dfsg2-7_amd64.deb 734100 MD5Sum:c1a35513d77fff71d520f6d91aa6a680
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/p/pam/libpam-modules-bin_1.5.3-5ubuntu5.7_amd64.deb' libpam-modules-bin_1.5.3-5ubuntu5.7_amd64.deb 51866 MD5Sum:e8a4a52ec7aa115d57a10a71b1add625
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/p/pam/libpam-modules_1.5.3-5ubuntu5.7_amd64.deb' libpam-modules_1.5.3-5ubuntu5.7_amd64.deb 286418 MD5Sum:aae4bbe43edd72276de7132c9f2365cb
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/s/shadow/passwd_4.13%2bdfsg1-4ubuntu3.2_amd64.deb' passwd_1%3a4.13+dfsg1-4ubuntu3.2_amd64.deb 844580 MD5Sum:d3ed1b3b9df6957222374bc7dc031d54
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/a/adduser/adduser_3.137ubuntu1_all.deb' adduser_3.137ubuntu1_all.deb 100872 MD5Sum:a6fed0e710827b45fba6d9e3966ba840
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/liba/libassuan/libassuan0_2.5.6-1build1_amd64.deb' libassuan0_2.5.6-1build1_amd64.deb 37256 MD5Sum:0fde5a04c9bb7f3f7a1c8b69d49148b5
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/n/npth/libnpth0t64_1.6-3.1build1_amd64.deb' libnpth0t64_1.6-3.1build1_amd64.deb 8378 MD5Sum:61882ffc2ed2283031d6b68d336b0ab1
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/g/gnupg2/gpgv_2.4.4-2ubuntu17.6_amd64.deb' gpgv_2.4.4-2ubuntu17.6_amd64.deb 158120 MD5Sum:0765e4180fef1b6bb5b1479bc056b91a
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/g/gcc-14/libstdc%2b%2b6_14.2.0-4ubuntu2%7e24.04.1_amd64.deb' libstdc++6_14.2.0-4ubuntu2~24.04.1_amd64.deb 792064 MD5Sum:e75dd005d377d610d20a2c9066ba062f
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/x/xxhash/libxxhash0_0.8.2-2build1_amd64.deb' libxxhash0_0.8.2-2build1_amd64.deb 24056 MD5Sum:32079ef56c56f7e473def446b67a7d34
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/a/apt/libapt-pkg6.0t64_2.8.3_amd64.deb' libapt-pkg6.0t64_2.8.3_amd64.deb 984704 MD5Sum:ae0fb0ebf82ecc311bf77a9312835363
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/u/ubuntu-keyring/ubuntu-keyring_2023.11.28.1_all.deb' ubuntu-keyring_2023.11.28.1_all.deb 11124 MD5Sum:9f213cbfbe7b9c1b663c7a32df8fafd6
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/n/nettle/libnettle8t64_3.9.1-2.2build1.1_amd64.deb' libnettle8t64_3.9.1-2.2build1.1_amd64.deb 181636 MD5Sum:d68e5cc78b51bb9cb1fa3215f15ba4aa
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/n/nettle/libhogweed6t64_3.9.1-2.2build1.1_amd64.deb' libhogweed6t64_3.9.1-2.2build1.1_amd64.deb 198548 MD5Sum:ff9ab38cff00380172d67235e162ebf5
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/libu/libunistring/libunistring5_1.1-2build1.1_amd64.deb' libunistring5_1.1-2build1.1_amd64.deb 535554 MD5Sum:0681eef1039a281a9fb54a0bf6b6fd86
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/libi/libidn2/libidn2-0_2.3.7-2build1.1_amd64.deb' libidn2-0_2.3.7-2build1.1_amd64.deb 66242 MD5Sum:d438e53c64cef8b39f2b213c81e4794f
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/libf/libffi/libffi8_3.4.6-1build1_amd64.deb' libffi8_3.4.6-1build1_amd64.deb 24718 MD5Sum:04edbf6b4bc3cee8cfa3afe8faf4270e
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/p/p11-kit/libp11-kit0_0.25.3-4ubuntu2.2_amd64.deb' libp11-kit0_0.25.3-4ubuntu2.2_amd64.deb 297270 MD5Sum:20def82226bf2cd1ed4df8429b7e8682
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/libt/libtasn1-6/libtasn1-6_4.19.0-3ubuntu0.24.04.2_amd64.deb' libtasn1-6_4.19.0-3ubuntu0.24.04.2_amd64.deb 44468 MD5Sum:bb1d0de4950d4ad0b9491137f0a641ec
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/g/gnutls28/libgnutls30t64_3.8.3-1.1ubuntu3.6_amd64.deb' libgnutls30t64_3.8.3-1.1ubuntu3.6_amd64.deb 1002902 MD5Sum:547b2051dc39cc87c00c7bfac27bf091
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/libs/libseccomp/libseccomp2_2.5.5-1ubuntu3.1_amd64.deb' libseccomp2_2.5.5-1ubuntu3.1_amd64.deb 50424 MD5Sum:78b3bcbf472441656cd03e3fcb48237b
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/a/apt/apt_2.8.3_amd64.deb' apt_2.8.3_amd64.deb 1375526 MD5Sum:b2aabade5bbf10c74bafe5a54edfebd8
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/u/util-linux/mount_2.39.3-9ubuntu6.6_amd64.deb' mount_2.39.3-9ubuntu6.6_amd64.deb 118192 MD5Sum:3248f2814a2d6f13b443bfdaafced5a2
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/p/python3.12/libpython3.12-minimal_3.12.3-1ubuntu0.17_amd64.deb' libpython3.12-minimal_3.12.3-1ubuntu0.17_amd64.deb 838536 MD5Sum:3c10fde9438466b6aa7d660e6a179cc7
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/e/expat/libexpat1_2.6.1-2ubuntu0.6_amd64.deb' libexpat1_2.6.1-2ubuntu0.6_amd64.deb 98940 MD5Sum:c1f55f353e53a75e56029c8abe1c0268
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/p/python3.12/python3.12-minimal_3.12.3-1ubuntu0.17_amd64.deb' python3.12-minimal_3.12.3-1ubuntu0.17_amd64.deb 2334634 MD5Sum:2ac3784fb339d0b374952f17a4b5000f
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/p/python3-defaults/python3-minimal_3.12.3-0ubuntu2.1_amd64.deb' python3-minimal_3.12.3-0ubuntu2.1_amd64.deb 27442 MD5Sum:f59e3e012c9e66fdd136c8c3814ec33c
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/m/media-types/media-types_10.1.0_all.deb' media-types_10.1.0_all.deb 27474 MD5Sum:9c1660917781c5458a14b10d64aa8622
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/n/netbase/netbase_6.4_all.deb' netbase_6.4_all.deb 13112 MD5Sum:b64460c90b84077666aa559965b7bb25
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/t/tzdata/tzdata_2026c-0ubuntu0.24.04.1_all.deb' tzdata_2026c-0ubuntu0.24.04.1_all.deb 279816 MD5Sum:06f39309602a44cad964df4aa94665b7
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/n/ncurses/libncursesw6_6.4%2b20240113-1ubuntu2.2_amd64.deb' libncursesw6_6.4+20240113-1ubuntu2.2_amd64.deb 147816 MD5Sum:0ca50b64a7b92b43edc03d6638c57a42
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/r/readline/readline-common_8.2-4build1_all.deb' readline-common_8.2-4build1_all.deb 56484 MD5Sum:483698fd12b83d6d9aacfb4de697e5e0
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/r/readline/libreadline8t64_8.2-4build1_amd64.deb' libreadline8t64_8.2-4build1_amd64.deb 152856 MD5Sum:96b4fadc70a47a119e7fd218b06986f6
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/s/sqlite3/libsqlite3-0_3.45.1-1ubuntu2.8_amd64.deb' libsqlite3-0_3.45.1-1ubuntu2.8_amd64.deb 701602 MD5Sum:c080c1205fe9dd770fea7ef810e6eb67
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/p/python3.12/libpython3.12-stdlib_3.12.3-1ubuntu0.17_amd64.deb' libpython3.12-stdlib_3.12.3-1ubuntu0.17_amd64.deb 2070530 MD5Sum:ade20e0372324a602862f36c9f4a4218
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/p/python3.12/python3.12_3.12.3-1ubuntu0.17_amd64.deb' python3.12_3.12.3-1ubuntu0.17_amd64.deb 650732 MD5Sum:3f381bf436bdf7bb2cb9e75273ab3371
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/p/python3-defaults/libpython3-stdlib_3.12.3-0ubuntu2.1_amd64.deb' libpython3-stdlib_3.12.3-0ubuntu2.1_amd64.deb 10080 MD5Sum:fbbb48b6f6ac5abc1f9b351a72f471cc
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/p/python3-defaults/python3_3.12.3-0ubuntu2.1_amd64.deb' python3_3.12.3-0ubuntu2.1_amd64.deb 23004 MD5Sum:77077b2adf93a4d095ef29932192a9e2
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/a/apparmor/libapparmor1_4.0.1really4.0.1-0ubuntu0.24.04.8_amd64.deb' libapparmor1_4.0.1really4.0.1-0ubuntu0.24.04.8_amd64.deb 51408 MD5Sum:2b407fba150b22810e2b4b66055a1c79
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/a/argon2/libargon2-1_0%7e20190702%2bdfsg-4build1_amd64.deb' libargon2-1_0~20190702+dfsg-4build1_amd64.deb 20824 MD5Sum:ac8a2e8ba53f61e2a346d9bf8c9b8058
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/l/lvm2/libdevmapper1.02.1_1.02.185-3ubuntu3.2_amd64.deb' libdevmapper1.02.1_2%3a1.02.185-3ubuntu3.2_amd64.deb 139194 MD5Sum:a4980a845a5a39c1e3b860bb4863bad4
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/j/json-c/libjson-c5_0.17-1build1_amd64.deb' libjson-c5_0.17-1build1_amd64.deb 35340 MD5Sum:63671bef505df17530fda4a4d5b4649e
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/c/cryptsetup/libcryptsetup12_2.7.0-1ubuntu4.2_amd64.deb' libcryptsetup12_2%3a2.7.0-1ubuntu4.2_amd64.deb 266122 MD5Sum:285c76ca3ea8ff2d157667202b6753d6
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/u/util-linux/libfdisk1_2.39.3-9ubuntu6.6_amd64.deb' libfdisk1_2.39.3-9ubuntu6.6_amd64.deb 146344 MD5Sum:1a199118f3df9fa9f3ad0e25758a5672
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/k/kmod/libkmod2_31%2b20240202-2ubuntu7.2_amd64.deb' libkmod2_31+20240202-2ubuntu7.2_amd64.deb 51830 MD5Sum:d8713fbc3953b9cc4ddf3eb9c02cdda5
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/s/systemd/libsystemd-shared_255.4-1ubuntu8.17_amd64.deb' libsystemd-shared_255.4-1ubuntu8.17_amd64.deb 2077458 MD5Sum:fb508c2a65d7497edc3ee2fc14750dc3
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/s/systemd/systemd-dev_255.4-1ubuntu8.17_all.deb' systemd-dev_255.4-1ubuntu8.17_all.deb 106892 MD5Sum:abfb32970378e573702a872d41fe28f4
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/s/systemd/systemd_255.4-1ubuntu8.17_amd64.deb' systemd_255.4-1ubuntu8.17_amd64.deb 3475000 MD5Sum:7f6bddea6590d17a0b7e9c6949864b2e
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/s/systemd/systemd-sysv_255.4-1ubuntu8.17_amd64.deb' systemd-sysv_255.4-1ubuntu8.17_amd64.deb 11890 MD5Sum:c72049d64e5ad94cfe37578c521c89f5
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/l/lsb/lsb-base_11.6_all.deb' lsb-base_11.6_all.deb 4606 MD5Sum:e7f8698020dddda56f2e2f41f2723f57
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/p/popt/libpopt0_1.19%2bdfsg-1build1_amd64.deb' libpopt0_1.19+dfsg-1build1_amd64.deb 28562 MD5Sum:732703aa246379989a5d45d507a218cd
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/r/rsync/rsync_3.2.7-1ubuntu1.5_amd64.deb' rsync_3.2.7-1ubuntu1.5_amd64.deb 442954 MD5Sum:d20961a5f72f1c2caf8102edd34d7fb7
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/e/e2fsprogs/libcom-err2_1.47.0-2.4%7eexp1ubuntu4.1_amd64.deb' libcom-err2_1.47.0-2.4~exp1ubuntu4.1_amd64.deb 22982 MD5Sum:d91a990a3adc852f388ca5d6cff8419a
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/libe/libevent/libevent-core-2.1-7t64_2.1.12-stable-9ubuntu2.2_amd64.deb' libevent-core-2.1-7t64_2.1.12-stable-9ubuntu2.2_amd64.deb 91942 MD5Sum:8ce7ab8f13a4e34ba2a9d28cce5dbd96
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/k/krb5/libkrb5support0_1.20.1-6ubuntu2.10_amd64.deb' libkrb5support0_1.20.1-6ubuntu2.10_amd64.deb 34942 MD5Sum:31d52cd9cd04b711826b9d43b0c9e67f
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/k/krb5/libk5crypto3_1.20.1-6ubuntu2.10_amd64.deb' libk5crypto3_1.20.1-6ubuntu2.10_amd64.deb 81944 MD5Sum:00ca0cb4f52afa37fd204a5c54dd7e71
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/k/keyutils/libkeyutils1_1.6.3-3build1_amd64.deb' libkeyutils1_1.6.3-3build1_amd64.deb 9490 MD5Sum:585995655f42aededf50f899b81f20d7
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/k/krb5/libkrb5-3_1.20.1-6ubuntu2.10_amd64.deb' libkrb5-3_1.20.1-6ubuntu2.10_amd64.deb 347568 MD5Sum:7457358796194ad2e17742ae9a587766
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/k/krb5/libgssapi-krb5-2_1.20.1-6ubuntu2.10_amd64.deb' libgssapi-krb5-2_1.20.1-6ubuntu2.10_amd64.deb 142830 MD5Sum:ebeb2e454de28636924ffe6baa15f930
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/c/cyrus-sasl2/libsasl2-modules-db_2.1.28%2bdfsg1-5ubuntu3.1_amd64.deb' libsasl2-modules-db_2.1.28+dfsg1-5ubuntu3.1_amd64.deb 20354 MD5Sum:4770fdb550347d6bfef38397136c71d1
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/c/cyrus-sasl2/libsasl2-2_2.1.28%2bdfsg1-5ubuntu3.1_amd64.deb' libsasl2-2_2.1.28+dfsg1-5ubuntu3.1_amd64.deb 53194 MD5Sum:665e7a51a3f1283d6b0b76400e2625a1
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/o/openldap/libldap2_2.6.10%2bdfsg-0ubuntu0.24.04.1_amd64.deb' libldap2_2.6.10+dfsg-0ubuntu0.24.04.1_amd64.deb 197620 MD5Sum:c81c9e9438d7bd37a2eeb4876739a253
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/n/nfs-utils/libnfsidmap1_2.6.4-3ubuntu5.1_amd64.deb' libnfsidmap1_1%3a2.6.4-3ubuntu5.1_amd64.deb 48314 MD5Sum:ef99c819d020bdbc1d5990747e04d45b
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/libt/libtirpc/libtirpc-common_1.3.4%2bds-1.1build1_all.deb' libtirpc-common_1.3.4+ds-1.1build1_all.deb 8094 MD5Sum:c9922e16c89c2262e08d1993ee651171
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/libt/libtirpc/libtirpc3t64_1.3.4%2bds-1.1build1_amd64.deb' libtirpc3t64_1.3.4+ds-1.1build1_amd64.deb 82558 MD5Sum:75667e766fa2fcfa54d05a46fe527f22
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/t/tcp-wrappers/libwrap0_7.6.q-33_amd64.deb' libwrap0_7.6.q-33_amd64.deb 47874 MD5Sum:b5abf86c54773448da51274e95d8ff05
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/r/rpcbind/rpcbind_1.2.6-7ubuntu2_amd64.deb' rpcbind_1.2.6-7ubuntu2_amd64.deb 46472 MD5Sum:5d678eca7802e87b6fe268a2816b1595
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/s/sensible-utils/sensible-utils_0.0.22_all.deb' sensible-utils_0.0.22_all.deb 22462 MD5Sum:5fd1ab30010e1cf573df6eff4baa9ead
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/u/ucf/ucf_3.0043%2bnmu1_all.deb' ucf_3.0043+nmu1_all.deb 56522 MD5Sum:88dc8b850d2638b3b5d66e1522367974
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/k/keyutils/keyutils_1.6.3-3build1_amd64.deb' keyutils_1.6.3-3build1_amd64.deb 56766 MD5Sum:94c0db70a5692e7f4810b534d6f054bf
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/n/nfs-utils/nfs-common_2.6.4-3ubuntu5.1_amd64.deb' nfs-common_1%3a2.6.4-3ubuntu5.1_amd64.deb 248148 MD5Sum:bc11ac12dadc5b8c334cfd5414ce69d1
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/p/pam/libpam-runtime_1.5.3-5ubuntu5.7_all.deb' libpam-runtime_1.5.3-5ubuntu5.7_all.deb 40754 MD5Sum:2af9b4c290e0ec4deaf9f89599270d2f
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/libb/libbsd/libbsd0_0.12.1-1build1.1_amd64.deb' libbsd0_0.12.1-1build1.1_amd64.deb 41238 MD5Sum:332db9eab52f04b1244f7692327b360a
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/libe/libedit/libedit2_3.1-20230828-1build1_amd64.deb' libedit2_3.1-20230828-1build1_amd64.deb 97586 MD5Sum:0e986df377d8bbba12369a7c824f816a
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/libc/libcbor/libcbor0.10_0.10.2-1.2ubuntu2_amd64.deb' libcbor0.10_0.10.2-1.2ubuntu2_amd64.deb 25844 MD5Sum:eae218d1ef49f1ae7b40f8d9e2e0b799
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/libf/libfido2/libfido2-1_1.14.0-1build3_amd64.deb' libfido2-1_1.14.0-1build3_amd64.deb 83526 MD5Sum:c5f0b0a71d65c640088a163cb1067385
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/o/openssh/openssh-client_9.6p1-3ubuntu13.19_amd64.deb' openssh-client_1%3a9.6p1-3ubuntu13.19_amd64.deb 907922 MD5Sum:84b49ff10b3e5d1fdf5bcfe40842acf4
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/o/openssh/openssh-sftp-server_9.6p1-3ubuntu13.19_amd64.deb' openssh-sftp-server_1%3a9.6p1-3ubuntu13.19_amd64.deb 37122 MD5Sum:8de353b18d67936d002b2e7f37488f3e
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/p/procps/libproc2-0_4.0.4-4ubuntu3.3_amd64.deb' libproc2-0_2%3a4.0.4-4ubuntu3.3_amd64.deb 58876 MD5Sum:93a944f46db4504c911d463bfc1cd597
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/p/procps/procps_4.0.4-4ubuntu3.3_amd64.deb' procps_2%3a4.0.4-4ubuntu3.3_amd64.deb 707170 MD5Sum:72add5b54fcce280bf5b38ce1ed9f6d8
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/o/openssh/openssh-server_9.6p1-3ubuntu13.19_amd64.deb' openssh-server_1%3a9.6p1-3ubuntu13.19_amd64.deb 511342 MD5Sum:fb83b108a230317707d6a24a9885b900
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/p/perl/perl-modules-5.38_5.38.2-3.2ubuntu0.6_all.deb' perl-modules-5.38_5.38.2-3.2ubuntu0.6_all.deb 3110182 MD5Sum:15e9c88af44371c8580153449cebbe19
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/g/gdbm/libgdbm6t64_1.23-5.1build1_amd64.deb' libgdbm6t64_1.23-5.1build1_amd64.deb 34440 MD5Sum:4ee1ad0037d09ed7640012c19b5da1fe
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/g/gdbm/libgdbm-compat4t64_1.23-5.1build1_amd64.deb' libgdbm-compat4t64_1.23-5.1build1_amd64.deb 6710 MD5Sum:44289b4fca15a74a521480f4ec231ac1
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/p/perl/libperl5.38t64_5.38.2-3.2ubuntu0.6_amd64.deb' libperl5.38t64_5.38.2-3.2ubuntu0.6_amd64.deb 4863614 MD5Sum:358be1b8218f52c822a428ff40f305f1
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/p/perl/perl_5.38.2-3.2ubuntu0.6_amd64.deb' perl_5.38.2-3.2ubuntu0.6_amd64.deb 231438 MD5Sum:4f29a642f8d1c487c1b9dc5ff3716f73
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/libj/libjson-perl/libjson-perl_4.10000-1_all.deb' libjson-perl_4.10000-1_all.deb 81896 MD5Sum:7da2f2057fa48b9943ab7827e293f09b
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/o/openssl/openssl_3.0.13-0ubuntu3.16_amd64.deb' openssl_3.0.13-0ubuntu3.16_amd64.deb 1003702 MD5Sum:b8602c6a9b70635ac09907d028ab77f6
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/s/ssl-cert/ssl-cert_1.1.2ubuntu1_all.deb' ssl-cert_1.1.2ubuntu1_all.deb 17826 MD5Sum:2978944c73073690d1ee0ece275a60ed
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/s/sgml-base/sgml-base_1.31_all.deb' sgml-base_1.31_all.deb 11446 MD5Sum:94b2c7ca1a40b06d1baab6b5205d02bb
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/c/ca-certificates/ca-certificates_20260601%7e24.04.1_all.deb' ca-certificates_20260601~24.04.1_all.deb 139430 MD5Sum:8d20d761acd0c8c91e04dbe54f8e8f42
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/d/dbus/libdbus-1-3_1.14.10-4ubuntu4.1_amd64.deb' libdbus-1-3_1.14.10-4ubuntu4.1_amd64.deb 209734 MD5Sum:aa1fdb1184c2e63a4193675e144cbae6
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/d/dbus/dbus-bin_1.14.10-4ubuntu4.1_amd64.deb' dbus-bin_1.14.10-4ubuntu4.1_amd64.deb 39310 MD5Sum:f078e1f281de72e74fb5ec9d554a4da7
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/d/dbus/dbus-session-bus-common_1.14.10-4ubuntu4.1_all.deb' dbus-session-bus-common_1.14.10-4ubuntu4.1_all.deb 80550 MD5Sum:218f03f34c76a38d2346799ab37b8e00
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/d/dbus/dbus-daemon_1.14.10-4ubuntu4.1_amd64.deb' dbus-daemon_1.14.10-4ubuntu4.1_amd64.deb 118148 MD5Sum:8fd82377b60f4e2c388efe4f4c903076
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/d/dbus/dbus-system-bus-common_1.14.10-4ubuntu4.1_all.deb' dbus-system-bus-common_1.14.10-4ubuntu4.1_all.deb 81648 MD5Sum:fb6a1b2e7a18879afd16ec6e28eb026b
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/d/dbus/dbus_1.14.10-4ubuntu4.1_amd64.deb' dbus_1.14.10-4ubuntu4.1_amd64.deb 24300 MD5Sum:ab6d469cfc48f6ffeaabac05eda0a6a8
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/d/distro-info-data/distro-info-data_0.72-0ubuntu0.24.04.1_all.deb' distro-info-data_0.72-0ubuntu0.24.04.1_all.deb 7598 MD5Sum:f0c8b1c041ab58ae36d5093b81652a4c
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/g/glib2.0/libglib2.0-0t64_2.80.0-6ubuntu3.9_amd64.deb' libglib2.0-0t64_2.80.0-6ubuntu3.9_amd64.deb 1547468 MD5Sum:3884d6c2fa3425e5c0f756135e63eb6f
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/g/glib2.0/gir1.2-glib-2.0_2.80.0-6ubuntu3.9_amd64.deb' gir1.2-glib-2.0_2.80.0-6ubuntu3.9_amd64.deb 183412 MD5Sum:118a4da6765b5e50241837c9ec45fdc8
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/g/gobject-introspection/libgirepository-1.0-1_1.80.1-1_amd64.deb' libgirepository-1.0-1_1.80.1-1_amd64.deb 81920 MD5Sum:b05dd48b2c741b4c15f33dc2d7df9762
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/g/gobject-introspection/gir1.2-girepository-2.0_1.80.1-1_amd64.deb' gir1.2-girepository-2.0_1.80.1-1_amd64.deb 24530 MD5Sum:bef8d577df84b2fe24c20ff919d8e14f
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/e/elfutils/libelf1t64_0.190-1.1ubuntu0.1_amd64.deb' libelf1t64_0.190-1.1ubuntu0.1_amd64.deb 57810 MD5Sum:1cb51880e6960ec1771fa2b1f12ea2ab
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/libb/libbpf/libbpf1_1.3.0-2build2_amd64.deb' libbpf1_1%3a1.3.0-2build2_amd64.deb 165734 MD5Sum:fb5ebd5287938810216c0908ec0da7c7
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/libm/libmnl/libmnl0_1.0.5-2build1_amd64.deb' libmnl0_1.0.5-2build1_amd64.deb 12272 MD5Sum:33e697229fc1748767cbaee984e5807f
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/i/iptables/libxtables12_1.8.10-3ubuntu2_amd64.deb' libxtables12_1.8.10-3ubuntu2_amd64.deb 35704 MD5Sum:e31c7a510e4389d441944ea860637335
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/libc/libcap2/libcap2-bin_2.66-5ubuntu2.4_amd64.deb' libcap2-bin_1%3a2.66-5ubuntu2.4_amd64.deb 34134 MD5Sum:bf267a637caa07de54b162c2ebb6ecb9
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/i/iproute2/iproute2_6.1.0-1ubuntu6.4_amd64.deb' iproute2_6.1.0-1ubuntu6.4_amd64.deb 1119922 MD5Sum:370e0dfc85a3b54a8593f57847e8c952
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/i/iso-codes/iso-codes_4.16.0-1_all.deb' iso-codes_4.16.0-1_all.deb 3491500 MD5Sum:4fd983199ce7043040933b0e3355e324
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/g/glib2.0/libglib2.0-data_2.80.0-6ubuntu3.9_all.deb' libglib2.0-data_2.80.0-6ubuntu3.9_all.deb 50146 MD5Sum:cd6b36232b90293b2e9814c8b0473080
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/i/icu/libicu74_74.2-1ubuntu3.1_amd64.deb' libicu74_74.2-1ubuntu3.1_amd64.deb 10860078 MD5Sum:be7cbfe8ecce3115d6b483cf5a7589fa
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/s/systemd/libnss-systemd_255.4-1ubuntu8.17_amd64.deb' libnss-systemd_255.4-1ubuntu8.17_amd64.deb 159400 MD5Sum:74b8cefbdbcb9fd16abcfe248ba49a66
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/s/systemd/libpam-systemd_255.4-1ubuntu8.17_amd64.deb' libpam-systemd_255.4-1ubuntu8.17_amd64.deb 235340 MD5Sum:c5c9b2a27bb5e3ad2fb547a9b4fcff7e
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/libx/libxml2/libxml2_2.9.14%2bdfsg-1.3ubuntu3.9_amd64.deb' libxml2_2.9.14+dfsg-1.3ubuntu3.9_amd64.deb 764598 MD5Sum:f11b867b81fc4555a4e8a42ea0d30b82
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/liby/libyaml/libyaml-0-2_0.2.5-1build1_amd64.deb' libyaml-0-2_0.2.5-1build1_amd64.deb 51492 MD5Sum:0d1a83478d7eb9ac9fd4f747b1d7d75f
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/g/glibc/locales_2.39-0ubuntu8.9_all.deb' locales_2.39-0ubuntu8.9_all.deb 4231704 MD5Sum:147d3c4b4bd244f11287fce48e714c32
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/l/lsb-release-minimal/lsb-release_12.0-2_all.deb' lsb-release_12.0-2_all.deb 6564 MD5Sum:dfbed3a3a335f5ab99697414b3d14607
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/p/python-apt/python-apt-common_2.7.7ubuntu5.3_all.deb' python-apt-common_2.7.7ubuntu5.3_all.deb 20456 MD5Sum:f98d01332e8603b745bc7d6698d6b9cc
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/p/python-apt/python3-apt_2.7.7ubuntu5.3_amd64.deb' python3-apt_2.7.7ubuntu5.3_amd64.deb 169284 MD5Sum:9f8cbe39cbf630246da489c02662b73c
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/p/python-cffi/python3-cffi-backend_1.16.0-2build1_amd64.deb' python3-cffi-backend_1.16.0-2build1_amd64.deb 77292 MD5Sum:42e229aadab998b8731ba8394b858d7b
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/d/dbus-python/python3-dbus_1.3.2-5build3_amd64.deb' python3-dbus_1.3.2-5build3_amd64.deb 100066 MD5Sum:e9ff9ac1e6fe65276a00cdd878cdd379
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/p/pygobject/python3-gi_3.48.2-1_amd64.deb' python3-gi_3.48.2-1_amd64.deb 232016 MD5Sum:0584fb40a689335ca1a6fdbd8083ac23
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/s/setuptools/python3-pkg-resources_68.1.2-2ubuntu1.2_all.deb' python3-pkg-resources_68.1.2-2ubuntu1.2_all.deb 167914 MD5Sum:423a8843f71cfd7cc2855248fdc74e5e
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/p/pyyaml/python3-yaml_6.0.1-2build2_amd64.deb' python3-yaml_6.0.1-2build2_amd64.deb 122568 MD5Sum:fb4c40f98b0b5c67069724c05b6c65d0
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/s/systemd/systemd-resolved_255.4-1ubuntu8.17_amd64.deb' systemd-resolved_255.4-1ubuntu8.17_amd64.deb 296502 MD5Sum:8606b1ca8bf9003502f4d1637a3da69a
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/s/systemd/udev_255.4-1ubuntu8.17_amd64.deb' udev_255.4-1ubuntu8.17_amd64.deb 1875042 MD5Sum:8f93753aba0d4e2ca8875c71f3b81e71
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/i/iptables/libip4tc2_1.8.10-3ubuntu2_amd64.deb' libip4tc2_1.8.10-3ubuntu2_amd64.deb 23342 MD5Sum:76da662d3bb03d5b097b1f7ca7fd9ab8
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/i/iptables/libip6tc2_1.8.10-3ubuntu2_amd64.deb' libip6tc2_1.8.10-3ubuntu2_amd64.deb 23732 MD5Sum:88344a5bc0149ed8c71ca1f84e4a9434
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/libn/libnfnetlink/libnfnetlink0_1.0.2-2build1_amd64.deb' libnfnetlink0_1.0.2-2build1_amd64.deb 14810 MD5Sum:6ba86d23382bf5fb2c09c9c38940147d
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/libn/libnetfilter-conntrack/libnetfilter-conntrack3_1.0.9-6build1_amd64.deb' libnetfilter-conntrack3_1.0.9-6build1_amd64.deb 45218 MD5Sum:9631ab579106c3d0ee3b4a9f0ed74673
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/libn/libnftnl/libnftnl11_1.2.6-2build1_amd64.deb' libnftnl11_1.2.6-2build1_amd64.deb 65986 MD5Sum:dff43dd6eed83bf4a36ce2045c394eab
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/i/iptables/iptables_1.8.10-3ubuntu2_amd64.deb' iptables_1.8.10-3ubuntu2_amd64.deb 381328 MD5Sum:265578b1f9439125a4fa5917932d06e0
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/n/nghttp2/libnghttp2-14_1.59.0-1ubuntu0.4_amd64.deb' libnghttp2-14_1.59.0-1ubuntu0.4_amd64.deb 74590 MD5Sum:d7cf981e224393134a8b6719ce740dd4
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/libp/libpsl/libpsl5t64_0.21.2-1.1build1_amd64.deb' libpsl5t64_0.21.2-1.1build1_amd64.deb 57072 MD5Sum:51fc918a7d1995334fcaf3f48e3728df
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/w/wget/wget_1.21.4-1ubuntu4.5_amd64.deb' wget_1.21.4-1ubuntu4.5_amd64.deb 334118 MD5Sum:389453fdc634bbb89c1934e9fd9347d0
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/p/python-cryptography/python3-cryptography_41.0.7-4ubuntu0.4_amd64.deb' python3-cryptography_41.0.7-4ubuntu0.4_amd64.deb 815068 MD5Sum:3a372d7b6c66d432c0eb54a8f2d15fba
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/m/markupsafe/python3-markupsafe_2.1.5-1build2_amd64.deb' python3-markupsafe_2.1.5-1build2_amd64.deb 12666 MD5Sum:f96338d313f11a7ffc403e69d511a69b
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/j/jinja2/python3-jinja2_3.1.2-1ubuntu1.3_all.deb' python3-jinja2_3.1.2-1ubuntu1.3_all.deb 108358 MD5Sum:e8267cc527cda6752d15ba1a6004e433
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/p/python-packaging/python3-packaging_24.0-1_all.deb' python3-packaging_24.0-1_all.deb 41094 MD5Sum:1ef12720930ecf15f4316efd581fdc8b
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/universe/p/python-resolvelib/python3-resolvelib_1.0.1-1_all.deb' python3-resolvelib_1.0.1-1_all.deb 25742 MD5Sum:144981fac28b5d1ed1d06230a1133c5c
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/d/dnspython/python3-dnspython_2.6.1-1ubuntu1_all.deb' python3-dnspython_2.6.1-1ubuntu1_all.deb 163462 MD5Sum:c06faf8f1aa9303d75fa08e54dab824d
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/p/pyparsing/python3-pyparsing_3.1.1-1_all.deb' python3-pyparsing_3.1.1-1_all.deb 86192 MD5Sum:4598fb646eb6d86aedd231bd8336dc54
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/p/python-httplib2/python3-httplib2_0.20.4-3ubuntu0.1_all.deb' python3-httplib2_0.20.4-3ubuntu0.1_all.deb 33234 MD5Sum:2510dbf119cfbbc0ed478717d5bb8596
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/b/brotli/libbrotli1_1.1.0-2build2_amd64.deb' libbrotli1_1.1.0-2build2_amd64.deb 330730 MD5Sum:f4d1e68b31c20710a6138631d61135f6
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/r/rtmpdump/librtmp1_2.4%2b20151223.gitfa8646d.1-2build7_amd64.deb' librtmp1_2.4+20151223.gitfa8646d.1-2build7_amd64.deb 56342 MD5Sum:06bd88558d923fb76c5777d5942cc0b7
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/libs/libssh/libssh-4_0.10.6-2ubuntu0.5_amd64.deb' libssh-4_0.10.6-2ubuntu0.5_amd64.deb 191284 MD5Sum:39c98d9d62353cea7e7af8659e9c5aef
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/c/curl/libcurl4t64_8.5.0-2ubuntu10.15_amd64.deb' libcurl4t64_8.5.0-2ubuntu10.15_amd64.deb 343472 MD5Sum:ad3bb6850e7b2c6a3971df89ad90083e
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/c/curl/curl_8.5.0-2ubuntu10.15_amd64.deb' curl_8.5.0-2ubuntu10.15_amd64.deb 226504 MD5Sum:f9d7b9c262ccad34a71c222da137f1ae
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/i/ieee-data/ieee-data_20220827.1_all.deb' ieee-data_20220827.1_all.deb 2112734 MD5Sum:8fe2b02ee73155b7c46c6a44dd72385f
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/p/python-netaddr/python3-netaddr_0.8.0-2ubuntu1_all.deb' python3-netaddr_0.8.0-2ubuntu1_all.deb 318546 MD5Sum:032f1840094638e33bf47264e4904626
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/universe/a/ansible-core/ansible-core_2.16.3-0ubuntu2_all.deb' ansible-core_2.16.3-0ubuntu2_all.deb 1280094 MD5Sum:ca41c9302d9f60a333f86216d0eb35a8
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/universe/a/ansible/ansible_9.2.0%2bdfsg-0ubuntu5_all.deb' ansible_9.2.0+dfsg-0ubuntu5_all.deb 16442776 MD5Sum:74c5b53b4801927deab18caaf80ee958
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/universe/a/apt/apt-transport-https_2.8.3_all.deb' apt-transport-https_2.8.3_all.deb 3970 MD5Sum:e824968cde12e7e583e224cedbc2e762
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/g/gnupg2/gpgconf_2.4.4-2ubuntu17.6_amd64.deb' gpgconf_2.4.4-2ubuntu17.6_amd64.deb 103894 MD5Sum:df56c6f9e9c11bfcaaf980b24d2fc8a3
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/libk/libksba/libksba8_1.6.6-1build1_amd64.deb' libksba8_1.6.6-1build1_amd64.deb 121958 MD5Sum:313cb3350d4c5df73b7531bae9478fcf
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/g/gnupg2/dirmngr_2.4.4-2ubuntu17.6_amd64.deb' dirmngr_2.4.4-2ubuntu17.6_amd64.deb 323226 MD5Sum:7fcd913ac6cadd28b5b7c14fe908f237
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/p/packagekit/libpackagekit-glib2-18_1.2.8-2ubuntu1.5_amd64.deb' libpackagekit-glib2-18_1.2.8-2ubuntu1.5_amd64.deb 120462 MD5Sum:48842bddb0f9083ba43fddfb272e7878
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/p/packagekit/gir1.2-packagekitglib-1.0_1.2.8-2ubuntu1.5_amd64.deb' gir1.2-packagekitglib-1.0_1.2.8-2ubuntu1.5_amd64.deb 25576 MD5Sum:bccf1b35f34114aace5a9a0125fddee6
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/c/curl/libcurl3t64-gnutls_8.5.0-2ubuntu10.15_amd64.deb' libcurl3t64-gnutls_8.5.0-2ubuntu10.15_amd64.deb 335564 MD5Sum:910bf0722731d1c8cbd15a7dcda7fe24
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/libe/liberror-perl/liberror-perl_0.17029-2_all.deb' liberror-perl_0.17029-2_all.deb 25632 MD5Sum:d19eaddba6b6a108924d4854e7aa0344
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/g/git/git-man_2.43.0-1ubuntu7.3_all.deb' git-man_1%3a2.43.0-1ubuntu7.3_all.deb 1100178 MD5Sum:df88d1ca733657e572b8e4131b772492
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/g/git/git_2.43.0-1ubuntu7.3_amd64.deb' git_1%3a2.43.0-1ubuntu7.3_amd64.deb 3679758 MD5Sum:6c61ddc375af3c756aae3148ac62a57e
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/g/gnupg2/gnupg-utils_2.4.4-2ubuntu17.6_amd64.deb' gnupg-utils_2.4.4-2ubuntu17.6_amd64.deb 109198 MD5Sum:15adf72835ef4d60b8769d203f49e3cb
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/g/gnupg2/gpg_2.4.4-2ubuntu17.6_amd64.deb' gpg_2.4.4-2ubuntu17.6_amd64.deb 565004 MD5Sum:286d608cec2829d0e04d9dbb8ead9f0f
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/p/pinentry/pinentry-curses_1.2.1-3ubuntu5_amd64.deb' pinentry-curses_1.2.1-3ubuntu5_amd64.deb 35244 MD5Sum:b27ab21e485e3e9bddd9d41e454a4297
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/g/gnupg2/gpg-agent_2.4.4-2ubuntu17.6_amd64.deb' gpg-agent_2.4.4-2ubuntu17.6_amd64.deb 227154 MD5Sum:96a4cf036c99a15e80b29fb00a45e8f9
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/g/gnupg2/gpgsm_2.4.4-2ubuntu17.6_amd64.deb' gpgsm_2.4.4-2ubuntu17.6_amd64.deb 231628 MD5Sum:a89c569309345ce4a4d7a998749c8c50
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/g/gnupg2/keyboxd_2.4.4-2ubuntu17.6_amd64.deb' keyboxd_2.4.4-2ubuntu17.6_amd64.deb 78268 MD5Sum:886deae91d6fdce1c217b7e4ddbdf33d
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/g/gnupg2/gnupg_2.4.4-2ubuntu17.6_all.deb' gnupg_2.4.4-2ubuntu17.6_all.deb 358890 MD5Sum:0ca943f06ec82bd2add9124afe7e2a11
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/libo/libonig/libonig5_6.9.9-1build1_amd64.deb' libonig5_6.9.9-1build1_amd64.deb 172336 MD5Sum:1bf29744d49a40aa21a7cb685d78ff44
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/j/jq/libjq1_1.7.1-3ubuntu0.24.04.2_amd64.deb' libjq1_1.7.1-3ubuntu0.24.04.2_amd64.deb 141902 MD5Sum:7b5d4a7c34f0652b5a37e54bd683e03f
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/j/jq/jq_1.7.1-3ubuntu0.24.04.2_amd64.deb' jq_1.7.1-3ubuntu0.24.04.2_amd64.deb 65694 MD5Sum:539c01dc3f449c96beec2bffb62d729b
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/s/snowball/libstemmer0d_2.2.0-4build1_amd64.deb' libstemmer0d_2.2.0-4build1_amd64.deb 160766 MD5Sum:5d2d949f6ba89ccfd8b26d29219c0b8f
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/libx/libxmlb/libxmlb2_0.3.24-1%7eubuntu0.24.04.1_amd64.deb' libxmlb2_0.3.24-1~ubuntu0.24.04.1_amd64.deb 67596 MD5Sum:ccdfed83a5389a14d631a91dc24fc092
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/a/appstream/libappstream5_1.0.2-1build6_amd64.deb' libappstream5_1.0.2-1build6_amd64.deb 238266 MD5Sum:2643c32b9ead5772c29f90707e5e5ecd
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/d/duktape/libduktape207_2.7.0%2btests-0ubuntu3_amd64.deb' libduktape207_2.7.0+tests-0ubuntu3_amd64.deb 143398 MD5Sum:375cc3872de2495a1d78c38cf39a3d52
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/e/elfutils/libdw1t64_0.190-1.1ubuntu0.1_amd64.deb' libdw1t64_0.190-1.1ubuntu0.1_amd64.deb 261194 MD5Sum:288fbf7a658efd8f502666b2282057c9
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/g/glib2.0/libglib2.0-bin_2.80.0-6ubuntu3.9_amd64.deb' libglib2.0-bin_2.80.0-6ubuntu3.9_amd64.deb 97936 MD5Sum:4d5396cf0dc7a834522590a759466104
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/libu/libunwind/libunwind8_1.6.2-3build1.1_amd64.deb' libunwind8_1.6.2-3build1.1_amd64.deb 55254 MD5Sum:7ecd8e6a3868c47cc3b42c441970c4ea
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/g/gstreamer1.0/libgstreamer1.0-0_1.24.2-1ubuntu0.1_amd64.deb' libgstreamer1.0-0_1.24.2-1ubuntu0.1_amd64.deb 1165196 MD5Sum:72d116be9e28207ffcdd33d039e27a0f
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/libi/libinih/libinih1_55-1ubuntu2_amd64.deb' libinih1_55-1ubuntu2_amd64.deb 7062 MD5Sum:ccb71c6f9bfe2968a6c548adf45ab7fb
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/l/llvm-toolchain-19/libllvm19_19.1.1-1ubuntu1%7e24.04.2_amd64.deb' libllvm19_1%3a19.1.1-1ubuntu1~24.04.2_amd64.deb 28737618 MD5Sum:65a3b138072d48aec1d9519b48a3fd37
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/n/nginx/nginx-common_1.24.0-2ubuntu7.18_all.deb' nginx-common_1.24.0-2ubuntu7.18_all.deb 45076 MD5Sum:89cb37f1e9a91328826824bb4ee29fd3
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/n/nginx/nginx_1.24.0-2ubuntu7.18_amd64.deb' nginx_1.24.0-2ubuntu7.18_amd64.deb 524616 MD5Sum:692f4e0625c59176e7e63087ad88f819
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/n/nginx/libnginx-mod-stream_1.24.0-2ubuntu7.18_amd64.deb' libnginx-mod-stream_1.24.0-2ubuntu7.18_amd64.deb 86568 MD5Sum:9ce47e78a6b109cc2a06be8e2781b35a
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/p/policykit-1/libpolkit-gobject-1-0_124-2ubuntu1.24.04.4_amd64.deb' libpolkit-gobject-1-0_124-2ubuntu1.24.04.4_amd64.deb 49524 MD5Sum:24f700b1e86d3f95b8e772091ad63d0a
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/p/policykit-1/libpolkit-agent-1-0_124-2ubuntu1.24.04.4_amd64.deb' libpolkit-agent-1-0_124-2ubuntu1.24.04.4_amd64.deb 17436 MD5Sum:506f699de17745f6dc3c7ecc8f310634
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/libu/liburcu/liburcu8t64_0.14.0-3.1build1_amd64.deb' liburcu8t64_0.14.0-3.1build1_amd64.deb 62984 MD5Sum:6325359028489aff553d74d9549eeb6a
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/libx/libxslt/libxslt1.1_1.1.39-0exp1ubuntu0.24.04.3_amd64.deb' libxslt1.1_1.1.39-0exp1ubuntu0.24.04.3_amd64.deb 167806 MD5Sum:86b34389f2aa481c4e3f371b01f46c9f
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/n/nfs-utils/nfs-kernel-server_2.6.4-3ubuntu5.1_amd64.deb' nfs-kernel-server_1%3a2.6.4-3ubuntu5.1_amd64.deb 169308 MD5Sum:818d59307d5a3c16093ed827136ed259
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/x/xml-core/xml-core_0.19_all.deb' xml-core_0.19_all.deb 20340 MD5Sum:7c7cd319a31cec60353fd125962abe93
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/p/policykit-1/polkitd_124-2ubuntu1.24.04.4_amd64.deb' polkitd_124-2ubuntu1.24.04.4_amd64.deb 95806 MD5Sum:aebde5da0739cfe568b01c86cef39839
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/b/blinker/python3-blinker_1.7.0-1_all.deb' python3-blinker_1.7.0-1_all.deb 14312 MD5Sum:0383c319bbf130cf9c94d17db04963a9
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/p/pyjwt/python3-jwt_2.7.0-1ubuntu0.2_all.deb' python3-jwt_2.7.0-1ubuntu0.2_all.deb 21576 MD5Sum:6de07cce2d5f959943b834e2d0f8ec14
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/l/lazr.uri/python3-lazr.uri_1.0.6-3_all.deb' python3-lazr.uri_1.0.6-3_all.deb 13492 MD5Sum:566877e5009b8d8a2bcbc9165ad4332e
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/p/python-wadllib/python3-wadllib_1.3.6-5_all.deb' python3-wadllib_1.3.6-5_all.deb 35856 MD5Sum:5c47c2a8e1c9e5709996aa81d6817067
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/p/python-distro/python3-distro_1.9.0-1_all.deb' python3-distro_1.9.0-1_all.deb 19012 MD5Sum:5830aeae39dc66c47a5ab3660938ec45
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/p/python-oauthlib/python3-oauthlib_3.2.2-1_all.deb' python3-oauthlib_3.2.2-1_all.deb 89666 MD5Sum:9b0aaf62e852452f36508efb5c45976a
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/l/lazr.restfulclient/python3-lazr.restfulclient_0.14.6-1_all.deb' python3-lazr.restfulclient_0.14.6-1_all.deb 50788 MD5Sum:3920c07bc7b8cbe2a12214d1a02b716b
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/s/six/python3-six_1.16.0-4_all.deb' python3-six_1.16.0-4_all.deb 12410 MD5Sum:d5dfd05eba0cad8a9ceafdf7d0161fa6
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/p/python-launchpadlib/python3-launchpadlib_1.11.0-6_all.deb' python3-launchpadlib_1.11.0-6_all.deb 126540 MD5Sum:0c135b67dcb747a38230d091b21bc358
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/s/software-properties/python3-software-properties_0.99.49.4_all.deb' python3-software-properties_0.99.49.4_all.deb 30004 MD5Sum:100e9f79de12dcefce7564b08c40c494
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/p/packagekit/packagekit_1.2.8-2ubuntu1.5_amd64.deb' packagekit_1.2.8-2ubuntu1.5_amd64.deb 433842 MD5Sum:1631d823408a0d1a31841af11eef4f37
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/s/software-properties/software-properties-common_0.99.49.4_all.deb' software-properties-common_0.99.49.4_all.deb 14438 MD5Sum:e6b7c801f4984c1db7f0870657b6f023
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/u/unzip/unzip_6.0-28ubuntu4.1_amd64.deb' unzip_6.0-28ubuntu4.1_amd64.deb 174454 MD5Sum:68d7384522f8001d7a7e1e92a7977dbc
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/w/wireguard/wireguard-tools_1.0.20210914-1ubuntu4_amd64.deb' wireguard-tools_1.0.20210914-1ubuntu4_amd64.deb 89106 MD5Sum:fe95c211b29190ff0121455185654782
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/x/xfsprogs/xfsprogs_6.6.0-1ubuntu2.1_amd64.deb' xfsprogs_6.6.0-1ubuntu2.1_amd64.deb 900936 MD5Sum:0000fb83c7718dda72e468cc49e5f558
+'https://snapshot.ubuntu.com/ubuntu/20261004T104631Z/pool/main/p/python-bcrypt/python3-bcrypt_3.2.2-1build1_amd64.deb' python3-bcrypt_3.2.2-1build1_amd64.deb 33022 MD5Sum:ef3d13849786e744d69698955e610391
+W: Unable to read /home/runner/work/_temp/sandboxkit-os-packages/no-config-parts/ - DirectoryExists (2: No such file or directory)

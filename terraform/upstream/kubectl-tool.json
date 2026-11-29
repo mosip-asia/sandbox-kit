@@ -1,0 +1,9 @@
+{
+  "name": "kubectl",
+  "version": "v1.28.9",
+  "platform": "linux/amd64",
+  "url": "https://dl.k8s.io/release/v1.28.9/bin/linux/amd64/kubectl",
+  "sha256": "b4693d0b22f509250694b10c7727c42b427d570af04f2065fe23a55d6c0051f1",
+  "bytes": 49209344,
+  "note": "The tool every reference stage review binds as tools/kubectl. The digest is the one published at https://dl.k8s.io/release/v1.28.9/bin/linux/amd64/kubectl.sha256 and equals the file the October reviews carried."
+}

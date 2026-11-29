@@ -1,0 +1,9 @@
+{
+  "schema_version": 1,
+  "dns": { "dns_suffix": "moved.example.invalid" },
+  "environments": {
+    "ref-a": { "profile": "rdi-reference", "size": "full", "tls": { "mode": "provided" }, "esignet": { "captcha": true } },
+    "ref-b": { "profile": "rdi-reference", "size": "full", "tls": { "mode": "provided" }, "esignet": { "captcha": true } },
+    "event-1": { "profile": "hackathon", "size": "small", "dns_suffix": "other.example.invalid", "tls": { "mode": "provided" }, "esignet": { "captcha": false } }
+  }
+}

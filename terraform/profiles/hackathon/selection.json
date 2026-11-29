@@ -1,0 +1,1453 @@
+{
+  "schema_version": 1,
+  "profile": "hackathon",
+  "status": "proposal for review; deployment stays gated by upstream-lock.json hackathon.deployment_available",
+  "sources": {
+    "plan": "hackathon profile plan, section D.1 (minimum set), reviewed 11 November 2026",
+    "spec": "sandbox docs/specs/TRACK-2-FACE-AUTH-ARCHITECTURE.md at 35f62db",
+    "config_ref": "v1.3.1-rc.1",
+    "upstream_order": "terraform/upstream/infra-mosip Helmsman/dsf/mosip-platform-java21/mosip-dsf.yaml priorities"
+  },
+  "decisions": {
+    "D1": {
+      "topic": "keep the OTP factor",
+      "state": "open",
+      "applied_here": "optional group otp is disabled"
+    },
+    "D2": {
+      "topic": "Kafka",
+      "state": "recommended",
+      "applied_here": "one broker and one ZooKeeper, replication factors 1"
+    },
+    "D3": {
+      "topic": "topology",
+      "state": "decided 11 November 2026: Option A, a node plus a support host; one VM may be tried later as ladder R3",
+      "applied_here": "PostgreSQL, NFS and NGINX stay on the support host"
+    },
+    "D4": {
+      "topic": "instance family and size",
+      "state": "open",
+      "applied_here": "none"
+    },
+    "D5": {
+      "topic": "drop OBS, Rancher, monitoring and logging",
+      "state": "decided 11 November 2026: dropped",
+      "applied_here": "none of them is in this selection or its sizes"
+    },
+    "D6": {
+      "topic": "environment naming, DNS and TLS",
+      "state": "decided 11 November 2026: configurable, read from sandbox-kit.config.json for every profile",
+      "applied_here": "environment, domain, TLS mode and eSignet captcha come from sandbox-kit.config.json, never from this file"
+    },
+    "D7": {
+      "topic": "sibling modules",
+      "state": "recommended",
+      "applied_here": "owner mosip-applications-profile"
+    },
+    "D8": {
+      "topic": "face login contract",
+      "state": "open",
+      "applied_here": "none"
+    },
+    "D9": {
+      "topic": "event size and workload",
+      "state": "open",
+      "applied_here": "startup footprint only"
+    }
+  },
+  "plan_changes": [
+    {
+      "date": "2026-11-11",
+      "change": "captcha release removed from the D.1 minimum set",
+      "requested_by": "project owner",
+      "why": "The MOSIP captcha service has no caller in this profile. Pre-registration is its only caller and is excluded. eSignet validates reCAPTCHA itself against Google, and the mosip-captcha Secret that config-server reads comes from the external bootstrap, not from this chart.",
+      "evidence": [
+        "pre-registration-default.properties:410 mosip.preregistration.captcha.resourse.url calls /v1/captcha/validatecaptcha (pre-registration is excluded)",
+        "captcha-default.properties configures only the preregistration module (mosip.captcha.googlerecaptchav2.secret.preregistration)",
+        "resident-default.properties:363 uses resident-captcha in the resident namespace (resident is excluded)",
+        "esignet-default.properties:135-140 GoogleRecaptchaValidatorService with https://www.google.com/recaptcha/api/siteverify",
+        "closure check: no kept component references the captcha service; the Secret/captcha/mosip-captcha producer is external-bootstrap"
+      ],
+      "kept": "The captcha namespace and its mosip-captcha Secret stay: config-server reads the prereg and resident captcha keys from it at startup.",
+      "saves": "one Java service and its sidecar: 250m CPU and 1500Mi requested by the chart, about 1.3 GiB measured"
+    }
+  ],
+  "ordering": {
+    "max_services_per_tier": 6,
+    "tier_blocks": 10,
+    "rule": "A component starts after every component it lists in after, and never in an earlier tier than a kept component with a lower upstream priority."
+  },
+  "phases": [
+    {
+      "name": "platform",
+      "owner": "hackathon platform module (waits on D3 and D5)",
+      "provides": [
+        "ConfigMap/default/global",
+        "istio-system",
+        "storage class"
+      ]
+    },
+    {
+      "name": "external",
+      "owner": "external-services (hackathon variant not built)",
+      "provides": [
+        "postgres-init",
+        "keycloak",
+        "keycloak-init",
+        "softhsm-kernel",
+        "softhsm-ida",
+        "minio",
+        "kafka",
+        "external-bootstrap"
+      ]
+    },
+    {
+      "name": "iam",
+      "owner": "esignet module IAM initializer, moved before the MOSIP phase",
+      "provides": [
+        "esignet-keycloak-init"
+      ],
+      "why": "PMS reads its Keycloak client scope (mosip-pms-client) only at startup; running the eSignet IAM additions first removes the PMS restart the reference needed."
+    },
+    {
+      "name": "mosip",
+      "owner": "mosip-applications-profile",
+      "provides": [
+        "kept MOSIP releases"
+      ]
+    },
+    {
+      "name": "esignet",
+      "owner": "esignet (existing module, unchanged)",
+      "provides": [
+        "esignet-redis",
+        "softhsm-esignet",
+        "postgres-init-esignet",
+        "artifactory-1202",
+        "esignet",
+        "oidc-ui",
+        "esignet-partner-onboarder"
+      ]
+    },
+    {
+      "name": "operations",
+      "owner": "existing operation steps",
+      "provides": [
+        "IDA salt seeding",
+        "MISP licence",
+        "temporary onboarder IAM user cleanup",
+        "verify"
+      ]
+    }
+  ],
+  "namespaces": {
+    "conf-secrets": {
+      "istio_injection": false
+    },
+    "config-server": {
+      "istio_injection": true
+    },
+    "artifactory": {
+      "istio_injection": true
+    },
+    "keymanager": {
+      "istio_injection": true
+    },
+    "websub": {
+      "istio_injection": true
+    },
+    "masterdata-loader": {
+      "istio_injection": false
+    },
+    "kernel": {
+      "istio_injection": true
+    },
+    "biosdk": {
+      "istio_injection": true
+    },
+    "datashare": {
+      "istio_injection": true
+    },
+    "idrepo": {
+      "istio_injection": true
+    },
+    "pms": {
+      "istio_injection": true
+    },
+    "ida": {
+      "istio_injection": true
+    },
+    "onboarder": {
+      "istio_injection": false
+    },
+    "mosip-file-server": {
+      "istio_injection": false
+    },
+    "mock-smtp": {
+      "istio_injection": true,
+      "group": "otp"
+    },
+    "admin": {
+      "istio_injection": true,
+      "group": "portals"
+    },
+    "prereg": {
+      "istio_injection": false,
+      "group": "portals"
+    }
+  },
+  "external_namespaces": {
+    "postgres": {
+      "istio_injection": false
+    },
+    "keycloak": {
+      "istio_injection": false
+    },
+    "minio": {
+      "istio_injection": false
+    },
+    "kafka": {
+      "istio_injection": false
+    },
+    "softhsm": {
+      "istio_injection": true
+    },
+    "s3": {
+      "istio_injection": true
+    },
+    "captcha": {
+      "istio_injection": true
+    },
+    "msg-gateways": {
+      "istio_injection": false
+    },
+    "activemq": {
+      "istio_injection": false
+    },
+    "esignet": {
+      "istio_injection": true
+    }
+  },
+  "components": [
+    {
+      "name": "postgresql",
+      "layer": "external",
+      "owner": "support host",
+      "kind": "host_service",
+      "namespace": null
+    },
+    {
+      "name": "postgres-init",
+      "layer": "external",
+      "owner": "external",
+      "kind": "initializer",
+      "namespace": "postgres"
+    },
+    {
+      "name": "keycloak",
+      "layer": "external",
+      "owner": "external",
+      "kind": "service",
+      "namespace": "keycloak"
+    },
+    {
+      "name": "keycloak-init",
+      "layer": "external",
+      "owner": "external",
+      "kind": "initializer",
+      "namespace": "keycloak"
+    },
+    {
+      "name": "softhsm-kernel",
+      "layer": "external",
+      "owner": "external",
+      "kind": "service",
+      "namespace": "softhsm"
+    },
+    {
+      "name": "softhsm-ida",
+      "layer": "external",
+      "owner": "external",
+      "kind": "service",
+      "namespace": "softhsm"
+    },
+    {
+      "name": "minio",
+      "layer": "external",
+      "owner": "external",
+      "kind": "service",
+      "namespace": "minio"
+    },
+    {
+      "name": "kafka",
+      "layer": "external",
+      "owner": "external",
+      "kind": "service",
+      "namespace": "kafka"
+    },
+    {
+      "name": "external-bootstrap",
+      "layer": "external",
+      "owner": "external",
+      "kind": "objects",
+      "namespace": null
+    },
+    {
+      "name": "istio-addons-psql",
+      "layer": "external",
+      "owner": "external",
+      "kind": "routing",
+      "namespace": "postgres"
+    },
+    {
+      "name": "istio-addons-iam",
+      "layer": "external",
+      "owner": "external",
+      "kind": "routing",
+      "namespace": "keycloak"
+    },
+    {
+      "name": "istio-addons-minio",
+      "layer": "external",
+      "owner": "external",
+      "kind": "routing",
+      "namespace": "minio"
+    },
+    {
+      "name": "conf-secrets",
+      "layer": "mosip",
+      "owner": "mosip-applications-profile",
+      "kind": "retained_secret",
+      "namespace": "conf-secrets"
+    },
+    {
+      "name": "config-server",
+      "layer": "mosip",
+      "owner": "mosip-applications-profile",
+      "kind": "service",
+      "namespace": "config-server",
+      "config_names": [],
+      "after": []
+    },
+    {
+      "name": "artifactory",
+      "layer": "mosip",
+      "owner": "mosip-applications-profile",
+      "kind": "service",
+      "namespace": "artifactory",
+      "config_names": [],
+      "after": []
+    },
+    {
+      "name": "kernel-keygen",
+      "layer": "mosip",
+      "owner": "mosip-applications-profile",
+      "kind": "initializer",
+      "namespace": "keymanager",
+      "config_names": [
+        "kernel"
+      ],
+      "job": "kernel-keygen",
+      "after": [
+        {
+          "component": "config-server",
+          "wait": "ready",
+          "why": "config"
+        }
+      ]
+    },
+    {
+      "name": "keymanager",
+      "layer": "mosip",
+      "owner": "mosip-applications-profile",
+      "kind": "service",
+      "namespace": "keymanager",
+      "config_names": [
+        "kernel"
+      ],
+      "after": [
+        {
+          "component": "kernel-keygen",
+          "wait": "job_complete",
+          "why": "keystore: keymanager reads the HSM keystore at start (KER-KMA-004 when it starts first)"
+        }
+      ]
+    },
+    {
+      "name": "websub-consolidator",
+      "layer": "mosip",
+      "owner": "mosip-applications-profile",
+      "kind": "service",
+      "namespace": "websub",
+      "config_names": [
+        "websub-consolidator.toml"
+      ],
+      "after": [
+        {
+          "component": "config-server",
+          "wait": "ready",
+          "why": "config"
+        }
+      ]
+    },
+    {
+      "name": "websub",
+      "layer": "mosip",
+      "owner": "mosip-applications-profile",
+      "kind": "service",
+      "namespace": "websub",
+      "config_names": [
+        "websub-service.toml"
+      ],
+      "after": [
+        {
+          "component": "websub-consolidator",
+          "wait": "ready",
+          "why": "upstream order: the hub reads the consolidated topic store"
+        }
+      ]
+    },
+    {
+      "name": "masterdata-loader",
+      "layer": "mosip",
+      "owner": "mosip-applications-profile",
+      "kind": "initializer",
+      "namespace": "masterdata-loader",
+      "config_names": [],
+      "job": "masterdata-loader",
+      "after": []
+    },
+    {
+      "name": "authmanager",
+      "layer": "mosip",
+      "owner": "mosip-applications-profile",
+      "kind": "service",
+      "namespace": "kernel",
+      "config_names": [
+        "kernel"
+      ],
+      "after": [
+        {
+          "component": "config-server",
+          "wait": "ready",
+          "why": "config"
+        }
+      ]
+    },
+    {
+      "name": "auditmanager",
+      "layer": "mosip",
+      "owner": "mosip-applications-profile",
+      "kind": "service",
+      "namespace": "kernel",
+      "config_names": [
+        "kernel"
+      ],
+      "after": [
+        {
+          "component": "config-server",
+          "wait": "ready",
+          "why": "config"
+        }
+      ]
+    },
+    {
+      "name": "idgenerator",
+      "layer": "mosip",
+      "owner": "mosip-applications-profile",
+      "kind": "service",
+      "namespace": "kernel",
+      "config_names": [
+        "kernel"
+      ],
+      "after": [
+        {
+          "component": "config-server",
+          "wait": "ready",
+          "why": "config"
+        }
+      ],
+      "removal_candidate": "only if the gateway supplies UINs and VIDs are not needed (G2, ladder R4)"
+    },
+    {
+      "name": "masterdata",
+      "layer": "mosip",
+      "owner": "mosip-applications-profile",
+      "kind": "service",
+      "namespace": "kernel",
+      "config_names": [
+        "kernel"
+      ],
+      "after": [
+        {
+          "component": "config-server",
+          "wait": "ready",
+          "why": "config"
+        }
+      ]
+    },
+    {
+      "name": "biosdk-service",
+      "layer": "mosip",
+      "owner": "mosip-applications-profile",
+      "kind": "service",
+      "namespace": "biosdk",
+      "config_names": [
+        "biosdk-service"
+      ],
+      "after": [
+        {
+          "component": "artifactory",
+          "wait": "ready",
+          "why": "downloads the SDK library zip from artifactory at start"
+        }
+      ]
+    },
+    {
+      "name": "datashare",
+      "layer": "mosip",
+      "owner": "mosip-applications-profile",
+      "kind": "service",
+      "namespace": "datashare",
+      "config_names": [
+        "data-share"
+      ],
+      "after": [
+        {
+          "component": "config-server",
+          "wait": "ready",
+          "why": "config"
+        }
+      ]
+    },
+    {
+      "name": "idrepo-saltgen",
+      "layer": "mosip",
+      "owner": "mosip-applications-profile",
+      "kind": "initializer",
+      "namespace": "idrepo",
+      "config_names": [
+        "id-repository"
+      ],
+      "job": "idrepo-saltgen",
+      "after": [
+        {
+          "component": "config-server",
+          "wait": "ready",
+          "why": "config"
+        }
+      ]
+    },
+    {
+      "name": "pms-partner",
+      "layer": "mosip",
+      "owner": "mosip-applications-profile",
+      "kind": "service",
+      "namespace": "pms",
+      "config_names": [
+        "partner-management"
+      ],
+      "after": [
+        {
+          "component": "config-server",
+          "wait": "ready",
+          "why": "config"
+        }
+      ],
+      "precondition_phases": [
+        {
+          "phase": "iam",
+          "why": "the mosip-pms-client scope added by esignet-keycloak-init is read only at startup"
+        }
+      ]
+    },
+    {
+      "name": "pms-policy",
+      "layer": "mosip",
+      "owner": "mosip-applications-profile",
+      "kind": "service",
+      "namespace": "pms",
+      "config_names": [
+        "partner-management"
+      ],
+      "after": [
+        {
+          "component": "config-server",
+          "wait": "ready",
+          "why": "config"
+        }
+      ],
+      "precondition_phases": [
+        {
+          "phase": "iam",
+          "why": "the mosip-pms-client scope added by esignet-keycloak-init is read only at startup"
+        }
+      ]
+    },
+    {
+      "name": "ida-keygen",
+      "layer": "mosip",
+      "owner": "mosip-applications-profile",
+      "kind": "initializer",
+      "namespace": "ida",
+      "config_names": [
+        "id-authentication"
+      ],
+      "job": "ida-keygen",
+      "after": [
+        {
+          "component": "config-server",
+          "wait": "ready",
+          "why": "config"
+        }
+      ]
+    },
+    {
+      "name": "credential",
+      "layer": "mosip",
+      "owner": "mosip-applications-profile",
+      "kind": "service",
+      "namespace": "idrepo",
+      "config_names": [
+        "credential-service"
+      ],
+      "after": [
+        {
+          "component": "keymanager",
+          "wait": "ready",
+          "why": "signs and encrypts credentials"
+        }
+      ]
+    },
+    {
+      "name": "ida-auth",
+      "layer": "mosip",
+      "owner": "mosip-applications-profile",
+      "kind": "service",
+      "namespace": "ida",
+      "config_names": [
+        "id-authentication"
+      ],
+      "after": [
+        {
+          "component": "ida-keygen",
+          "wait": "job_complete",
+          "why": "keystore: upstream wait-for-idajob.sh hook, not executed by the Kit"
+        }
+      ]
+    },
+    {
+      "name": "credentialrequest",
+      "layer": "mosip",
+      "owner": "mosip-applications-profile",
+      "kind": "service",
+      "namespace": "idrepo",
+      "config_names": [
+        "credential-request"
+      ],
+      "after": [
+        {
+          "component": "config-server",
+          "wait": "ready",
+          "why": "config"
+        }
+      ]
+    },
+    {
+      "name": "identity",
+      "layer": "mosip",
+      "owner": "mosip-applications-profile",
+      "kind": "service",
+      "namespace": "idrepo",
+      "config_names": [
+        "id-repository"
+      ],
+      "after": [
+        {
+          "component": "idrepo-saltgen",
+          "wait": "job_complete",
+          "why": "salts: identity hashes UINs with the 1000 generated salts"
+        },
+        {
+          "component": "keymanager",
+          "wait": "ready",
+          "why": "encrypts identity data"
+        }
+      ]
+    },
+    {
+      "name": "ida-internal",
+      "layer": "mosip",
+      "owner": "mosip-applications-profile",
+      "kind": "service",
+      "namespace": "ida",
+      "config_names": [
+        "id-authentication",
+        "id-authentication-internal"
+      ],
+      "after": [
+        {
+          "component": "ida-keygen",
+          "wait": "job_complete",
+          "why": "keystore"
+        }
+      ]
+    },
+    {
+      "name": "vid",
+      "layer": "mosip",
+      "owner": "mosip-applications-profile",
+      "kind": "service",
+      "namespace": "idrepo",
+      "config_names": [
+        "id-repository"
+      ],
+      "after": [
+        {
+          "component": "idrepo-saltgen",
+          "wait": "job_complete",
+          "why": "salts"
+        }
+      ],
+      "removal_candidate": "login by VID only (ladder R4)"
+    },
+    {
+      "name": "partner-onboarder",
+      "layer": "mosip",
+      "owner": "mosip-applications-profile",
+      "kind": "initializer",
+      "namespace": "onboarder",
+      "config_names": [],
+      "job": "partner-onboarder-ida",
+      "after": [
+        {
+          "component": "pms-partner",
+          "wait": "ready",
+          "why": "onboards partners through PMS"
+        },
+        {
+          "component": "pms-policy",
+          "wait": "ready",
+          "why": "onboards policies through PMS"
+        },
+        {
+          "component": "keymanager",
+          "wait": "ready",
+          "why": "uploads certificates"
+        },
+        {
+          "component": "ida-auth",
+          "wait": "ready",
+          "why": "ida module uploads IDA certificates"
+        },
+        {
+          "component": "ida-internal",
+          "wait": "ready",
+          "why": "ida module uploads IDA certificates"
+        }
+      ]
+    },
+    {
+      "name": "mosip-file-server",
+      "layer": "mosip",
+      "owner": "mosip-applications-profile",
+      "kind": "service",
+      "namespace": "mosip-file-server",
+      "config_names": [],
+      "after": [
+        {
+          "component": "partner-onboarder",
+          "wait": "job_complete",
+          "why": "serves the IDA partner certificate eSignet reads; fetches keymanager certificates at start"
+        }
+      ]
+    },
+    {
+      "name": "mock-smtp",
+      "layer": "mosip",
+      "owner": "mosip-applications-profile",
+      "kind": "service",
+      "namespace": "mock-smtp",
+      "group": "otp",
+      "config_names": [],
+      "after": []
+    },
+    {
+      "name": "otpmanager",
+      "layer": "mosip",
+      "owner": "mosip-applications-profile",
+      "kind": "service",
+      "namespace": "kernel",
+      "group": "otp",
+      "config_names": [
+        "kernel"
+      ],
+      "after": [
+        {
+          "component": "config-server",
+          "wait": "ready",
+          "why": "config"
+        }
+      ]
+    },
+    {
+      "name": "notifier",
+      "layer": "mosip",
+      "owner": "mosip-applications-profile",
+      "kind": "service",
+      "namespace": "kernel",
+      "group": "otp",
+      "config_names": [
+        "kernel"
+      ],
+      "after": [
+        {
+          "component": "config-server",
+          "wait": "ready",
+          "why": "config"
+        }
+      ]
+    },
+    {
+      "name": "ida-otp",
+      "layer": "mosip",
+      "owner": "mosip-applications-profile",
+      "kind": "service",
+      "namespace": "ida",
+      "group": "otp",
+      "config_names": [
+        "id-authentication",
+        "id-authentication-otp"
+      ],
+      "after": [
+        {
+          "component": "ida-keygen",
+          "wait": "job_complete",
+          "why": "keystore"
+        }
+      ]
+    },
+    {
+      "name": "esignet-keycloak-init",
+      "layer": "esignet",
+      "owner": "esignet",
+      "kind": "initializer",
+      "namespace": "esignet",
+      "phase": "iam",
+      "group": "esignet"
+    },
+    {
+      "name": "esignet-redis",
+      "layer": "esignet",
+      "owner": "esignet",
+      "kind": "service",
+      "namespace": "esignet",
+      "group": "esignet"
+    },
+    {
+      "name": "softhsm-esignet",
+      "layer": "esignet",
+      "owner": "esignet",
+      "kind": "service",
+      "namespace": "esignet",
+      "group": "esignet"
+    },
+    {
+      "name": "postgres-init-esignet",
+      "layer": "esignet",
+      "owner": "esignet",
+      "kind": "initializer",
+      "namespace": "esignet",
+      "group": "esignet"
+    },
+    {
+      "name": "artifactory-1202",
+      "layer": "esignet",
+      "owner": "esignet",
+      "kind": "service",
+      "namespace": "esignet",
+      "group": "esignet"
+    },
+    {
+      "name": "esignet",
+      "layer": "esignet",
+      "owner": "esignet",
+      "kind": "service",
+      "namespace": "esignet",
+      "config_names": [
+        "esignet"
+      ],
+      "group": "esignet"
+    },
+    {
+      "name": "oidc-ui",
+      "layer": "esignet",
+      "owner": "esignet",
+      "kind": "service",
+      "namespace": "esignet",
+      "group": "esignet"
+    },
+    {
+      "name": "esignet-partner-onboarder",
+      "layer": "esignet",
+      "owner": "esignet",
+      "kind": "initializer",
+      "namespace": "esignet",
+      "operations": [
+        "wait for the onboarder Job, not only the Helm release",
+        "remove the temporary IAM user after the licence is verified"
+      ],
+      "group": "esignet"
+    },
+    {
+      "name": "admin-hotlist",
+      "layer": "mosip",
+      "owner": "mosip-applications-profile",
+      "kind": "service",
+      "namespace": "admin",
+      "group": "portal-services",
+      "config_names": [
+        "hotlist"
+      ],
+      "after": [
+        {
+          "component": "config-server",
+          "wait": "ready",
+          "why": "config"
+        }
+      ]
+    },
+    {
+      "name": "admin-service",
+      "layer": "mosip",
+      "owner": "mosip-applications-profile",
+      "kind": "service",
+      "namespace": "admin",
+      "group": "portal-services",
+      "config_names": [
+        "admin"
+      ],
+      "after": [
+        {
+          "component": "config-server",
+          "wait": "ready",
+          "why": "config"
+        }
+      ]
+    },
+    {
+      "name": "admin-ui",
+      "layer": "mosip",
+      "owner": "mosip-applications-profile",
+      "kind": "service",
+      "namespace": "admin",
+      "group": "portals",
+      "config_names": [],
+      "after": []
+    },
+    {
+      "name": "prereg-gateway",
+      "layer": "mosip",
+      "owner": "mosip-applications-profile",
+      "kind": "service",
+      "namespace": "prereg",
+      "group": "portals",
+      "config_names": [],
+      "after": []
+    },
+    {
+      "name": "prereg-application",
+      "layer": "mosip",
+      "owner": "mosip-applications-profile",
+      "kind": "service",
+      "namespace": "prereg",
+      "group": "portal-services",
+      "config_names": [
+        "pre-registration"
+      ],
+      "after": [
+        {
+          "component": "config-server",
+          "wait": "ready",
+          "why": "config"
+        }
+      ]
+    },
+    {
+      "name": "prereg-booking",
+      "layer": "mosip",
+      "owner": "mosip-applications-profile",
+      "kind": "service",
+      "namespace": "prereg",
+      "group": "portal-services",
+      "config_names": [
+        "pre-registration"
+      ],
+      "after": [
+        {
+          "component": "config-server",
+          "wait": "ready",
+          "why": "config"
+        }
+      ]
+    },
+    {
+      "name": "prereg-datasync",
+      "layer": "mosip",
+      "owner": "mosip-applications-profile",
+      "kind": "service",
+      "namespace": "prereg",
+      "group": "portal-services",
+      "config_names": [
+        "pre-registration"
+      ],
+      "after": [
+        {
+          "component": "config-server",
+          "wait": "ready",
+          "why": "config"
+        }
+      ]
+    },
+    {
+      "name": "prereg-batchjob",
+      "layer": "mosip",
+      "owner": "mosip-applications-profile",
+      "kind": "service",
+      "namespace": "prereg",
+      "group": "portal-services",
+      "config_names": [
+        "pre-registration"
+      ],
+      "after": [
+        {
+          "component": "config-server",
+          "wait": "ready",
+          "why": "config"
+        }
+      ]
+    },
+    {
+      "name": "pridgenerator",
+      "layer": "mosip",
+      "owner": "mosip-applications-profile",
+      "kind": "service",
+      "namespace": "kernel",
+      "group": "portal-services",
+      "config_names": [
+        "kernel"
+      ],
+      "after": [
+        {
+          "component": "config-server",
+          "wait": "ready",
+          "why": "config"
+        }
+      ]
+    },
+    {
+      "name": "prereg-ui",
+      "layer": "mosip",
+      "owner": "mosip-applications-profile",
+      "kind": "service",
+      "namespace": "prereg",
+      "group": "portals",
+      "config_names": [],
+      "after": []
+    }
+  ],
+  "optional_groups": {
+    "otp": {
+      "enabled": false,
+      "decision": "D1",
+      "components": [
+        "mock-smtp",
+        "otpmanager",
+        "notifier",
+        "ida-otp"
+      ],
+      "note": "Keep enabled for R0 if D8 is not settled, so S9 has an IDA-backed factor (plan D1)."
+    },
+    "esignet": {
+      "enabled": false,
+      "decision": "D6",
+      "components": [
+        "esignet-keycloak-init",
+        "esignet-redis",
+        "softhsm-esignet",
+        "postgres-init-esignet",
+        "artifactory-1202",
+        "esignet",
+        "oidc-ui",
+        "esignet-partner-onboarder"
+      ],
+      "note": "Opt in per environment; CAPTCHA secrets are required only when enabled."
+    },
+    "portals": {
+      "enabled": false,
+      "decision": "D1",
+      "components": [
+        "admin-ui",
+        "prereg-gateway",
+        "prereg-ui"
+      ],
+      "note": "The Admin and Pre-registration page journeys: the two UIs and the pre-registration gateway, with the routing they need. Page load is what this proves. Their backends are not deployed unless portal-services is also on, so signing in to a portal and creating an application are not supported by this group."
+    },
+    "portal-services": {
+      "enabled": false,
+      "decision": "D1",
+      "requires": [
+        "portals",
+        "otp"
+      ],
+      "components": [
+        "admin-hotlist",
+        "admin-service",
+        "prereg-application",
+        "prereg-batchjob",
+        "prereg-booking",
+        "prereg-datasync",
+        "pridgenerator"
+      ],
+      "note": "The portal backends (admin-service, admin-hotlist, pre-registration application, booking, datasync, batch job and the PRID generator), the mosip_hotlist and mosip_prereg databases they use, and notifier through the otp group. Without syncdata (not deployed) an application cannot be created: see accepted_references."
+    }
+  },
+  "copies": {
+    "config-server": [
+      "ConfigMap/activemq/activemq-activemq-artemis-share",
+      "ConfigMap/default/global",
+      "ConfigMap/keycloak/keycloak-host",
+      "ConfigMap/msg-gateways/msg-gateway",
+      "ConfigMap/postgres/postgres-setup-config",
+      "ConfigMap/s3/s3",
+      "Secret/activemq/activemq-activemq-artemis",
+      "Secret/captcha/mosip-captcha",
+      "Secret/conf-secrets/conf-secrets-various",
+      "Secret/keycloak/keycloak",
+      "Secret/keycloak/keycloak-client-secrets",
+      "Secret/msg-gateways/msg-gateway",
+      "Secret/postgres/db-common-secrets",
+      "Secret/s3/s3",
+      "Secret/softhsm/softhsm-ida",
+      "Secret/softhsm/softhsm-kernel"
+    ],
+    "keymanager": [
+      "ConfigMap/artifactory/artifactory-share",
+      "ConfigMap/config-server/config-server-share",
+      "ConfigMap/default/global",
+      "ConfigMap/softhsm/softhsm-kernel-share"
+    ],
+    "websub": [
+      "ConfigMap/artifactory/artifactory-share",
+      "ConfigMap/config-server/config-server-share",
+      "ConfigMap/default/global"
+    ],
+    "masterdata-loader": [
+      "ConfigMap/artifactory/artifactory-share",
+      "ConfigMap/config-server/config-server-share",
+      "ConfigMap/default/global",
+      "Secret/postgres/db-common-secrets"
+    ],
+    "kernel": [
+      "ConfigMap/artifactory/artifactory-share",
+      "ConfigMap/config-server/config-server-share",
+      "ConfigMap/default/global"
+    ],
+    "biosdk": [
+      "ConfigMap/artifactory/artifactory-share",
+      "ConfigMap/config-server/config-server-share",
+      "ConfigMap/default/global"
+    ],
+    "datashare": [
+      "ConfigMap/artifactory/artifactory-share",
+      "ConfigMap/config-server/config-server-share",
+      "ConfigMap/default/global"
+    ],
+    "idrepo": [
+      "ConfigMap/artifactory/artifactory-share",
+      "ConfigMap/config-server/config-server-share",
+      "ConfigMap/default/global"
+    ],
+    "pms": [
+      "ConfigMap/artifactory/artifactory-share",
+      "ConfigMap/config-server/config-server-share",
+      "ConfigMap/default/global"
+    ],
+    "ida": [
+      "ConfigMap/artifactory/artifactory-share",
+      "ConfigMap/config-server/config-server-share",
+      "ConfigMap/default/global",
+      "ConfigMap/softhsm/softhsm-ida-share"
+    ],
+    "onboarder": [
+      "ConfigMap/default/global",
+      "ConfigMap/keycloak/keycloak-env-vars",
+      "ConfigMap/keycloak/keycloak-host",
+      "Secret/keycloak/keycloak",
+      "Secret/keycloak/keycloak-client-secrets",
+      "Secret/s3/s3"
+    ],
+    "mosip-file-server": [
+      "ConfigMap/config-server/config-server-share",
+      "Secret/keycloak/keycloak-client-secrets"
+    ],
+    "mock-smtp": [
+      "ConfigMap/artifactory/artifactory-share",
+      "ConfigMap/config-server/config-server-share",
+      "ConfigMap/default/global"
+    ],
+    "admin": [
+      "ConfigMap/artifactory/artifactory-share",
+      "ConfigMap/config-server/config-server-share",
+      "ConfigMap/default/global"
+    ],
+    "prereg": [
+      "ConfigMap/artifactory/artifactory-share",
+      "ConfigMap/config-server/config-server-share",
+      "ConfigMap/default/global"
+    ]
+  },
+  "producers": {
+    "ConfigMap/default/global": "platform",
+    "ConfigMap/keycloak/keycloak-host": "keycloak-init",
+    "ConfigMap/keycloak/keycloak-env-vars": "keycloak",
+    "Secret/keycloak/keycloak": "keycloak",
+    "Secret/keycloak/keycloak-client-secrets": "keycloak-init",
+    "ConfigMap/msg-gateways/msg-gateway": "external-bootstrap",
+    "Secret/msg-gateways/msg-gateway": "external-bootstrap",
+    "ConfigMap/s3/s3": "external-bootstrap",
+    "Secret/s3/s3": "external-bootstrap",
+    "Secret/captcha/mosip-captcha": "external-bootstrap",
+    "ConfigMap/postgres/postgres-setup-config": "external",
+    "Secret/postgres/db-common-secrets": "postgres-init",
+    "Secret/softhsm/softhsm-kernel": "softhsm-kernel",
+    "Secret/softhsm/softhsm-ida": "softhsm-ida",
+    "ConfigMap/softhsm/softhsm-kernel-share": "softhsm-kernel",
+    "ConfigMap/softhsm/softhsm-ida-share": "softhsm-ida",
+    "Secret/conf-secrets/conf-secrets-various": "conf-secrets",
+    "ConfigMap/artifactory/artifactory-share": "artifactory",
+    "ConfigMap/config-server/config-server-share": "config-server",
+    "ConfigMap/activemq/activemq-activemq-artemis-share": "stub",
+    "Secret/activemq/activemq-activemq-artemis": "stub"
+  },
+  "stubs": [
+    {
+      "object": "ConfigMap/activemq/activemq-activemq-artemis-share",
+      "why": "config-server environment reads its keys; the ActiveMQ broker is excluded (only registration processing uses it at the tag)"
+    },
+    {
+      "object": "Secret/activemq/activemq-activemq-artemis",
+      "why": "config-server environment reads its keys; the ActiveMQ broker is excluded"
+    }
+  ],
+  "onboarder_modules": {
+    "ida": true,
+    "print": false,
+    "abis": false,
+    "resident": false,
+    "mobileid": false,
+    "digitalcard": false,
+    "esignet": false,
+    "demo-oidc": false,
+    "resident-oidc": false,
+    "mimoto-keybinding": false
+  },
+  "databases": {
+    "keep": [
+      "mosip_audit",
+      "mosip_credential",
+      "mosip_ida",
+      "mosip_idmap",
+      "mosip_idrepo",
+      "mosip_kernel",
+      "mosip_keymgr",
+      "mosip_master",
+      "mosip_otp",
+      "mosip_pms",
+      "mosip_regprc"
+    ],
+    "why": "A database is dropped only when no kept component's pinned configuration references it (closure check). mosip_otp and mosip_regprc stay because the shared kernel properties declare them for every kernel service.",
+    "group_keep": {
+      "portal-services": [
+        "mosip_hotlist",
+        "mosip_prereg"
+      ]
+    }
+  },
+  "stub_values": {
+    "ConfigMap/activemq/activemq-activemq-artemis-share": {
+      "activemq-host": "activemq-excluded.invalid",
+      "activemq-core-port": "61616"
+    },
+    "Secret/activemq/activemq-activemq-artemis": {
+      "artemis-password": "excluded-broker-not-deployed"
+    }
+  },
+  "external_values": {
+    "kafka": {
+      "replicaCount": "1",
+      "zookeeper.replicaCount": "1",
+      "defaultReplicationFactor": "1",
+      "offsetsTopicReplicationFactor": "1",
+      "transactionStateLogReplicationFactor": "1",
+      "why": "upstream sets five brokers and replication factor 3; with one broker every factor must be 1 or the offsets topic cannot be created"
+    }
+  },
+  "config_overrides": {
+    "mosip.ida.kafka.bootstrap.servers": {
+      "value": "kafka-0.kafka-headless.kafka.svc.cluster.local:9092",
+      "why": "IDA names kafka-0, kafka-1 and kafka-2; with one broker only kafka-0 exists (config-pin-check D2). Value expands the tag defaults kafka.profile=kafka.svc.cluster.local and kafka.port=9092."
+    }
+  },
+  "accepted_references": [
+    {
+      "from": "pms-partner",
+      "to": "esignet",
+      "keys": [
+        "mosip.pms.esignet.oidc-client-create-url",
+        "mosip.pms.esignet.oidc-client-update-url",
+        "mosip.pms.esignet.oauth-client-create-url",
+        "mosip.pms.esignet.oauth-client-update-url",
+        "mosip.pms.esignet.config-url"
+      ],
+      "why": "eSignet is an opt-in group (D6) and off as declared, so Partner Management is expected not to be able to create or update OIDC or OAuth clients, or read the eSignet configuration. Accepted as a limitation of the eSignet-off state; that only those operations use these URLs is inferred from the property names, not verified live. With the group on, eSignet is deployed and this rule matches nothing."
+    },
+    {
+      "from": "pms-policy",
+      "to": "esignet",
+      "keys": [
+        "mosip.pms.esignet.oidc-client-create-url",
+        "mosip.pms.esignet.oidc-client-update-url",
+        "mosip.pms.esignet.oauth-client-create-url",
+        "mosip.pms.esignet.oauth-client-update-url",
+        "mosip.pms.esignet.config-url"
+      ],
+      "why": "eSignet is an opt-in group (D6) and off as declared, so Partner Management is expected not to be able to create or update OIDC or OAuth clients, or read the eSignet configuration. Accepted as a limitation of the eSignet-off state; that only those operations use these URLs is inferred from the property names, not verified live. With the group on, eSignet is deployed and this rule matches nothing."
+    },
+    {
+      "from": "*",
+      "to": "otpmanager",
+      "keys": [
+        "otp.manager.api.generate",
+        "otp.manager.api.verify",
+        "otp-generate.rest.uri",
+        "otp-validate.rest.uri"
+      ],
+      "why": "OTP factor only (D1); otpmanager is in the disabled otp group. Kernel properties are shared by every kernel service and only OTP requests call these URLs."
+    },
+    {
+      "from": "*",
+      "to": "notifier",
+      "keys": [
+        "otp.sender.api.email.send",
+        "otp.sender.api.sms.send",
+        "mail-notification.rest.uri",
+        "sms-notification.rest.uri",
+        "emailResourse.url"
+      ],
+      "why": "OTP and notification delivery only (D1). PMS emailResourse sends partner notification mail; assumed best-effort for the onboarder, to verify in R0 with S6."
+    },
+    {
+      "from": "*",
+      "to": "syncdata",
+      "keys": [
+        "syncdata.websub.callback.url.ca-cert",
+        "mosip.kernel.syncdata-service-get-tpm-publicKey-url"
+      ],
+      "why": "Registration client sync only; the CA certificate callback is syncdata's own WebSub subscription."
+    },
+    {
+      "from": "application-default",
+      "to": "packetmanager",
+      "keys": [
+        "packetmanager.base.url"
+      ],
+      "why": "Packet flows only (registration processing and resident), both excluded."
+    },
+    {
+      "from": "esignet",
+      "to": "ida-otp",
+      "keys": [
+        "mosip.esignet.authenticator.ida.send-otp-url"
+      ],
+      "why": "Send-OTP only (D1). With OTP off the eSignet UI must not offer OTP; that is still unknown (config-pin-check)."
+    },
+    {
+      "from": "admin-service",
+      "to": "regproc-trans",
+      "keys": [
+        "mosip.kernel.packet-status-update-url"
+      ],
+      "why": "Packet status update from registration processing, which is not deployed. The Admin portal pages and sign-in do not call it."
+    },
+    {
+      "from": "admin-service",
+      "to": "regproc-group1",
+      "keys": [
+        "mosip.kernel.packet-reciever-api-url"
+      ],
+      "why": "Packet receiver in registration processing, not deployed; used only when an operator uploads packets."
+    },
+    {
+      "from": "admin-service",
+      "to": "regproc-status",
+      "keys": [
+        "LOST_RID_API",
+        "mosip.admin.packetupload.packetsync.url"
+      ],
+      "why": "Lost-RID lookup and packet sync in registration processing, not deployed; not part of the page journeys."
+    },
+    {
+      "from": "admin-service",
+      "to": "digitalcard",
+      "keys": [
+        "DIGITAL_CARD_STATUS_URL"
+      ],
+      "why": "Digital card status in a service this profile does not deploy; not part of the page journeys."
+    },
+    {
+      "from": "*",
+      "to": "syncdata",
+      "keys": [
+        "mosip.preregistration.id-schema",
+        "syncdata.resource.url"
+      ],
+      "why": "Pre-registration fetches the ID schema from syncdata when an application is created. syncdata is the registration-client sync service and is not deployed, so the Pre-registration page loads but creating an application is not supported. Deploying syncdata is the smallest correction if that is wanted."
+    }
+  ],
+  "excluded": {
+    "captcha": "Removed from the plan's D.1 set on 11 November 2026 (see plan_changes): its only caller is pre-registration, which is excluded; eSignet validates reCAPTCHA with Google directly.",
+    "mock-abis": "registration processing only",
+    "mock-mv": "registration processing only",
+    "ridgenerator": "registration processing only",
+    "syncdata": "registration client only",
+    "packetmanager": "registration processing only",
+    "pmp-revamp-ui": "partner portal UI; onboarding uses the PMS APIs",
+    "regproc-salt": "registration processing",
+    "regproc-workflow": "registration processing",
+    "regproc-status": "registration processing",
+    "regproc-camel": "registration processing",
+    "regproc-pktserver": "registration processing",
+    "regproc-group1": "registration processing",
+    "regproc-group2": "registration processing",
+    "regproc-group3": "registration processing",
+    "regproc-group4": "registration processing",
+    "regproc-group5": "registration processing",
+    "regproc-group6": "registration processing",
+    "regproc-group7": "registration processing",
+    "regproc-trans": "registration processing",
+    "regproc-notifier": "registration processing",
+    "regproc-reprocess": "registration processing",
+    "regproc-landingzone": "registration processing",
+    "print-service": "card printing",
+    "digitalcard": "card printing",
+    "resident": "resident portal",
+    "resident-ui": "resident portal",
+    "regclient": "registration client download",
+    "clamav": "virus scan for packets and documents",
+    "activemq": "broker excluded; its share ConfigMap and Secret are kept as stubs",
+    "kafka-ui": "operator UI",
+    "landing-page": "operator UI",
+    "istio-addons-kafka": "routes only to kafka-ui"
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "sets": {
+    "externalHost": "minio.hackathon-small.sandbox.fixture.invalid"
+  },
+  "values": {}
+}

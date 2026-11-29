@@ -1,0 +1,66 @@
+{
+  "configuration": {
+    "capabilities": {
+      "esignet": {
+        "enabled": false
+      }
+    },
+    "dns_suffix": "sandbox.fixture.invalid",
+    "environment_id": "hackathon-small",
+    "environment_vms": {
+      "main-control": {
+        "count": 1,
+        "data_disks": {},
+        "instance_type": "r6a.2xlarge",
+        "roles": [
+          "control-plane",
+          "etcd",
+          "worker"
+        ],
+        "root_disk_gib": 96
+      },
+      "main-support": {
+        "count": 1,
+        "data_disks": {
+          "nfs": {
+            "encrypted": true,
+            "retain_on_pause": true,
+            "size_gib": 64,
+            "type": "gp3"
+          },
+          "postgres": {
+            "encrypted": true,
+            "retain_on_pause": true,
+            "size_gib": 64,
+            "type": "gp3"
+          }
+        },
+        "instance_type": "t3a.large",
+        "roles": [
+          "nfs",
+          "nginx",
+          "postgresql"
+        ],
+        "root_disk_gib": 24
+      }
+    },
+    "profile": "hackathon",
+    "shared_base_id": "sandboxkit",
+    "shared_inventory_complete": true,
+    "shared_vms": {
+      "wireguard": {
+        "count": 1,
+        "data_disks": {},
+        "instance_type": "t3a.medium",
+        "roles": [
+          "wireguard"
+        ],
+        "root_disk_gib": 64
+      }
+    },
+    "tags": {
+      "Purpose": "hackathon-training"
+    },
+    "workload_settings": {}
+  }
+}

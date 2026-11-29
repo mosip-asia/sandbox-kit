@@ -1,0 +1,9 @@
+{
+  "sets": {},
+  "values": {
+    "image": {
+      "repository": "docker.io/rancher/shell",
+      "tag": "v0.1.25@sha256:07bc80fa8be9d4ace7b41315387e0686f8e8c99e36802af20e795ed32784dbe0"
+    }
+  }
+}

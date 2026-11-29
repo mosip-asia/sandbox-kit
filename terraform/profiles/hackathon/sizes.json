@@ -1,0 +1,143 @@
+{
+  "schema_version": 1,
+  "profile": "hackathon",
+  "default_size": "small",
+  "sources": {
+    "names": "Kit README size tiers: nano is the smallest, small is reduced, full is the reference tier",
+    "spec": "Track 2 section 2: one node, t3a.2xlarge (8 vCPU, 32 GiB) or r7a.xlarge (4 vCPU, 32 GiB), about 6.5 to 7.5 GB of runtime memory",
+    "evidence": "resource ledger: rendered requests, live reference requests and measured reference usage"
+  },
+  "sizes": {
+    "full": {
+      "intent": "Reference tier: every MOSIP, eSignet and external chart request and JVM heap unchanged; only Istio sidecar and istiod requests follow measurement (they are Istio defaults, not reference sizing).",
+      "status": "Fits a 16 vCPU node; 18 vCPU in total exceeds the recorded quota headroom alongside the reference estate.",
+      "node": {
+        "instance_type": "m7a.4xlarge",
+        "vcpu": 16,
+        "memory_gib": 64,
+        "count": 1
+      },
+      "support_host": {
+        "instance_type": "t3a.large",
+        "vcpu": 2,
+        "memory_gib": 8
+      },
+      "requests": {
+        "mode": "chart"
+      },
+      "platform": {
+        "mode": "measured",
+        "sidecar": {
+          "cpu_m": 10,
+          "memory_mi": 64
+        },
+        "istiod": {
+          "cpu_m": 100,
+          "memory_mi": 512
+        }
+      },
+      "jvm": {
+        "mode": "chart"
+      }
+    },
+    "small": {
+      "intent": "Reduced tier: requests follow the measured reference, JVM heaps unchanged. First ladder rung (R0, R1).",
+      "status": "Fits by measured requests on 8 vCPU with the OTP group on or off (memory factor 1.15, chosen so the R0 OTP factor fits, plan D1); memory needs the 64 GiB shape.",
+      "node": {
+        "instance_type": "r6a.2xlarge",
+        "vcpu": 8,
+        "memory_gib": 64,
+        "count": 1
+      },
+      "support_host": {
+        "instance_type": "t3a.large",
+        "vcpu": 2,
+        "memory_gib": 8
+      },
+      "requests": {
+        "mode": "measured",
+        "cpu_factor": 2.0,
+        "cpu_floor_m": 20,
+        "cpu_step_m": 10,
+        "memory_factor": 1.15,
+        "memory_floor_mi": 128,
+        "memory_step_mi": 64
+      },
+      "platform": {
+        "mode": "measured",
+        "sidecar": {
+          "cpu_m": 10,
+          "memory_mi": 64
+        },
+        "istiod": {
+          "cpu_m": 100,
+          "memory_mi": 512
+        }
+      },
+      "jvm": {
+        "mode": "chart"
+      }
+    },
+    "nano": {
+      "intent": "Smallest tier: the Track 2 target of one 8 vCPU, 32 GiB node.",
+      "status": "Unvalidated: the heap caps are hypotheses to measure at ladder R1 and R2 before any claim.",
+      "node": {
+        "instance_type": "t3a.2xlarge",
+        "vcpu": 8,
+        "memory_gib": 32,
+        "count": 1
+      },
+      "support_host": {
+        "instance_type": "t3a.medium",
+        "vcpu": 2,
+        "memory_gib": 4
+      },
+      "requests": {
+        "mode": "measured",
+        "cpu_factor": 2.0,
+        "cpu_floor_m": 20,
+        "cpu_step_m": 10,
+        "memory_factor": 1.0,
+        "memory_floor_mi": 128,
+        "memory_step_mi": 64
+      },
+      "platform": {
+        "mode": "measured",
+        "sidecar": {
+          "cpu_m": 10,
+          "memory_mi": 64
+        },
+        "istiod": {
+          "cpu_m": 100,
+          "memory_mi": 512
+        }
+      },
+      "jvm": {
+        "mode": "cap",
+        "nonheap_mi": 384,
+        "default": {
+          "xms": "256m",
+          "xmx": "768m"
+        },
+        "releases": {
+          "keymanager": {
+            "xms": "512m",
+            "xmx": "1536m"
+          },
+          "identity": {
+            "xms": "256m",
+            "xmx": "1024m"
+          },
+          "ida-auth": {
+            "xms": "256m",
+            "xmx": "1024m"
+          },
+          "ida-internal": {
+            "xms": "256m",
+            "xmx": "1024m"
+          }
+        }
+      }
+    }
+  }
+}

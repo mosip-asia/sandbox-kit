@@ -1,0 +1,5 @@
+apiVersion: v2
+name: kit-prerequisite-manifests
+description: Thin ownership wrapper for pinned Infra prerequisite manifests
+type: application
+version: 0.1.0

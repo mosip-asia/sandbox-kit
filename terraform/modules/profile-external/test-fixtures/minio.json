@@ -1,0 +1,21 @@
+{
+  "sets": {
+    "extraEnvVars[0].name": "MINIO_PROMETHEUS_URL",
+    "extraEnvVars[0].value": "http://rancher-monitoring-prometheus.cattle-monitoring-system:9090",
+    "extraEnvVars[1].name": "MINIO_PROMETHEUS_JOB_ID",
+    "extraEnvVars[1].value": "minio",
+    "global.security.allowInsecureImages": true,
+    "image.repository": "mosipid/minio",
+    "image.tag": "2025.2.28-debian-12-r1",
+    "metrics.serviceMonitor.enabled": "true",
+    "resources.requests.cpu": "20m",
+    "resources.requests.memory": "256Mi",
+    "resourcesPreset": "none"
+  },
+  "values": {
+    "auth": {
+      "rootPassword": "fixture-fixture-fixture-fixture-fixture-fixture-fixture-fixture-",
+      "rootUser": "fixture-user"
+    }
+  }
+}

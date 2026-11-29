@@ -1,0 +1,28 @@
+{
+  "commit": "9b708fefbda9af5dd0b566317a2ce3b25d76dfe9",
+  "source_prefix": "Helmsman/",
+  "files_sha256": {
+    "utils/global_configmap.yaml": "467352838caf7bba0ade733731b784cf717c16f7d017d0ec65f2a535f233519e",
+    "utils/istio-mesh/nodeport/iop-mosip.yaml": "e15cc86ad1858970e1013489cbad90d2ace09a3be9c25b3aec4050729fbd20ef",
+    "utils/istio-mesh/nodeport/istio-monitoring/PodMonitor.yaml": "2bee8f99465fa5b500393724b43f00e11f8cc445541a55a256a89acedaa08fe0",
+    "utils/istio-mesh/nodeport/istio-monitoring/ServiceMonitor.yaml": "54d795234f6ba54e91d4de439b91fd99f34e6ab341d31c4af07378d54e67f456",
+    "utils/httpbin/deployment.yaml": "87b19ff96d2014728c78d0d4aabcc51f988f3af0f21b1412ef83cdaaa9874c29",
+    "utils/httpbin/deployment-busybox-curl.yaml": "4501a07badee900013310bdfe195a43b8722332052125468dac50dc684bd9783",
+    "utils/httpbin/svc.yaml": "1e111f7501bf53c5693c4249b25742ef566a501f4a141addb85e9096ad8bde83",
+    "utils/httpbin/vs.yaml": "a421ebfd75bfaa1f5a2ad7022019644e458733a6301e257a5d289125dcedc7c2",
+    "utils/logging/clusterflow-elasticsearch.yaml": "2fb06b8b88b33f0e222f3449b8783576861dc4a6d02f466dc492dfcb0c246359",
+    "utils/logging/clusteroutput-elasticsearch.yaml": "adbd57224aa7105b3095f26e8f23a7dab7f7f585d7af272faf851f439e28ddca",
+    "utils/logging/load_kibana_dashboards.sh": "27c83b8920976a761d9dc2ff6f466f193a6d7871a980dc1c5b7894a3c0ad3735",
+    "hooks/install-istio-and-httpbin.sh": "ccddedd10316c81f7984dff99094bf824c726020c055603898028a1fa91aaaed",
+    "hooks/post_logging-setup.sh": "159897c34f17409cd1876a157ad5a97105da6c1dd9d2ea291e9b8944ea072096",
+    "hooks/alerting-setup.sh": "750b94c65bedd34ce32d6ded2f6cc48953d5215731190b7dd691e96097e29fec",
+    "dsf/mosip-platform-java21/prereq-dsf.yaml": "fb9a66bd55234ff3cda08f7329c24786a2e5fefd1ec2dbb3a47ad43c18673341",
+    "utils/monitoring_values.yaml": "5d5bf152e4ed8ab57885327a9b324856ba2be27d0f9644d48cb5b6224f786fef",
+    "utils/rancher-logging-values.yaml": "6765c2b0b53b45fe0afab351ff729a0f586dc6b10e99e20cb40ff6fcf09264b1",
+    "utils/logging/dashboards/01-logstash.ndjson": "6e9792efe41740e536ab7379f8f5297fcd3836b9e007f82fbb09a6d422b72da4",
+    "utils/logging/dashboards/02-error-only-logs.ndjson": "d1a17ead97a3faad8c17bc335b1754b64f785f918a366590953d362d55a9355e",
+    "utils/logging/dashboards/03-service-logs.ndjson": "d92e3eaa6280b3cf5a32eef2160e0167451fe6793a06504395ec36b9628dcfec",
+    "utils/logging/dashboards/04-insight.ndjson": "213e143f149e69246151e5b54b80c73204d414b197295dc0243324e532408884",
+    "utils/logging/dashboards/05-response-time.ndjson": "22d791377ce2baa56441ab2e3d52797f9b16b8a9215db4bb340b97c5a47be701"
+  }
+}

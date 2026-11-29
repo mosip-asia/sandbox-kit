@@ -1,0 +1,621 @@
+{
+  "copies": {
+    "config": {
+      "ConfigMap/config-server/activemq-activemq-artemis-share": {
+        "kind": "ConfigMap",
+        "name": "activemq-activemq-artemis-share",
+        "source": "activemq",
+        "target": "config-server"
+      },
+      "ConfigMap/config-server/global": {
+        "kind": "ConfigMap",
+        "name": "global",
+        "source": "default",
+        "target": "config-server"
+      },
+      "ConfigMap/config-server/keycloak-host": {
+        "kind": "ConfigMap",
+        "name": "keycloak-host",
+        "source": "keycloak",
+        "target": "config-server"
+      },
+      "ConfigMap/config-server/msg-gateway": {
+        "kind": "ConfigMap",
+        "name": "msg-gateway",
+        "source": "msg-gateways",
+        "target": "config-server"
+      },
+      "ConfigMap/config-server/postgres-setup-config": {
+        "kind": "ConfigMap",
+        "name": "postgres-setup-config",
+        "source": "postgres",
+        "target": "config-server"
+      },
+      "ConfigMap/config-server/s3": {
+        "kind": "ConfigMap",
+        "name": "s3",
+        "source": "s3",
+        "target": "config-server"
+      },
+      "Secret/config-server/activemq-activemq-artemis": {
+        "kind": "Secret",
+        "name": "activemq-activemq-artemis",
+        "source": "activemq",
+        "target": "config-server"
+      },
+      "Secret/config-server/conf-secrets-various": {
+        "kind": "Secret",
+        "name": "conf-secrets-various",
+        "source": "conf-secrets",
+        "target": "config-server"
+      },
+      "Secret/config-server/db-common-secrets": {
+        "kind": "Secret",
+        "name": "db-common-secrets",
+        "source": "postgres",
+        "target": "config-server"
+      },
+      "Secret/config-server/keycloak": {
+        "kind": "Secret",
+        "name": "keycloak",
+        "source": "keycloak",
+        "target": "config-server"
+      },
+      "Secret/config-server/keycloak-client-secrets": {
+        "kind": "Secret",
+        "name": "keycloak-client-secrets",
+        "source": "keycloak",
+        "target": "config-server"
+      },
+      "Secret/config-server/mosip-captcha": {
+        "kind": "Secret",
+        "name": "mosip-captcha",
+        "source": "captcha",
+        "target": "config-server"
+      },
+      "Secret/config-server/msg-gateway": {
+        "kind": "Secret",
+        "name": "msg-gateway",
+        "source": "msg-gateways",
+        "target": "config-server"
+      },
+      "Secret/config-server/s3": {
+        "kind": "Secret",
+        "name": "s3",
+        "source": "s3",
+        "target": "config-server"
+      },
+      "Secret/config-server/softhsm-ida": {
+        "kind": "Secret",
+        "name": "softhsm-ida",
+        "source": "softhsm",
+        "target": "config-server"
+      },
+      "Secret/config-server/softhsm-kernel": {
+        "kind": "Secret",
+        "name": "softhsm-kernel",
+        "source": "softhsm",
+        "target": "config-server"
+      }
+    },
+    "shared": {
+      "ConfigMap/admin/artifactory-share": {
+        "kind": "ConfigMap",
+        "name": "artifactory-share",
+        "source": "artifactory",
+        "target": "admin"
+      },
+      "ConfigMap/admin/config-server-share": {
+        "kind": "ConfigMap",
+        "name": "config-server-share",
+        "source": "config-server",
+        "target": "admin"
+      },
+      "ConfigMap/admin/global": {
+        "kind": "ConfigMap",
+        "name": "global",
+        "source": "default",
+        "target": "admin"
+      },
+      "ConfigMap/biosdk/artifactory-share": {
+        "kind": "ConfigMap",
+        "name": "artifactory-share",
+        "source": "artifactory",
+        "target": "biosdk"
+      },
+      "ConfigMap/biosdk/config-server-share": {
+        "kind": "ConfigMap",
+        "name": "config-server-share",
+        "source": "config-server",
+        "target": "biosdk"
+      },
+      "ConfigMap/biosdk/global": {
+        "kind": "ConfigMap",
+        "name": "global",
+        "source": "default",
+        "target": "biosdk"
+      },
+      "ConfigMap/datashare/artifactory-share": {
+        "kind": "ConfigMap",
+        "name": "artifactory-share",
+        "source": "artifactory",
+        "target": "datashare"
+      },
+      "ConfigMap/datashare/config-server-share": {
+        "kind": "ConfigMap",
+        "name": "config-server-share",
+        "source": "config-server",
+        "target": "datashare"
+      },
+      "ConfigMap/datashare/global": {
+        "kind": "ConfigMap",
+        "name": "global",
+        "source": "default",
+        "target": "datashare"
+      },
+      "ConfigMap/ida/artifactory-share": {
+        "kind": "ConfigMap",
+        "name": "artifactory-share",
+        "source": "artifactory",
+        "target": "ida"
+      },
+      "ConfigMap/ida/config-server-share": {
+        "kind": "ConfigMap",
+        "name": "config-server-share",
+        "source": "config-server",
+        "target": "ida"
+      },
+      "ConfigMap/ida/global": {
+        "kind": "ConfigMap",
+        "name": "global",
+        "source": "default",
+        "target": "ida"
+      },
+      "ConfigMap/ida/softhsm-ida-share": {
+        "kind": "ConfigMap",
+        "name": "softhsm-ida-share",
+        "source": "softhsm",
+        "target": "ida"
+      },
+      "ConfigMap/idrepo/artifactory-share": {
+        "kind": "ConfigMap",
+        "name": "artifactory-share",
+        "source": "artifactory",
+        "target": "idrepo"
+      },
+      "ConfigMap/idrepo/config-server-share": {
+        "kind": "ConfigMap",
+        "name": "config-server-share",
+        "source": "config-server",
+        "target": "idrepo"
+      },
+      "ConfigMap/idrepo/global": {
+        "kind": "ConfigMap",
+        "name": "global",
+        "source": "default",
+        "target": "idrepo"
+      },
+      "ConfigMap/kernel/artifactory-share": {
+        "kind": "ConfigMap",
+        "name": "artifactory-share",
+        "source": "artifactory",
+        "target": "kernel"
+      },
+      "ConfigMap/kernel/config-server-share": {
+        "kind": "ConfigMap",
+        "name": "config-server-share",
+        "source": "config-server",
+        "target": "kernel"
+      },
+      "ConfigMap/kernel/global": {
+        "kind": "ConfigMap",
+        "name": "global",
+        "source": "default",
+        "target": "kernel"
+      },
+      "ConfigMap/keymanager/artifactory-share": {
+        "kind": "ConfigMap",
+        "name": "artifactory-share",
+        "source": "artifactory",
+        "target": "keymanager"
+      },
+      "ConfigMap/keymanager/config-server-share": {
+        "kind": "ConfigMap",
+        "name": "config-server-share",
+        "source": "config-server",
+        "target": "keymanager"
+      },
+      "ConfigMap/keymanager/global": {
+        "kind": "ConfigMap",
+        "name": "global",
+        "source": "default",
+        "target": "keymanager"
+      },
+      "ConfigMap/keymanager/softhsm-kernel-share": {
+        "kind": "ConfigMap",
+        "name": "softhsm-kernel-share",
+        "source": "softhsm",
+        "target": "keymanager"
+      },
+      "ConfigMap/masterdata-loader/artifactory-share": {
+        "kind": "ConfigMap",
+        "name": "artifactory-share",
+        "source": "artifactory",
+        "target": "masterdata-loader"
+      },
+      "ConfigMap/masterdata-loader/config-server-share": {
+        "kind": "ConfigMap",
+        "name": "config-server-share",
+        "source": "config-server",
+        "target": "masterdata-loader"
+      },
+      "ConfigMap/masterdata-loader/global": {
+        "kind": "ConfigMap",
+        "name": "global",
+        "source": "default",
+        "target": "masterdata-loader"
+      },
+      "ConfigMap/mosip-file-server/config-server-share": {
+        "kind": "ConfigMap",
+        "name": "config-server-share",
+        "source": "config-server",
+        "target": "mosip-file-server"
+      },
+      "ConfigMap/onboarder/global": {
+        "kind": "ConfigMap",
+        "name": "global",
+        "source": "default",
+        "target": "onboarder"
+      },
+      "ConfigMap/onboarder/keycloak-env-vars": {
+        "kind": "ConfigMap",
+        "name": "keycloak-env-vars",
+        "source": "keycloak",
+        "target": "onboarder"
+      },
+      "ConfigMap/onboarder/keycloak-host": {
+        "kind": "ConfigMap",
+        "name": "keycloak-host",
+        "source": "keycloak",
+        "target": "onboarder"
+      },
+      "ConfigMap/pms/artifactory-share": {
+        "kind": "ConfigMap",
+        "name": "artifactory-share",
+        "source": "artifactory",
+        "target": "pms"
+      },
+      "ConfigMap/pms/config-server-share": {
+        "kind": "ConfigMap",
+        "name": "config-server-share",
+        "source": "config-server",
+        "target": "pms"
+      },
+      "ConfigMap/pms/global": {
+        "kind": "ConfigMap",
+        "name": "global",
+        "source": "default",
+        "target": "pms"
+      },
+      "ConfigMap/prereg/artifactory-share": {
+        "kind": "ConfigMap",
+        "name": "artifactory-share",
+        "source": "artifactory",
+        "target": "prereg"
+      },
+      "ConfigMap/prereg/config-server-share": {
+        "kind": "ConfigMap",
+        "name": "config-server-share",
+        "source": "config-server",
+        "target": "prereg"
+      },
+      "ConfigMap/prereg/global": {
+        "kind": "ConfigMap",
+        "name": "global",
+        "source": "default",
+        "target": "prereg"
+      },
+      "ConfigMap/websub/artifactory-share": {
+        "kind": "ConfigMap",
+        "name": "artifactory-share",
+        "source": "artifactory",
+        "target": "websub"
+      },
+      "ConfigMap/websub/config-server-share": {
+        "kind": "ConfigMap",
+        "name": "config-server-share",
+        "source": "config-server",
+        "target": "websub"
+      },
+      "ConfigMap/websub/global": {
+        "kind": "ConfigMap",
+        "name": "global",
+        "source": "default",
+        "target": "websub"
+      },
+      "Secret/masterdata-loader/db-common-secrets": {
+        "kind": "Secret",
+        "name": "db-common-secrets",
+        "source": "postgres",
+        "target": "masterdata-loader"
+      },
+      "Secret/mosip-file-server/keycloak-client-secrets": {
+        "kind": "Secret",
+        "name": "keycloak-client-secrets",
+        "source": "keycloak",
+        "target": "mosip-file-server"
+      },
+      "Secret/onboarder/keycloak": {
+        "kind": "Secret",
+        "name": "keycloak",
+        "source": "keycloak",
+        "target": "onboarder"
+      },
+      "Secret/onboarder/keycloak-client-secrets": {
+        "kind": "Secret",
+        "name": "keycloak-client-secrets",
+        "source": "keycloak",
+        "target": "onboarder"
+      },
+      "Secret/onboarder/s3": {
+        "kind": "Secret",
+        "name": "s3",
+        "source": "s3",
+        "target": "onboarder"
+      }
+    }
+  },
+  "gates_after": {
+    "01": {},
+    "02": {
+      "kernel-keygen": {
+        "namespace": "keymanager",
+        "release": "kernel-keygen"
+      }
+    },
+    "03": {},
+    "04": {},
+    "05": {
+      "ida-keygen": {
+        "namespace": "ida",
+        "release": "ida-keygen"
+      },
+      "idrepo-saltgen": {
+        "namespace": "idrepo",
+        "release": "idrepo-saltgen"
+      }
+    },
+    "06": {},
+    "07": {
+      "partner-onboarder-ida": {
+        "namespace": "onboarder",
+        "release": "partner-onboarder"
+      }
+    },
+    "08": {},
+    "09": {}
+  },
+  "generated_by": "scripts/implementation/profile_tiers.py",
+  "namespaces": {
+    "admin": {
+      "istio_injection": true
+    },
+    "artifactory": {
+      "istio_injection": true
+    },
+    "biosdk": {
+      "istio_injection": true
+    },
+    "conf-secrets": {
+      "istio_injection": false
+    },
+    "config-server": {
+      "istio_injection": true
+    },
+    "datashare": {
+      "istio_injection": true
+    },
+    "ida": {
+      "istio_injection": true
+    },
+    "idrepo": {
+      "istio_injection": true
+    },
+    "kernel": {
+      "istio_injection": true
+    },
+    "keymanager": {
+      "istio_injection": true
+    },
+    "masterdata-loader": {
+      "istio_injection": false
+    },
+    "mosip-file-server": {
+      "istio_injection": false
+    },
+    "onboarder": {
+      "istio_injection": false
+    },
+    "pms": {
+      "istio_injection": true
+    },
+    "prereg": {
+      "istio_injection": false
+    },
+    "websub": {
+      "istio_injection": true
+    }
+  },
+  "optional_groups": "esignet+portals",
+  "profile": "hackathon",
+  "routing_keys": [
+    "admin/admin-proxy",
+    "admin/admin-proxy-configmap",
+    "admin/admin-proxy-service",
+    "keymanager/idle-timeout-inbound-filter",
+    "prereg/local-rate-limit"
+  ],
+  "schema_version": 1,
+  "selection_sha256": "6cbf103b16c9f8b7ad6dafed68427c6b61223cf5e13ef1aaa2a3c4de345e248f",
+  "tier_blocks": 10,
+  "tiers": {
+    "01": {
+      "artifactory": {
+        "kind": "service",
+        "namespace": "artifactory",
+        "priority": -26
+      },
+      "config-server": {
+        "kind": "service",
+        "namespace": "config-server",
+        "priority": -28
+      }
+    },
+    "02": {
+      "kernel-keygen": {
+        "kind": "initializer",
+        "namespace": "keymanager",
+        "priority": -23
+      }
+    },
+    "03": {
+      "keymanager": {
+        "kind": "service",
+        "namespace": "keymanager",
+        "priority": -22
+      },
+      "websub-consolidator": {
+        "kind": "service",
+        "namespace": "websub",
+        "priority": -21
+      }
+    },
+    "04": {
+      "auditmanager": {
+        "kind": "service",
+        "namespace": "kernel",
+        "priority": -16
+      },
+      "authmanager": {
+        "kind": "service",
+        "namespace": "kernel",
+        "priority": -17
+      },
+      "biosdk-service": {
+        "kind": "service",
+        "namespace": "biosdk",
+        "priority": -10
+      },
+      "idgenerator": {
+        "kind": "service",
+        "namespace": "kernel",
+        "priority": -15
+      },
+      "masterdata": {
+        "kind": "service",
+        "namespace": "kernel",
+        "priority": -14
+      },
+      "masterdata-loader": {
+        "kind": "initializer",
+        "namespace": "masterdata-loader",
+        "priority": -18
+      },
+      "websub": {
+        "kind": "service",
+        "namespace": "websub",
+        "priority": -20
+      }
+    },
+    "05": {
+      "admin-ui": {
+        "kind": "service",
+        "namespace": "admin",
+        "priority": -9
+      },
+      "datashare": {
+        "kind": "service",
+        "namespace": "datashare",
+        "priority": -10
+      },
+      "ida-keygen": {
+        "kind": "initializer",
+        "namespace": "ida",
+        "priority": -9
+      },
+      "idrepo-saltgen": {
+        "kind": "initializer",
+        "namespace": "idrepo",
+        "priority": -9
+      },
+      "pms-partner": {
+        "kind": "service",
+        "namespace": "pms",
+        "priority": -9
+      },
+      "pms-policy": {
+        "kind": "service",
+        "namespace": "pms",
+        "priority": -9
+      },
+      "prereg-gateway": {
+        "kind": "service",
+        "namespace": "prereg",
+        "priority": -9
+      },
+      "prereg-ui": {
+        "kind": "service",
+        "namespace": "prereg",
+        "priority": -9
+      }
+    },
+    "06": {
+      "credential": {
+        "kind": "service",
+        "namespace": "idrepo",
+        "priority": -8
+      },
+      "credentialrequest": {
+        "kind": "service",
+        "namespace": "idrepo",
+        "priority": -7
+      },
+      "ida-auth": {
+        "kind": "service",
+        "namespace": "ida",
+        "priority": -8
+      },
+      "ida-internal": {
+        "kind": "service",
+        "namespace": "ida",
+        "priority": -7
+      },
+      "identity": {
+        "kind": "service",
+        "namespace": "idrepo",
+        "priority": -7
+      },
+      "vid": {
+        "kind": "service",
+        "namespace": "idrepo",
+        "priority": -6
+      }
+    },
+    "07": {
+      "partner-onboarder": {
+        "kind": "initializer",
+        "namespace": "onboarder",
+        "priority": -2
+      }
+    },
+    "08": {
+      "mosip-file-server": {
+        "kind": "service",
+        "namespace": "mosip-file-server",
+        "priority": -1
+      }
+    },
+    "09": {},
+    "10": {}
+  }
+}

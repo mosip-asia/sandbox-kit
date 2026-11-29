@@ -1,0 +1,15 @@
+{
+  "k8s_infra_commit": "3c6e5c4e379e0f26bfa9cf31ad762d9037764bc1",
+  "files_sha256": {
+    "k8-cluster/on-prem/rke2/rke2-server-control-plane-primary.conf.template": "2f8045eb36b57f08d5a76ce021e8602e541b6fb3505014f7298ef530d0117289",
+    "k8-cluster/on-prem/rke2/rke2-server-control-plane.subsequent.conf.template": "13a09805372b10763e58b40a5a1f1e5f13db6c268414d76b946db22d6fb8da2a",
+    "k8-cluster/on-prem/rke2/rke2-etcd-agents.conf.template": "76e9c35ea922da545b356d9f1bcd2bcd51c2af68237f9f5c1adc8ac46d83d831",
+    "k8-cluster/on-prem/rke2/rke2-agents.conf.template": "a9147857e8ddd93874ae76c4534ccf195873a15dbdf4341f0d5fc2dbef2651fc",
+    "nginx/mosip/nginx.conf.sample": "6f2b10a4371b2b092db9a9ce6fe9d0fcf1cefa92aca7fd469613cc940e9312e1",
+    "nginx/observation/nginx.conf.sample": "23c59dff34ba7499489c936e98085696c1cdb51a68615378e8cdb70d954e5916",
+    "terraform/modules/aws/rke2-cluster/ansible/rke2-playbook.yml": "15dd952f8c987ac9b34b999bd57a992d4c50b9e088ab3825428461c981441922"
+  },
+  "derived_rke2_templates_sha256": "c9406591c325175cb00d6c56e663005257572c8ab54cac7675b74b69e554a66b",
+  "infra_commit": "9b708fefbda9af5dd0b566317a2ce3b25d76dfe9",
+  "execution": "Kit host orchestration and actual locked RKE2 vendor installer; upstream Ansible is not executed"
+}

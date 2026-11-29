@@ -1,0 +1,44 @@
+{
+  "sets": {
+    "auth.adminUser": "admin",
+    "extraEnvVars[0].name": "KEYCLOAK_EXTRA_ARGS",
+    "extraEnvVars[0].value": "-Dkeycloak.profile.feature.upload_scripts=enabled -Dkeycloak.profile.feature.token_exchange=enabled -Dkeycloak.profile.feature.admin_fine_grained_authz=enabled",
+    "image.pullPolicy": "Always",
+    "image.repository": "mosipid/mosip-artemis-keycloak",
+    "image.tag": "1.3.0",
+    "ingress.annotations.ingress\\.kubernetes\\.io/class": "nginx",
+    "ingress.enabled": "false",
+    "ingress.hostname": "",
+    "postgresql.image.registry": "docker.io",
+    "postgresql.image.repository": "mosipid/postgresql",
+    "postgresql.image.tag": "14.2.0-debian-10-r70",
+    "postgresql.primary.resources.requests.cpu": "20m",
+    "postgresql.primary.resources.requests.memory": "128Mi",
+    "proxyAddressForwarding": "true",
+    "rbac.create": "true",
+    "rbac.rules[0].apiGroups[0]": "",
+    "rbac.rules[0].resources[0]": "pods",
+    "rbac.rules[0].verbs[0]": "get",
+    "rbac.rules[0].verbs[1]": "list",
+    "replicaCount": "1",
+    "resources.requests.cpu": "110m",
+    "resources.requests.memory": "704Mi",
+    "service.type": "ClusterIP",
+    "serviceDiscovery.enabled": "true"
+  },
+  "values": {
+    "auth": {
+      "adminPassword": "fixture-keycloak_admin_password----------------------------------------",
+      "managementPassword": "fixture-keycloak_management_password----------------------------------------"
+    },
+    "postgresql": {
+      "auth": {
+        "password": "fixture-keycloak_database_password----------------------------------------",
+        "postgresPassword": "fixture-keycloak_postgres_admin_password----------------------------------------"
+      },
+      "primary": {
+        "extendedConfiguration": "max_connections = 200\nshared_buffers = 256MB\nwork_mem = 4MB\nmaintenance_work_mem = 64MB\neffective_cache_size = 768MB\n"
+      }
+    }
+  }
+}

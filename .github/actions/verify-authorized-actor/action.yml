@@ -1,0 +1,11 @@
+name: Verify authorized workflow actor
+description: Refuse unless the person who dispatched this run has Write, Maintain or Admin access to the repository now
+runs:
+  using: composite
+  steps:
+    # No condition on the event: anything that is not a workflow_dispatch by a person is refused by the check itself.
+    - name: Verify the dispatching person's repository permission
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: python3 scripts/operations/verify_authorized_actor.py

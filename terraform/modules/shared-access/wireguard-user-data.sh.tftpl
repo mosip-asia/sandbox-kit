@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+# Keys/configuration stay on the encrypted host root disk. Never enable shell tracing.
+set -euo pipefail
+umask 077
+export DEBIAN_FRONTEND=noninteractive
+apt-get update -qq
+apt-get install -y -qq wireguard-tools iptables
+install -d -m 700 /etc/wireguard /var/lib/sandboxkit
+if ! test -s /etc/wireguard/server.key; then
+  wg genkey > /etc/wireguard/server.key
+fi
+if ! test -s /etc/wireguard/runner.key; then
+  wg genkey > /etc/wireguard/runner.key
+fi
+wg pubkey < /etc/wireguard/server.key > /etc/wireguard/server.pub
+wg pubkey < /etc/wireguard/runner.key > /etc/wireguard/runner.pub
+server_key=$(cat /etc/wireguard/server.key)
+runner_public=$(cat /etc/wireguard/runner.pub)
+egress_if=$(ip -4 route show default | awk 'NR==1 {print $5}')
+test -n "$egress_if"
+cat > /etc/sysctl.d/90-sandboxkit-wireguard.conf <<'SYSCTL'
+net.ipv4.ip_forward = 1
+SYSCTL
+sysctl --system >/dev/null
+cat > /etc/wireguard/wg0.conf <<CONFIG
+[Interface]
+Address = ${server_ip}/32
+ListenPort = ${udp_port}
+MTU = ${mtu}
+PrivateKey = $server_key
+PostUp = iptables -A FORWARD -i %i -s ${runner_ip}/32 -d ${network_cidr} -j ACCEPT; iptables -A FORWARD -i %i -j DROP; iptables -A FORWARD -o %i -d ${runner_ip}/32 -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT; iptables -A FORWARD -o %i -j DROP; iptables -t nat -A POSTROUTING -s ${runner_ip}/32 -d ${network_cidr} -o $egress_if -j MASQUERADE
+PostDown = iptables -D FORWARD -i %i -s ${runner_ip}/32 -d ${network_cidr} -j ACCEPT; iptables -D FORWARD -i %i -j DROP; iptables -D FORWARD -o %i -d ${runner_ip}/32 -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT; iptables -D FORWARD -o %i -j DROP; iptables -t nat -D POSTROUTING -s ${runner_ip}/32 -d ${network_cidr} -o $egress_if -j MASQUERADE
+
+[Peer]
+PublicKey = $runner_public
+AllowedIPs = ${runner_ip}/32
+CONFIG
+chmod 600 /etc/wireguard/*
+unset server_key runner_public
+systemctl enable --now wg-quick@wg0
+if systemctl cat snap.amazon-ssm-agent.amazon-ssm-agent.service >/dev/null 2>&1; then
+  systemctl enable --now snap.amazon-ssm-agent.amazon-ssm-agent.service
+else
+  systemctl enable --now amazon-ssm-agent.service
+fi
+systemctl is-active --quiet wg-quick@wg0
+printf '%s\n' 'WireGuard host setup complete; retrieve peer configuration through protected SSM operation.' > /var/lib/sandboxkit/access-ready

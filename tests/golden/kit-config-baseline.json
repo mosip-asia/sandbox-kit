@@ -1,0 +1,309 @@
+{
+  "capacity": {
+    "environments": {
+      "hackathon-small": {
+        "profile": "hackathon",
+        "size": "small",
+        "status": "selected for R0; AWS registration pending",
+        "vcpu": 10
+      },
+      "sandboxkit": {
+        "profile": "rdi-reference",
+        "size": "full",
+        "status": "the deployed reference environment",
+        "vcpu": 82
+      }
+    },
+    "fits": true,
+    "headroom_vcpu": 2,
+    "more_environments": {
+      "hackathon/full": {
+        "additional_that_fit": 0,
+        "vcpu": 18
+      },
+      "hackathon/nano": {
+        "additional_that_fit": 0,
+        "vcpu": 10
+      },
+      "hackathon/small": {
+        "additional_that_fit": 0,
+        "vcpu": 10
+      }
+    },
+    "quota_basis": "AWS Running On-Demand Standard instances vCPU quota for the account and region, as recorded in the 21 October 2026 quota review. Confirm it read-only before a run.",
+    "quota_vcpu": 96,
+    "shared_base_vcpu": 2,
+    "total_vcpu": 94
+  },
+  "environments": {
+    "hackathon-small": {
+      "environment": {
+        "dns_suffix": "sandbox.fixture.invalid",
+        "domain": "hackathon-small.sandbox.fixture.invalid",
+        "esignet": {
+          "captcha": false
+        },
+        "hosts": {
+          "api": "api.hackathon-small.sandbox.fixture.invalid",
+          "api-internal": "api-internal.hackathon-small.sandbox.fixture.invalid",
+          "esignet": "esignet.hackathon-small.sandbox.fixture.invalid",
+          "iam": "iam.hackathon-small.sandbox.fixture.invalid",
+          "minio": "minio.hackathon-small.sandbox.fixture.invalid",
+          "postgres": "postgres.hackathon-small.sandbox.fixture.invalid"
+        },
+        "id": "hackathon-small",
+        "mosip_captcha": false,
+        "optional_groups": {
+          "esignet": false,
+          "otp": true
+        },
+        "profile": "hackathon",
+        "size": "small",
+        "status": "selected for R0; AWS registration pending",
+        "tags": {
+          "Purpose": "hackathon-training"
+        },
+        "tls": {
+          "mode": "provided",
+          "names": [
+            "*.hackathon-small.sandbox.fixture.invalid"
+          ],
+          "terminates_at": "support host NGINX"
+        }
+      },
+      "machines_tfvars": {
+        "capabilities": {
+          "esignet": {
+            "enabled": false
+          }
+        },
+        "dns_suffix": "sandbox.fixture.invalid",
+        "environment_id": "hackathon-small",
+        "environment_vms": {
+          "main-control": {
+            "count": 1,
+            "data_disks": {},
+            "instance_type": "r6a.2xlarge",
+            "roles": [
+              "control-plane",
+              "etcd",
+              "worker"
+            ],
+            "root_disk_gib": 96
+          },
+          "main-support": {
+            "count": 1,
+            "data_disks": {
+              "nfs": {
+                "encrypted": true,
+                "retain_on_pause": true,
+                "size_gib": 64,
+                "type": "gp3"
+              },
+              "postgres": {
+                "encrypted": true,
+                "retain_on_pause": true,
+                "size_gib": 64,
+                "type": "gp3"
+              }
+            },
+            "instance_type": "t3a.large",
+            "roles": [
+              "nfs",
+              "nginx",
+              "postgresql"
+            ],
+            "root_disk_gib": 24
+          }
+        },
+        "profile": "hackathon",
+        "shared_base_id": "sandboxkit",
+        "shared_inventory_complete": true,
+        "shared_vms": {
+          "wireguard": {
+            "count": 1,
+            "data_disks": {},
+            "instance_type": "t3a.medium",
+            "roles": [
+              "wireguard"
+            ],
+            "root_disk_gib": 64
+          }
+        },
+        "tags": {
+          "Purpose": "hackathon-training"
+        },
+        "workload_settings": {}
+      },
+      "operation_scope": {
+        "account": "999900001111",
+        "bucket": "mosip-sandbox-kit-tfstate-999900001111-ap-south-1",
+        "environment": "hackathon-small",
+        "profile": "hackathon",
+        "region": "ap-south-1",
+        "repository": "mosip-asia/sandbox-kit",
+        "role_arn": "arn:aws:iam::999900001111:role/sandboxkit-actions-env-hackathon-small",
+        "size": "small"
+      }
+    },
+    "sandboxkit": {
+      "environment": {
+        "dns_suffix": "sandbox.fixture.invalid",
+        "domain": "sandboxkit.sandbox.fixture.invalid",
+        "esignet": {
+          "captcha": false
+        },
+        "hosts": {
+          "api": "api.sandboxkit.sandbox.fixture.invalid",
+          "api-internal": "api-internal.sandboxkit.sandbox.fixture.invalid",
+          "esignet": "esignet.sandboxkit.sandbox.fixture.invalid",
+          "iam": "iam.sandboxkit.sandbox.fixture.invalid",
+          "minio": "minio.sandboxkit.sandbox.fixture.invalid",
+          "postgres": "postgres.sandboxkit.sandbox.fixture.invalid"
+        },
+        "id": "sandboxkit",
+        "mosip_captcha": false,
+        "optional_groups": {
+          "esignet": false
+        },
+        "profile": "rdi-reference",
+        "size": "full",
+        "status": "the deployed reference environment",
+        "tags": {
+          "Purpose": "student-reference"
+        },
+        "tls": {
+          "mode": "provided",
+          "names": [
+            "*.sandboxkit.sandbox.fixture.invalid"
+          ],
+          "terminates_at": "support host NGINX"
+        }
+      },
+      "machines_tfvars": {
+        "dns_suffix": "sandbox.fixture.invalid",
+        "environment_id": "sandboxkit",
+        "environment_vms": {
+          "main-control": {
+            "count": 3,
+            "data_disks": {},
+            "instance_type": "t3a.2xlarge",
+            "roles": [
+              "control-plane",
+              "etcd",
+              "worker"
+            ],
+            "root_disk_gib": 64
+          },
+          "main-etcd": {
+            "count": 3,
+            "data_disks": {},
+            "instance_type": "t3a.2xlarge",
+            "roles": [
+              "etcd",
+              "worker"
+            ],
+            "root_disk_gib": 64
+          },
+          "main-support": {
+            "count": 1,
+            "data_disks": {
+              "activemq": {
+                "encrypted": true,
+                "retain_on_pause": true,
+                "size_gib": 30,
+                "type": "gp3"
+              },
+              "nfs": {
+                "encrypted": true,
+                "retain_on_pause": true,
+                "size_gib": 300,
+                "type": "gp3"
+              },
+              "postgres": {
+                "encrypted": true,
+                "retain_on_pause": true,
+                "size_gib": 200,
+                "type": "gp3"
+              }
+            },
+            "instance_type": "t3a.2xlarge",
+            "roles": [
+              "activemq-storage",
+              "nfs",
+              "nginx",
+              "postgresql"
+            ],
+            "root_disk_gib": 24
+          },
+          "main-worker": {
+            "count": 2,
+            "data_disks": {},
+            "instance_type": "t3a.2xlarge",
+            "roles": [
+              "worker"
+            ],
+            "root_disk_gib": 64
+          },
+          "observ-control": {
+            "count": 1,
+            "data_disks": {},
+            "instance_type": "t3a.2xlarge",
+            "roles": [
+              "observ-control-plane",
+              "observ-etcd",
+              "observ-worker"
+            ],
+            "root_disk_gib": 32
+          },
+          "observ-support": {
+            "count": 1,
+            "data_disks": {
+              "nfs": {
+                "encrypted": true,
+                "retain_on_pause": true,
+                "size_gib": 64,
+                "type": "gp3"
+              }
+            },
+            "instance_type": "t3a.large",
+            "roles": [
+              "observ-nfs",
+              "observ-nginx"
+            ],
+            "root_disk_gib": 24
+          }
+        },
+        "profile": "rdi-reference",
+        "shared_base_id": "sandboxkit",
+        "shared_inventory_complete": true,
+        "shared_vms": {
+          "wireguard": {
+            "count": 1,
+            "data_disks": {},
+            "instance_type": "t3a.medium",
+            "roles": [
+              "wireguard"
+            ],
+            "root_disk_gib": 64
+          }
+        },
+        "tags": {
+          "Purpose": "student-reference"
+        },
+        "workload_settings": {}
+      },
+      "operation_scope": {
+        "account": "999900001111",
+        "bucket": "mosip-sandbox-kit-tfstate-999900001111-ap-south-1",
+        "environment": "sandboxkit",
+        "profile": "rdi-reference",
+        "region": "ap-south-1",
+        "repository": "mosip-asia/sandbox-kit",
+        "role_arn": "arn:aws:iam::999900001111:role/sandboxkit-actions-env-sandboxkit",
+        "size": "full"
+      }
+    }
+  },
+  "note": "Synthetic public test fixture; not a live deployment."
+}

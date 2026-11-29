@@ -1,0 +1,9 @@
+{
+  "version": "2.8.3",
+  "namespace": "cattle-system",
+  "values": {
+    "hostname": "rancher.sandboxkit.sandbox.fixture.invalid",
+    "tls": "external",
+    "useBundledSystemChart": true
+  }
+}

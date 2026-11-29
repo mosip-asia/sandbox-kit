@@ -1,0 +1,2 @@
+# Preserve exact pinned upstream bytes, including their original whitespace.
+/terraform/upstream/infra-mosip/** -whitespace

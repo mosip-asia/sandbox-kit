@@ -1,0 +1,7 @@
+{
+  "sets": {
+    "resources.requests.cpu": "20m",
+    "resources.requests.memory": "128Mi"
+  },
+  "values": {}
+}

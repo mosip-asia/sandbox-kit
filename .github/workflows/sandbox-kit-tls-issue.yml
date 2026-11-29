@@ -1,0 +1,69 @@
+name: Sandbox Kit TLS issue
+run-name: TLS issue | ${{ inputs.environment }} | ${{ inputs.server }}
+
+'on':
+  workflow_call:
+    inputs:
+      environment: { required: true, type: string }
+      server: { required: true, type: string }
+      renew_now: { required: false, type: boolean, default: false }
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  issue:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      KIT_ENVIRONMENT: ${{ inputs.environment }}
+      KIT_SERVER: ${{ inputs.server }}
+      KIT_RENEW_NOW: ${{ inputs.renew_now }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: ./.github/actions/verify-authorized-actor
+      - name: Resolve registered AWS identity
+        id: scope
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import os, sys
+          sys.path.insert(0, 'scripts/implementation')
+          import kit_environments as ke
+          config = ke.load()
+          environment = os.environ['KIT_ENVIRONMENT']
+          if (ke.check(config) or environment not in config['environments'] or
+              os.environ.get('GITHUB_REPOSITORY') != config['github']['repository'] or
+              os.environ.get('GITHUB_REF') != 'refs/heads/' + config['github']['branch']):
+              raise ValueError('Invalid registered scope')
+          with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as output:
+              output.write('role=' + ke.identifiers(environment, config)['role_arn'] + '\n')
+              output.write('region=' + config['aws']['region'] + '\n')
+          PY
+      - name: Obtain scoped AWS credentials
+        uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd
+        with:
+          role-to-assume: ${{ steps.scope.outputs.role }}
+          aws-region: ${{ steps.scope.outputs.region }}
+          role-session-name: tls-issue
+      - name: Install the pinned ACME client
+        run: python3 -m pip install --quiet 'certbot==2.11.0' 'certbot-dns-route53==2.11.0' 'pyOpenSSL==24.2.1' 'cryptography==42.0.8'
+      - name: Issue, validate and store
+        env:
+          GITHUB_ACTIONS: true
+          TLS_CERT: ${{ secrets.KIT_TLS_MAIN_CERT }}
+          TLS_KEY: ${{ secrets.KIT_TLS_MAIN_KEY }}
+        run: python3 scripts/operations/tls_issue_runner.py --environment "$KIT_ENVIRONMENT" --server "$KIT_SERVER" $([[ "$KIT_RENEW_NOW" == true ]] && echo --renew-now)
+      - name: Summarize boundary
+        if: always()
+        run: |
+          {
+            echo '## TLS issue'
+            echo ''
+            echo 'DNS-01 through Route 53. Staging (the default) stores nothing. Production reuses a stored certificate valid for more than 30 days, otherwise issues one and installs it only if it expires later than the stored one. No value is printed.'
+          } >> "$GITHUB_STEP_SUMMARY"

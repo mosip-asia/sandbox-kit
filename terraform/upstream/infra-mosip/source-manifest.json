@@ -1,0 +1,17 @@
+{
+  "commit": "9b708fefbda9af5dd0b566317a2ce3b25d76dfe9",
+  "files_sha256": {
+    "Helmsman/dsf/mosip-platform-java21/mosip-dsf.yaml": "853547d5bd1c3d17021ae4e8bbd5dba738c8bd795b2fae5be81a14b61fd8770b",
+    "Helmsman/hooks/config-server-setup.sh": "8abfb557654fff812354a066efc93cc7f11eb9600a7b214d8215b62960d67f0a",
+    "Helmsman/hooks/common-labeling-istio-and-sharing-cm-secrets-among-ns.sh": "60c5520ce19d7128e39b25bb989bddfa7c0b8037cc5a2909781717b8f1035eb0",
+    "Helmsman/hooks/wait-for-keygen.sh": "054dccd51e3f63e6b98c209ebdced4366363bdf08efa1e6ae559fa7a7e2c8106",
+    "Helmsman/hooks/wait-for-regprocjob.sh": "ece18ba72bccb4f12264b0c79c1b64618b9f0c57852323984c56c293ef38146a",
+    "Helmsman/hooks/wait-for-idajob.sh": "053e64845bb110c92790d72c361b0ac2fe747601599cf9330cdf49f310143610",
+    "Helmsman/hooks/resident-setup.sh": "47c9d7af45ea5996cdb698d78ae198272027f6499756cd920b1e144575250ba8",
+    "Helmsman/hooks/partner-onboarder-setup.sh": "a9d455437ca86b73df882861ecea503bd058592dfb78e649e9d1b9ec6a9b2c1b",
+    "Helmsman/utils/config-server-values-java21.yaml": "a41c61522bec93a3363dea5924cb2ae79253b268b3a367ee58b3b83caa4fd53b",
+    "Helmsman/utils/idle_timeout_envoyfilter.yaml": "aa79df060fd8015e890c03360c6bc25bf5840e4d1fe6cf273b6ca140160fd190",
+    "Helmsman/utils/admin-proxy.yaml": "0f4fe1557de4ce723d026ff88ef640c5d6f5c238c09070aa3403ce3404061469",
+    "Helmsman/utils/rate-control-envoyfilter.yaml": "f68332c7a3fa87b1ecd87d7d50925adc386934925e13d9a7e3a1c79e83d44ab4"
+  }
+}

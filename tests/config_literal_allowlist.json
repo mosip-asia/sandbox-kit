@@ -1,0 +1,145 @@
+{
+  "note": "Reviewed exceptions to tests/test_no_fork_literals.py. A path is a file (or a folder ending in /); 'contains' is text the offending line must hold. Add an entry only for a product constant, a cosmetic label, a detector pattern or a documented config default, never for an account, region, profile, domain, AMI, repository or environment id a fork would change.",
+  "exceptions": [
+    {
+      "path": "scripts/implementation/kit_environments.py",
+      "contains": "ap-south-1",
+      "reason": "DEFAULT_REGION: the only region with a reviewed AMI baseline. The documented config default itself (mirrored in Python and Terraform, parity-tested)."
+    },
+    {
+      "path": "scripts/implementation/kit_environments.py",
+      "contains": "ami-065d2b03fb493085a",
+      "reason": "DEFAULT_AMI_ID: the reviewed AMI for the default region. The documented config default itself (mirrored in Python and Terraform, parity-tested)."
+    },
+    {
+      "path": "scripts/implementation/kit_environments.py",
+      "contains": "sandbox-a",
+      "reason": "DEFAULT_AWS_PROFILE. The documented config default itself (mirrored in Python and Terraform, parity-tested)."
+    },
+    {
+      "path": "scripts/implementation/kit_environments.py",
+      "contains": "sandboxkit",
+      "reason": "NAME_PREFIX and the default shared-base id, fixed by Terraform naming. The documented config default itself (mirrored in Python and Terraform, parity-tested)."
+    },
+    {
+      "path": "scripts/implementation/profile_selection.py",
+      "contains": "ap-south-1",
+      "reason": "Detector pattern that rejects fork literals in selection content; it is a check, not a value."
+    },
+    {
+      "path": "scripts/operations/export_wireguard_peer.py",
+      "contains": "/var/lib/sandboxkit",
+      "reason": "Marker file path created by the WireGuard host user-data. Product naming constant fixed by the deployed resource or file; not a fork setting."
+    },
+    {
+      "path": "scripts/operations/export_wireguard_peer.py",
+      "contains": "sandboxkit-one-time-peer-envelope",
+      "reason": "Certificate subject of a one-time envelope. Product naming constant fixed by the deployed resource or file; not a fork setting."
+    },
+    {
+      "path": "scripts/operations/foundation_probe.py",
+      "contains": "sandboxkit-foundation-v1",
+      "reason": "Persistence probe marker written and read back by the harness. Product naming constant fixed by the deployed resource or file; not a fork setting."
+    },
+    {
+      "path": "scripts/operations/foundation_runner.py",
+      "contains": "sandboxkit-small-foundation-test",
+      "reason": "Review and lock scope label of the foundation harness. Product naming constant fixed by the deployed resource or file; not a fork setting."
+    },
+    {
+      "path": "scripts/operations/foundation_support.py",
+      "contains": "/etc/exports.d/sandboxkit.exports",
+      "reason": "NFS exports file name on the support host. Product naming constant fixed by the deployed resource or file; not a fork setting."
+    },
+    {
+      "path": "scripts/operations/locked_source_launcher.sh",
+      "contains": "sandboxkit-source",
+      "reason": "Cosmetic temporary-directory or session label; carries no identity."
+    },
+    {
+      "path": "scripts/operations/reference_host.py",
+      "contains": "sandboxkit-observ.exports",
+      "reason": "NFS exports file name on the observation support host. Product naming constant fixed by the deployed resource or file; not a fork setting."
+    },
+    {
+      "path": "scripts/operations/wireguard.sh",
+      "contains": "sandboxkit-private",
+      "reason": "Cosmetic temporary-directory or session label; carries no identity."
+    },
+    {
+      "path": "scripts/operations/with_guard.py",
+      "contains": "sandboxkit-guard-",
+      "reason": "Cosmetic temporary-directory or session label; carries no identity."
+    },
+    {
+      "path": "terraform/bootstrap/vpn-access-policy.tf",
+      "contains": "sandboxkit-vpn-access",
+      "reason": "IAM policy name. Product naming constant fixed by the deployed resource or file; not a fork setting."
+    },
+    {
+      "path": "terraform/bootstrap/foundation-policy.tf",
+      "contains": "sandboxkit-foundation-test",
+      "reason": "IAM policy name. Product naming constant fixed by the deployed resource or file; not a fork setting."
+    },
+    {
+      "path": "terraform/bootstrap/foundation-selection-policy.tf",
+      "contains": "sandboxkit-foundation-",
+      "reason": "IAM policy name. Product naming constant fixed by the deployed resource or file; not a fork setting."
+    },
+    {
+      "path": "terraform/bootstrap/main.tf",
+      "contains": "sandboxkit-actions-",
+      "reason": "IAM role name prefix (kit_environments.ROLE_PREFIX). Product naming constant fixed by the deployed resource or file; not a fork setting."
+    },
+    {
+      "path": "terraform/bootstrap/main.tf",
+      "contains": "sandboxkit-scoped-state",
+      "reason": "IAM policy name. Product naming constant fixed by the deployed resource or file; not a fork setting."
+    },
+    {
+      "path": "terraform/checks/ami-package-baseline/main.tf",
+      "contains": "sandboxkit-ami-package-baseline",
+      "reason": "Name of the diagnostic probe resources. Product naming constant fixed by the deployed resource or file; not a fork setting."
+    },
+    {
+      "path": "terraform/layers/machines/main.tf",
+      "contains": "sandboxkit-${var.configuration.environment_id}-foundation",
+      "reason": "Key pair and security group names built from the environment id. Product naming constant fixed by the deployed resource or file; not a fork setting."
+    },
+    {
+      "path": "terraform/modules/kit-environments/main.tf",
+      "contains": "sandbox-a",
+      "reason": "Default AWS profile. The documented config default itself (mirrored in Python and Terraform, parity-tested)."
+    },
+    {
+      "path": "terraform/modules/kit-environments/main.tf",
+      "contains": "ap-south-1",
+      "reason": "Default region for the reviewed AMI. The documented config default itself (mirrored in Python and Terraform, parity-tested)."
+    },
+    {
+      "path": "terraform/modules/kit-environments/main.tf",
+      "contains": "sandboxkit",
+      "reason": "Default shared-base id and fixed deployed IAM role prefix. Both mirror the Python config and identity helpers."
+    },
+    {
+      "path": "terraform/modules/shared-access/main.tf",
+      "contains": "sandboxkit-${var.shared_base_id}",
+      "reason": "Shared resource name prefix (kit_environments.NAME_PREFIX). Product naming constant fixed by the deployed resource or file; not a fork setting."
+    },
+    {
+      "path": "terraform/modules/shared-access/wireguard-user-data.sh.tftpl",
+      "contains": "/var/lib/sandboxkit",
+      "reason": "WireGuard host state directory. Product naming constant fixed by the deployed resource or file; not a fork setting."
+    },
+    {
+      "path": "terraform/modules/shared-access/wireguard-user-data.sh.tftpl",
+      "contains": "90-sandboxkit-wireguard",
+      "reason": "sysctl drop-in file name on the WireGuard host. Product naming constant fixed by the deployed resource or file; not a fork setting."
+    },
+    {
+      "path": "terraform/modules/shared-egress/main.tf",
+      "contains": "sandboxkit-${var.shared_base_id}-nat",
+      "reason": "NAT resource name. Product naming constant fixed by the deployed resource or file; not a fork setting."
+    }
+  ]
+}

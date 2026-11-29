@@ -1,0 +1,169 @@
+name: Sandbox Kit chain capacity plan
+run-name: Capacity plan | ${{ inputs.environment }} | ${{ inputs.chain_id }} | ${{ inputs.mode }}
+
+'on':
+  workflow_call:
+    inputs:
+      environment:
+        required: true
+        type: string
+      chain_id:
+        required: true
+        type: string
+      review_sha256:
+        required: true
+        type: string
+      mode:
+        required: false
+        type: string
+        default: "deploy"
+      operation_authorization_id:
+        description: A later operation's own authorization id (destroy, pause, resume); empty for the run that created the chain
+        required: false
+        type: string
+        default: ""
+      continuation_authorization_id:
+        description: Development continuation only. The continuation's own authorization id; empty for every normal run
+        required: false
+        type: string
+        default: ""
+      closing_job:
+        description: The caller's job id for this teardown plan; guard cleanup lets only that job be running
+        required: false
+        type: string
+        default: teardown_plan
+    outputs:
+      plan_sha256:
+        description: plan_sha256 produced by the gated stage workflow
+        value: ${{ jobs.plan.outputs.plan_sha256 }}
+      review_sha256:
+        description: review_sha256 produced by the gated stage workflow
+        value: ${{ jobs.plan.outputs.review_sha256 }}
+      attempt:
+        description: attempt produced by the gated stage workflow
+        value: ${{ jobs.plan.outputs.attempt }}
+permissions:
+  actions: read
+  contents: read
+  id-token: write
+
+concurrency:
+  group: sandbox-kit-${{ github.repository }}-${{ inputs.environment }}
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    outputs:
+      plan_sha256: ${{ steps.evidence.outputs.plan_sha256 }}
+      review_sha256: ${{ steps.evidence.outputs.review_sha256 }}
+      attempt: ${{ steps.gate.outputs.attempt }}
+    env:
+      KIT_CONTINUATION_AUTHORIZATION_ID: ${{ inputs.continuation_authorization_id }}
+      KIT_OPERATION_AUTHORIZATION_ID: ${{ inputs.operation_authorization_id }}
+      ENVIRONMENT: ${{ inputs.environment }}
+      CHAIN_ID: ${{ inputs.chain_id }}
+      REVIEW_SHA: ${{ inputs.review_sha256 }}
+      MODE: ${{ inputs.mode || 'deploy' }}
+      CLOSING_JOB: ${{ inputs.closing_job }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/verify-authorized-actor
+      - name: Validate registered scope before AWS authentication
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$CHAIN_ID" =~ ^chain-[0-9]{6,20}$ ]]
+          [[ "$REVIEW_SHA" =~ ^[0-9a-f]{64}$ ]]
+          python3 scripts/operations/export_kit_scope.py --environment "$ENVIRONMENT" --prefix ''
+      - uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd
+        with:
+          role-to-assume: ${{ env.ROLE }}
+          aws-region: ${{ env.REGION }}
+          role-duration-seconds: 7200
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e
+        with:
+          terraform_version: 1.16.0
+          terraform_wrapper: false
+      - name: Chain gate (plan is validated; nothing is claimed)
+        id: gate
+        shell: bash
+        run: |
+          set -euo pipefail
+          case "$MODE" in teardown) GATE_STAGE=teardown ;; pause|resume) GATE_STAGE="$MODE" ;; *) GATE_STAGE=capacity ;; esac
+          echo "stage=$GATE_STAGE" >> "$GITHUB_OUTPUT"
+          python3 scripts/operations/chain_gate.py --environment "$ENVIRONMENT" --chain-id "$CHAIN_ID" --stage "$GATE_STAGE" --action plan
+      # An earlier job of this run may have kept the guard because its command left a state lock; without this the teardown could not take the guard to plan.
+      - name: Release the guard and locks an earlier job of this run left behind (teardown only)
+        if: env.MODE == 'teardown'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Every job before teardown has finished, so no process of an earlier job survives; the tool re-proves that
+          # from the Actions API and from what the guard itself records, and deletes only the exact objects.
+          python3 scripts/operations/guard_reconcile.py --environment "$ENVIRONMENT" --bucket "$BUCKET" --account "$ACCOUNT" \
+            --repository "$GITHUB_REPOSITORY" --current-run "$GITHUB_RUN_ID" --same-run --own-job-prefix "${CLOSING_JOB:-teardown_plan}" \
+            --output "$RUNNER_TEMP/reference-logs/guard-reconcile.json"
+      - name: Restore the review and a short-lived profile
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          mkdir -p "$RUNNER_TEMP/reference" "$RUNNER_TEMP/reference-logs/commands"
+          export AWS_SHARED_CREDENTIALS_FILE="$RUNNER_TEMP/reference-credentials"
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+          Path(os.environ['AWS_SHARED_CREDENTIALS_FILE']).write_text('[' + os.environ['KIT_PROFILE'] + ']\n' + '\n'.join(k+'='+os.environ[v] for k,v in [('aws_access_key_id','AWS_ACCESS_KEY_ID'),('aws_secret_access_key','AWS_SECRET_ACCESS_KEY'),('aws_session_token','AWS_SESSION_TOKEN')])+'\n')
+          PY
+          echo "AWS_SHARED_CREDENTIALS_FILE=$AWS_SHARED_CREDENTIALS_FILE" >> "$GITHUB_ENV"
+          aws s3 sync "s3://$BUCKET/environments/$ENVIRONMENT/reviews/stages/$REVIEW_SHA/" "$RUNNER_TEMP/reference/" --only-show-errors
+          python3 - "$RUNNER_TEMP/reference/stage.json" "$REVIEW_SHA" <<'PY'
+          import hashlib,json,sys
+          from pathlib import Path
+          sys.path.insert(0, 'scripts/operations')
+          from reference_stages import prepare_bundle_tools
+          raw=Path(sys.argv[1]).read_bytes()
+          assert hashlib.sha256(raw).hexdigest()==sys.argv[2], 'Stage review digest mismatch'
+          review=json.loads(raw)
+          assert list(review['stages'])==['capacity'], 'Stage selection mismatch'
+          prepare_bundle_tools(review, Path(sys.argv[1]).parent)
+          PY
+      - name: Initialize the machines backend and run the guarded plan
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          python3 scripts/operations/backend_config.py --bucket "$BUCKET" --account "$ACCOUNT" --region "$REGION" --profile "$KIT_PROFILE" --identity "$ENVIRONMENT" --layer machines --output "$RUNNER_TEMP/reference-backend-machines.hcl"
+          terraform -chdir=terraform/layers/machines init -input=false -lockfile=readonly -backend-config="$RUNNER_TEMP/reference-backend-machines.hcl" > "$RUNNER_TEMP/reference-logs/init-machines.log" 2>&1
+          python3 scripts/operations/with_guard.py --oidc-role-arn "$ROLE" --account "$ACCOUNT" --region "$REGION" --bucket "$BUCKET" --scope environment --identity "$ENVIRONMENT" -- \
+            python3 scripts/operations/reference_stages.py --action plan --review "$RUNNER_TEMP/reference/stage.json" --review-sha256 "$REVIEW_SHA" --work "$RUNNER_TEMP/reference-logs/commands" > "$RUNNER_TEMP/reference-logs/stage.log" 2>&1
+      - name: Retain the plan evidence in the encrypted store and record planned
+        id: evidence
+        shell: bash
+        run: python3 scripts/operations/chain_plan_evidence.py --environment "$ENVIRONMENT" --chain-id "$CHAIN_ID" --stage "${{ steps.gate.outputs.stage }}" --review-stage capacity --attempt "${{ steps.gate.outputs.attempt }}" --work "$RUNNER_TEMP/reference-logs/commands"
+      - name: Retain the full failed plan output in the protected store (non-gating)
+        if: (failure() || cancelled()) && steps.gate.outcome == 'success'
+        timeout-minutes: 15
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 scripts/operations/cluster_phase_diagnostics.py --environment "$ENVIRONMENT" --chain-id "$CHAIN_ID" --action prepare-review \
+            --stage "${{ steps.gate.outputs.stage }}" --attempt "${{ steps.gate.outputs.attempt }}" --work "$RUNNER_TEMP/reference-logs"
+      - name: Print the bounded run log on failure
+        if: failure()
+        shell: bash
+        run: |
+          for f in "$RUNNER_TEMP/reference-logs/stage.log" "$RUNNER_TEMP/reference-logs/init-machines.log"; do
+            [[ -f "$f" ]] && { echo "== $(basename "$f")"; python3 scripts/operations/redact_log.py --lines 40 "$f"; }
+          done || true
+      - name: Remove temporary secrets
+        if: always()
+        shell: bash
+        run: rm -rf "$RUNNER_TEMP/reference" "$RUNNER_TEMP/reference-credentials" "$RUNNER_TEMP"/reference-backend*.hcl "$RUNNER_TEMP/reference-logs"

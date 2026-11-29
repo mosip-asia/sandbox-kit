@@ -1,0 +1,167 @@
+name: Sandbox Kit chain network diagnostic
+run-name: Network diagnostic | ${{ inputs.environment }} | ${{ inputs.chain_id }} | ${{ inputs.checkpoint }}
+
+# Read-only. Runs a fixed list of read-only commands on the control node and the support host over SSH and retains the raw
+# tables in the chain's encrypted evidence. It never changes a host, a rule, a pod or any resource, and it concludes nothing.
+'on':
+  workflow_call:
+    inputs:
+      environment:
+        required: true
+        type: string
+      chain_id:
+        required: true
+        type: string
+      checkpoint:
+        required: true
+        type: string
+      hosts_attempt:
+        required: true
+        type: string
+      capacity_attempt:
+        required: true
+        type: string
+      platform_attempt:
+        required: false
+        type: string
+        default: ""
+      mosip_attempt:
+        required: false
+        type: string
+        default: ""
+      continuation_authorization_id:
+        description: Development continuation only. The continuation's own authorization id; empty for every normal run
+        required: false
+        type: string
+        default: ""
+      target_namespace:
+        description: Checkpoint workload only. The namespace of the failed Job or pod to read (read-only); empty otherwise
+        required: false
+        type: string
+        default: ""
+      target_job:
+        description: Checkpoint workload only. The Job to read; empty otherwise
+        required: false
+        type: string
+        default: ""
+      target_pod:
+        description: Checkpoint workload only. The pod to read (default the first pod of the Job); empty otherwise
+        required: false
+        type: string
+        default: ""
+      target_instance:
+        description: Checkpoint workload only. A Helm release (app.kubernetes.io/instance) whose newest pod is read; empty otherwise
+        required: false
+        type: string
+        default: ""
+      target_hsm_label:
+        description: Checkpoint workload only, namespace softhsm with an instance. A key label (UUID); counts the token files that mention it and the token's object files (numbers only)
+        required: false
+        type: string
+        default: ""
+      include_key_aliases:
+        description: Checkpoint workload only. Also read the keymanager key aliases (ids, times and thumbprints, no key material) from the Main support host
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: sandbox-kit-${{ github.repository }}-${{ inputs.environment }}
+  cancel-in-progress: false
+
+jobs:
+  diagnose:
+    runs-on: ubuntu-24.04
+    timeout-minutes: ${{ (inputs.checkpoint == 'mosip' || inputs.checkpoint == 'routing' || inputs.checkpoint == 'workload') && 15 || 50 }}
+    concurrency:
+      group: sandbox-kit-wireguard-${{ github.repository }}
+      cancel-in-progress: false
+    env:
+      ENVIRONMENT: ${{ inputs.environment }}
+      CHAIN_ID: ${{ inputs.chain_id }}
+      CHECKPOINT: ${{ inputs.checkpoint }}
+      HOSTS_ATTEMPT: ${{ inputs.hosts_attempt }}
+      CAPACITY_ATTEMPT: ${{ inputs.capacity_attempt }}
+      PLATFORM_ATTEMPT: ${{ inputs.platform_attempt }}
+      MOSIP_ATTEMPT: ${{ inputs.mosip_attempt }}
+      TARGET_NAMESPACE: ${{ inputs.target_namespace }}
+      TARGET_JOB: ${{ inputs.target_job }}
+      TARGET_POD: ${{ inputs.target_pod }}
+      TARGET_INSTANCE: ${{ inputs.target_instance }}
+      KEY_ALIASES: ${{ inputs.include_key_aliases }}
+      TARGET_HSM_LABEL: ${{ inputs.target_hsm_label }}
+      KIT_CONTINUATION_AUTHORIZATION_ID: ${{ inputs.continuation_authorization_id }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/verify-authorized-actor
+      - name: Validate registered scope before AWS authentication
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$CHAIN_ID" =~ ^chain-[0-9]{6,20}$ && "$CHECKPOINT" =~ ^(hosts|platform|mosip|routing|workload)$ ]]
+          [[ "$HOSTS_ATTEMPT" =~ ^[1-9][0-9]{0,2}$ && "$CAPACITY_ATTEMPT" =~ ^[1-9][0-9]{0,2}$ ]]
+          python3 scripts/operations/export_kit_scope.py --environment "$ENVIRONMENT" --prefix ''
+      - uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd
+        with:
+          role-to-assume: ${{ env.ROLE }}
+          aws-region: ${{ env.REGION }}
+          role-duration-seconds: 7200
+      - name: Install the transport dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq > /dev/null 2>&1
+          sudo apt-get install -y wireguard-tools openssh-client > /dev/null 2>&1
+          mkdir -p "$RUNNER_TEMP/diagnostic"
+      - name: Connect the private cluster network
+        env:
+          KIT_WIREGUARD_CONFIG: ${{ secrets.KIT_WIREGUARD_CONFIG }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          printf '%s\n' "$KIT_WIREGUARD_CONFIG" > "$RUNNER_TEMP/kit-reference.conf"
+          sudo wg-quick up "$RUNNER_TEMP/kit-reference.conf" > "$RUNNER_TEMP/diagnostic/network.log" 2>&1
+      - name: Run the read-only diagnostic and retain the raw tables
+        shell: bash
+        run: |
+          set -euo pipefail
+          ARGS=(--environment "$ENVIRONMENT" --chain-id "$CHAIN_ID" --checkpoint "$CHECKPOINT" --hosts-attempt "$HOSTS_ATTEMPT" --capacity-attempt "$CAPACITY_ATTEMPT" --work "$RUNNER_TEMP/diagnostic/out")
+          if [[ "$CHECKPOINT" == platform ]]; then
+            [[ "$PLATFORM_ATTEMPT" =~ ^[1-9][0-9]{0,2}$ ]]
+            ARGS+=(--platform-attempt "$PLATFORM_ATTEMPT")
+          fi
+          if [[ "$CHECKPOINT" == mosip ]]; then
+            [[ "$PLATFORM_ATTEMPT" =~ ^[1-9][0-9]{0,2}$ && "$MOSIP_ATTEMPT" =~ ^[1-9][0-9]{0,2}$ ]]
+            ARGS+=(--platform-attempt "$PLATFORM_ATTEMPT" --mosip-attempt "$MOSIP_ATTEMPT")
+          fi
+          if [[ "$CHECKPOINT" == workload ]]; then
+            [[ "$MOSIP_ATTEMPT" =~ ^[1-9][0-9]{0,2}$ && "$TARGET_NAMESPACE" =~ ^[a-z0-9]([a-z0-9.-]{0,60}[a-z0-9])?$ ]]
+            [[ -z "$TARGET_JOB" || "$TARGET_JOB" =~ ^[a-z0-9]([a-z0-9.-]{0,60}[a-z0-9])?$ ]]
+            [[ -z "$TARGET_POD" || "$TARGET_POD" =~ ^[a-z0-9]([a-z0-9.-]{0,60}[a-z0-9])?$ ]]
+            [[ -z "$TARGET_INSTANCE" || "$TARGET_INSTANCE" =~ ^[a-z0-9]([a-z0-9.-]{0,60}[a-z0-9])?$ ]]
+            [[ "$KEY_ALIASES" == true || "$KEY_ALIASES" == false ]]
+            [[ -z "$TARGET_HSM_LABEL" || ( "$TARGET_HSM_LABEL" =~ ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$ && "$TARGET_NAMESPACE" == softhsm && -n "$TARGET_INSTANCE" ) ]]
+            [[ -n "$TARGET_JOB" || -n "$TARGET_POD" || -n "$TARGET_INSTANCE" || "$KEY_ALIASES" == true ]]
+            ARGS+=(--mosip-attempt "$MOSIP_ATTEMPT" --namespace "$TARGET_NAMESPACE")
+            [[ -z "$TARGET_JOB" ]] || ARGS+=(--job "$TARGET_JOB")
+            [[ -z "$TARGET_POD" ]] || ARGS+=(--pod "$TARGET_POD")
+            [[ -z "$TARGET_INSTANCE" ]] || ARGS+=(--instance "$TARGET_INSTANCE")
+            [[ "$KEY_ALIASES" == false ]] || ARGS+=(--key-aliases)
+            [[ -z "$TARGET_HSM_LABEL" ]] || ARGS+=(--hsm-label "$TARGET_HSM_LABEL")
+          fi
+          python3 scripts/operations/net_diagnostic.py "${ARGS[@]}"
+      - name: Disconnect and remove temporary secrets
+        if: always()
+        shell: bash
+        run: |
+          if sudo test -f "$RUNNER_TEMP/kit-reference.conf"; then
+            sudo wg-quick down "$RUNNER_TEMP/kit-reference.conf" >/dev/null 2>&1 || true
+          fi
+          rm -rf "$RUNNER_TEMP/kit-reference.conf" "$RUNNER_TEMP/diagnostic"

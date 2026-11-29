@@ -1,0 +1,204 @@
+name: Sandbox Kit chain cluster review
+run-name: Cluster review | ${{ inputs.environment }} | ${{ inputs.chain_id }} | ${{ inputs.stage }}
+
+'on':
+  workflow_call:
+    inputs:
+      environment:
+        required: true
+        type: string
+      chain_id:
+        required: true
+        type: string
+      continuation_authorization_id:
+        description: Development continuation only. The continuation's own authorization id; empty for every normal run
+        required: false
+        type: string
+        default: ""
+      stage:
+        required: true
+        type: string
+      platform_attempt:
+        required: false
+        type: string
+        default: ""
+      rancher_attempt:
+        required: false
+        type: string
+        default: ""
+      recovery:
+        required: false
+        type: string
+        default: "false"
+      hosts_attempt:
+        required: true
+        type: string
+      capacity_attempt:
+        required: true
+        type: string
+      bundle_sha256:
+        required: true
+        type: string
+    outputs:
+      review_sha256:
+        description: review_sha256 produced by the gated stage workflow
+        value: ${{ jobs.review.outputs.review_sha256 }}
+      bundle_sha256:
+        description: bundle_sha256 produced by the gated stage workflow
+        value: ${{ jobs.review.outputs.bundle_sha256 }}
+      review_issued_at:
+        description: review_issued_at produced by the gated stage workflow
+        value: ${{ jobs.review.outputs.review_issued_at }}
+      attempt:
+        description: attempt produced by the gated stage workflow
+        value: ${{ jobs.review.outputs.attempt }}
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: sandbox-kit-${{ github.repository }}-${{ inputs.environment }}
+  cancel-in-progress: false
+
+jobs:
+  review:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    concurrency:
+      group: sandbox-kit-wireguard-${{ github.repository }}
+      cancel-in-progress: false
+    outputs:
+      review_sha256: ${{ steps.build.outputs.review_sha256 }}
+      bundle_sha256: ${{ steps.build.outputs.bundle_sha256 }}
+      review_issued_at: ${{ steps.build.outputs.review_issued_at }}
+      attempt: ${{ steps.build.outputs.attempt }}
+    env:
+      KIT_CONTINUATION_AUTHORIZATION_ID: ${{ inputs.continuation_authorization_id }}
+      ENVIRONMENT: ${{ inputs.environment }}
+      CHAIN_ID: ${{ inputs.chain_id }}
+      STAGE: ${{ inputs.stage }}
+      HOSTS_ATTEMPT: ${{ inputs.hosts_attempt }}
+      RANCHER_ATTEMPT: ${{ inputs.rancher_attempt }}
+      CAPACITY_ATTEMPT: ${{ inputs.capacity_attempt }}
+      BUNDLE_SHA: ${{ inputs.bundle_sha256 }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/verify-authorized-actor
+      - name: Validate registered scope before AWS authentication
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$CHAIN_ID" =~ ^chain-[0-9]{6,20}$ ]]
+          [[ "$STAGE" =~ ^(observation|rancher|platform|mosip)$ ]]
+          python3 scripts/operations/export_kit_scope.py --environment "$ENVIRONMENT" --prefix ''
+      - uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd
+        id: aws
+        with:
+          role-to-assume: ${{ env.ROLE }}
+          aws-region: ${{ env.REGION }}
+          role-duration-seconds: 7200
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e
+        with:
+          terraform_version: 1.16.0
+          terraform_wrapper: false
+      - name: Install the transport dependencies and short-lived profile
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          sudo apt-get update -qq > /dev/null 2>&1
+          sudo apt-get install -y wireguard-tools postgresql-client python3-yaml > /dev/null 2>&1
+          mkdir -p "$RUNNER_TEMP/reference-logs/commands"
+          export AWS_SHARED_CREDENTIALS_FILE="$RUNNER_TEMP/reference-credentials"
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+          Path(os.environ['AWS_SHARED_CREDENTIALS_FILE']).write_text('[' + os.environ['KIT_PROFILE'] + ']\n' + '\n'.join(k+'='+os.environ[v] for k,v in [('aws_access_key_id','AWS_ACCESS_KEY_ID'),('aws_secret_access_key','AWS_SECRET_ACCESS_KEY'),('aws_session_token','AWS_SESSION_TOKEN')])+'\n')
+          PY
+          echo "AWS_SHARED_CREDENTIALS_FILE=$AWS_SHARED_CREDENTIALS_FILE" >> "$GITHUB_ENV"
+      - name: Build or read the source-bound masterdata contract
+        id: masterdata
+        if: inputs.stage == 'mosip'
+        env:
+          GITHUB_ACTIONS: true
+        shell: bash
+        run: python3 scripts/operations/masterdata_contract_runner.py --environment "$ENVIRONMENT" > "$RUNNER_TEMP/reference-logs/masterdata.log" 2>&1
+      - name: Wait for the platform initialization to be old enough for the masterdata window (reference MOSIP only)
+        if: inputs.stage == 'mosip'
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$(python3 -c "import sys; sys.path.insert(0, 'scripts/implementation'); import kit_environments as ke; print(ke.environment(sys.argv[1], ke.load())['profile'])" "$ENVIRONMENT")" == rdi-reference ]]; then
+            [[ "${{ inputs.platform_attempt }}" =~ ^[1-9][0-9]{0,2}$ ]]
+            python3 scripts/operations/seed_window_wait.py --environment "$ENVIRONMENT" --chain-id "$CHAIN_ID" --platform-attempt "${{ inputs.platform_attempt }}"
+          fi
+      - name: Connect the private cluster network
+        env:
+          KIT_WIREGUARD_CONFIG: ${{ secrets.KIT_WIREGUARD_CONFIG }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          printf '%s\n' "$KIT_WIREGUARD_CONFIG" > "$RUNNER_TEMP/kit-reference.conf"
+          sudo wg-quick up "$RUNNER_TEMP/kit-reference.conf" > "$RUNNER_TEMP/reference-logs/network.log" 2>&1
+      - name: Build the review from stored inputs, bind it to the live cluster and seal it
+        id: build
+        env:
+          MOSIP_CAPTCHA_SITE_KEY: ${{ secrets.MOSIP_CAPTCHA_SITE_KEY }}
+          MOSIP_CAPTCHA_SECRET_KEY: ${{ secrets.MOSIP_CAPTCHA_SECRET_KEY }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          PROFILE="$(python3 -c "import sys; sys.path.insert(0, 'scripts/implementation'); import kit_environments as ke; print(ke.environment(sys.argv[1], ke.load())['profile'])" "$ENVIRONMENT")"
+          if [[ "$PROFILE" == rdi-reference ]]; then
+            # The reference profile: every stage binds the retained attempts of the stages before it, by number.
+            ARGS=(--environment "$ENVIRONMENT" --chain-id "$CHAIN_ID" --stage "$STAGE" --hosts-attempt "$HOSTS_ATTEMPT" --capacity-attempt "$CAPACITY_ATTEMPT" --bundle-sha256 "$BUNDLE_SHA")
+            if [[ "$STAGE" == platform || "$STAGE" == mosip ]]; then
+              [[ "$RANCHER_ATTEMPT" =~ ^[1-9][0-9]{0,2}$ ]]
+              ARGS+=(--rancher-attempt "$RANCHER_ATTEMPT")
+            fi
+            if [[ "$STAGE" == platform && "${{ inputs.recovery }}" == true ]]; then ARGS+=(--recover); fi
+            if [[ "$STAGE" == mosip ]]; then
+              [[ "${{ inputs.platform_attempt }}" =~ ^[1-9][0-9]{0,2}$ ]]
+              [[ "${{ steps.masterdata.outputs.cache_key }}" =~ ^[0-9a-f]{64}$ && "${{ steps.masterdata.outputs.contract_sha256 }}" =~ ^[0-9a-f]{64}$ ]]
+              if [[ "${{ inputs.recovery }}" == true ]]; then ARGS+=(--recover); fi
+              ARGS+=(--platform-attempt "${{ inputs.platform_attempt }}" --masterdata-cache-key "${{ steps.masterdata.outputs.cache_key }}" --masterdata-contract-sha256 "${{ steps.masterdata.outputs.contract_sha256 }}")
+            fi
+            python3 scripts/operations/reference_review_runner.py "${ARGS[@]}" > "$RUNNER_TEMP/reference-logs/stage.log"
+          else
+            [[ "$STAGE" =~ ^(platform|mosip)$ ]]
+          if [[ "$STAGE" == platform ]]; then
+            python3 scripts/operations/platform_review_runner.py --environment "$ENVIRONMENT" --chain-id "$CHAIN_ID" --hosts-attempt "$HOSTS_ATTEMPT" --capacity-attempt "$CAPACITY_ATTEMPT" --bundle-sha256 "$BUNDLE_SHA" > "$RUNNER_TEMP/reference-logs/stage.log" 2>&1
+          else
+            [[ "${{ inputs.platform_attempt }}" =~ ^[1-9][0-9]{0,2}$ ]]
+            [[ "${{ steps.masterdata.outputs.cache_key }}" =~ ^[0-9a-f]{64}$ && "${{ steps.masterdata.outputs.contract_sha256 }}" =~ ^[0-9a-f]{64}$ ]]
+            python3 scripts/operations/mosip_review_runner.py --environment "$ENVIRONMENT" --chain-id "$CHAIN_ID" --platform-attempt "${{ inputs.platform_attempt }}" --hosts-attempt "$HOSTS_ATTEMPT" --capacity-attempt "$CAPACITY_ATTEMPT" --bundle-sha256 "$BUNDLE_SHA" --masterdata-cache-key "${{ steps.masterdata.outputs.cache_key }}" --masterdata-contract-sha256 "${{ steps.masterdata.outputs.contract_sha256 }}" > "$RUNNER_TEMP/reference-logs/stage.log" 2>&1
+          fi
+          fi
+      - name: Print masked MOSIP review failure and retain full diagnostics under SSE-KMS
+        if: failure() && inputs.stage == 'mosip' && (steps.masterdata.outcome == 'failure' || steps.build.outcome == 'failure')
+        env:
+          KIT_WIREGUARD_CONFIG: ${{ secrets.KIT_WIREGUARD_CONFIG }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 scripts/operations/cluster_phase_diagnostics.py --environment "$ENVIRONMENT" --chain-id "$CHAIN_ID" \
+            --stage mosip --attempt "$HOSTS_ATTEMPT" --action prepare-review \
+            --work "$RUNNER_TEMP/reference-logs"
+      - name: Print the bounded run log on failure
+        if: failure()
+        shell: bash
+        run: |
+          for f in "$RUNNER_TEMP/reference-logs/stage.log" "$RUNNER_TEMP/reference-logs/network.log" "$RUNNER_TEMP/reference-logs/init.log"; do
+            [[ -f "$f" ]] && { echo "== $(basename "$f")"; python3 scripts/operations/redact_log.py --lines 60 "$f"; }
+          done || true
+      - name: Disconnect and remove temporary secrets
+        if: always()
+        shell: bash
+        run: |
+          if sudo test -f "$RUNNER_TEMP/kit-reference.conf"; then
+            sudo wg-quick down "$RUNNER_TEMP/kit-reference.conf" >/dev/null 2>&1 || true
+          fi
+          rm -rf "$RUNNER_TEMP/reference" "$RUNNER_TEMP/reference-credentials" "$RUNNER_TEMP/kit-reference.conf" "$RUNNER_TEMP"/reference-backend*.hcl "$RUNNER_TEMP/reference-logs"

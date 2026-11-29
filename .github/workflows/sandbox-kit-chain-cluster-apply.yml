@@ -1,0 +1,259 @@
+name: Sandbox Kit chain cluster apply
+run-name: Cluster apply | ${{ inputs.environment }} | ${{ inputs.chain_id }} | ${{ inputs.stage }}
+
+'on':
+  workflow_call:
+    inputs:
+      environment:
+        required: true
+        type: string
+      chain_id:
+        required: true
+        type: string
+      continuation_authorization_id:
+        description: Development continuation only. The continuation's own authorization id; empty for every normal run
+        required: false
+        type: string
+        default: ""
+      stage:
+        required: true
+        type: string
+      bundle_sha256:
+        required: true
+        type: string
+      review_sha256:
+        required: true
+        type: string
+      plan_sha256:
+        required: true
+        type: string
+      review_issued_at:
+        required: true
+        type: string
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: sandbox-kit-${{ github.repository }}-${{ inputs.environment }}
+  cancel-in-progress: false
+
+jobs:
+  apply:
+    runs-on: ubuntu-24.04
+    # MOSIP: apply budget 10800 s + interrupt grace 1200 s + convergence, inspection, marks and diagnostics fit in 270 minutes; the credentials (21600 s) outlive the job.
+    timeout-minutes: ${{ inputs.stage == 'mosip' && 270 || 115 }}
+    concurrency:
+      group: sandbox-kit-wireguard-${{ github.repository }}
+      cancel-in-progress: false
+    env:
+      KIT_CONTINUATION_AUTHORIZATION_ID: ${{ inputs.continuation_authorization_id }}
+      ENVIRONMENT: ${{ inputs.environment }}
+      CHAIN_ID: ${{ inputs.chain_id }}
+      STAGE: ${{ inputs.stage }}
+      BUNDLE_SHA: ${{ inputs.bundle_sha256 }}
+      REVIEW_SHA: ${{ inputs.review_sha256 }}
+      PLAN_SHA: ${{ inputs.plan_sha256 }}
+      REVIEW_ISSUED_AT: ${{ inputs.review_issued_at }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/verify-authorized-actor
+      - name: Validate registered scope before AWS authentication
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$CHAIN_ID" =~ ^chain-[0-9]{6,20}$ ]]
+          [[ "$STAGE" =~ ^(observation|rancher|platform|mosip)$ ]]
+          python3 scripts/operations/export_kit_scope.py --environment "$ENVIRONMENT" --prefix ''
+      - uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd
+        with:
+          role-to-assume: ${{ env.ROLE }}
+          aws-region: ${{ env.REGION }}
+          role-duration-seconds: ${{ inputs.stage == 'mosip' && 21600 || 7200 }}
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e
+        with:
+          terraform_version: 1.16.0
+          terraform_wrapper: false
+      - name: Install the transport dependencies and short-lived profile
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          sudo apt-get update -qq > /dev/null 2>&1
+          sudo apt-get install -y wireguard-tools postgresql-client python3-yaml > /dev/null 2>&1
+          mkdir -p "$RUNNER_TEMP/reference-logs/commands"
+          export AWS_SHARED_CREDENTIALS_FILE="$RUNNER_TEMP/reference-credentials"
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+          Path(os.environ['AWS_SHARED_CREDENTIALS_FILE']).write_text('[' + os.environ['KIT_PROFILE'] + ']\n' + '\n'.join(k+'='+os.environ[v] for k,v in [('aws_access_key_id','AWS_ACCESS_KEY_ID'),('aws_secret_access_key','AWS_SECRET_ACCESS_KEY'),('aws_session_token','AWS_SESSION_TOKEN')])+'\n')
+          PY
+          echo "AWS_SHARED_CREDENTIALS_FILE=$AWS_SHARED_CREDENTIALS_FILE" >> "$GITHUB_ENV"
+      - name: Gate, claim the single-use execution record, restore the sealed bundle and plan, approve once
+        id: prepare
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          [[ "$BUNDLE_SHA" =~ ^[0-9a-f]{64}$ && "$REVIEW_SHA" =~ ^[0-9a-f]{64}$ && "$PLAN_SHA" =~ ^[0-9a-f]{64}$ ]]
+          [[ "$REVIEW_ISSUED_AT" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:]{8}Z$ ]]
+          python3 scripts/operations/chain_apply.py --environment "$ENVIRONMENT" --chain-id "$CHAIN_ID" --stage "$STAGE" --action deploy --review-stage "$STAGE" \
+            --bundle-sha256 "$BUNDLE_SHA" --bundle-root "$RUNNER_TEMP/reference" \
+            --review-sha256 "$REVIEW_SHA" --plan-sha256 "$PLAN_SHA" --review-issued-at "$REVIEW_ISSUED_AT" --work "$RUNNER_TEMP/reference-logs/commands"
+          python3 - "$RUNNER_TEMP/reference-logs/commands/approved-stage.json" "$RUNNER_TEMP/reference" <<'PY'
+          import json,sys
+          from pathlib import Path
+          sys.path.insert(0, 'scripts/operations')
+          from reference_stages import prepare_bundle_tools
+          prepare_bundle_tools(json.loads(Path(sys.argv[1]).read_bytes()), sys.argv[2])
+          PY
+      - name: Connect the private cluster network
+        env:
+          KIT_WIREGUARD_CONFIG: ${{ secrets.KIT_WIREGUARD_CONFIG }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          printf '%s\n' "$KIT_WIREGUARD_CONFIG" > "$RUNNER_TEMP/kit-reference.conf"
+          sudo wg-quick up "$RUNNER_TEMP/kit-reference.conf" > "$RUNNER_TEMP/reference-logs/network.log" 2>&1
+      - name: PostgreSQL readiness through the cluster pod network (MOSIP only, read-only, no retry)
+        if: inputs.stage == 'mosip'
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 scripts/operations/postgres_readiness.py --environment "$ENVIRONMENT" --chain-id "$CHAIN_ID" --stage "$STAGE" \
+            --attempt "${{ steps.prepare.outputs.attempt }}" --review "$RUNNER_TEMP/reference-logs/commands/approved-stage.json" \
+            --log "$RUNNER_TEMP/reference-logs/preflight.log"
+      - name: Initialize the backend and run the guarded deploy
+        id: deploy
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          # Observation shares the platform layer's state; Rancher is installed through its API and has no Terraform layer.
+          case "$STAGE" in observation) LAYER=platform ;; *) LAYER="$STAGE" ;; esac
+          # A reference MOSIP recovery pass carries the completion flag and is applied only as `recover`; every other
+          # review is a plain `deploy`. The flag is set by the review the gate approved, never by this step.
+          ACTION="$(python3 -c "import json, sys; r = json.load(open(sys.argv[1])); print('recover' if any(s.get('mosip_completion_recovery') or s.get('platform_completion_recovery') for s in r['stages'].values()) else 'deploy')" "$RUNNER_TEMP/reference-logs/commands/approved-stage.json")"
+          if [[ "$STAGE" != rancher ]]; then
+            python3 scripts/operations/backend_config.py --bucket "$BUCKET" --account "$ACCOUNT" --region "$REGION" --profile "$KIT_PROFILE" --identity "$ENVIRONMENT" --layer "$LAYER" --output "$RUNNER_TEMP/reference-backend-$LAYER.hcl"
+            terraform -chdir="terraform/layers/$LAYER" init -input=false -lockfile=readonly -backend-config="$RUNNER_TEMP/reference-backend-$LAYER.hcl" > "$RUNNER_TEMP/reference-logs/init.log" 2>&1
+          fi
+          python3 scripts/operations/with_guard.py --oidc-role-arn "$ROLE" --account "$ACCOUNT" --region "$REGION" --bucket "$BUCKET" --scope environment --identity "$ENVIRONMENT" -- \
+            python3 scripts/operations/reference_stages.py --action "$ACTION" --review "$RUNNER_TEMP/reference-logs/commands/approved-stage.json" --review-sha256 "${{ steps.prepare.outputs.approved_review_sha256 }}" --work "$RUNNER_TEMP/reference-logs/commands" > "$RUNNER_TEMP/reference-logs/stage.log" 2>&1
+      - name: Warn when the logging setup Job has not succeeded (non-gating)
+        if: always() && (inputs.stage == 'platform' || inputs.stage == 'mosip')
+        continue-on-error: true
+        shell: bash
+        run: python3 scripts/operations/run_summary.py --logging-warning "$RUNNER_TEMP/reference-logs" "$ENVIRONMENT"
+      - name: Retain the Rancher handoff the platform and MOSIP reviews bind
+        if: inputs.stage == 'rancher'
+        shell: bash
+        run: python3 scripts/operations/chain_stage_output.py --environment "$ENVIRONMENT" --chain-id "$CHAIN_ID" --stage rancher --action deploy --attempt "${{ steps.prepare.outputs.attempt }}" --work "$RUNNER_TEMP/reference-logs/commands" --file rancher-handoff.json
+      - name: Inspect live cluster resources against the saved plan
+        if: inputs.stage != 'rancher'
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Inspection only reads the cluster; after a recovery pass it uses a copy of the approved review without the
+          # recovery flag (identical otherwise), because the stage runner accepts that flag only for `recover`.
+          READONLY="$(python3 scripts/operations/review_without_recovery.py --review "$RUNNER_TEMP/reference-logs/commands/approved-stage.json" --output "$RUNNER_TEMP/reference-logs/commands/inspect-stage.json")"
+          READONLY_SHA="$(python3 -c "import json, sys; print(json.loads(sys.argv[1])['sha256'])" "$READONLY")"
+          # The command runner never rewrites a receipt, and the deploy above already wrote collect-1, collect-2, ... in `commands`, so the
+          # inspection runs in its own directory and hands its two outputs to `commands`, where the next steps read them.
+          python3 scripts/operations/with_guard.py --oidc-role-arn "$ROLE" --account "$ACCOUNT" --region "$REGION" --bucket "$BUCKET" --scope environment --identity "$ENVIRONMENT" -- \
+            python3 scripts/operations/reference_stages.py --action inspect --review "$RUNNER_TEMP/reference-logs/commands/inspect-stage.json" \
+              --review-sha256 "$READONLY_SHA" --plan-json "$RUNNER_TEMP/reference-logs/commands/prepared-plan.json" \
+              --work "$RUNNER_TEMP/reference-logs/inspection" > "$RUNNER_TEMP/reference-logs/inspection.log" 2>&1
+          cp "$RUNNER_TEMP/reference-logs/inspection/cluster-snapshot.json" "$RUNNER_TEMP/reference-logs/inspection/cluster-inspection.json" "$RUNNER_TEMP/reference-logs/commands/"
+      - name: Summarize actual cluster inventory without Secret data
+        if: inputs.stage != 'rancher'
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          root = Path(os.environ['RUNNER_TEMP']) / 'reference-logs/commands'
+          snapshot = json.loads((root / 'cluster-snapshot.json').read_bytes())
+          inspection = json.loads((root / 'cluster-inspection.json').read_bytes())
+          comparison = inspection.get('plan_comparison')
+          if isinstance(comparison, dict):
+              comparison_line = 'Plan comparison: `%s` (%s planned, %s tracked, %s untracked, %s missing, %s deleted resources still present).' % (
+                  comparison.get('consistent'), comparison.get('planned_resources'), comparison.get('tracked_resources'),
+                  len(comparison.get('untracked_resources', [])), len(comparison.get('missing_resources', [])),
+                  len(comparison.get('deleted_resources_still_present', [])))
+          else:
+              comparison_line = 'Plan comparison: not performed for the reference profile. This is a read-only snapshot of the cluster; it does not show that the cluster matches the saved plan.'
+          lines = ['## Post-apply cluster inventory', '',
+                   'Names and status only. Secret values and pod logs are excluded.', '',
+                   comparison_line, '',
+                   'Namespaces (%d): %s' % (len(snapshot.get('namespaces', [])), ', '.join(snapshot.get('namespaces', [])) or 'none'), '',
+                   'Helm releases (%d):' % len(snapshot.get('helm_releases', []))]
+          lines += ['- `%s/%s` (%s)' % (r.get('namespace'), r.get('name'), r.get('status')) for r in snapshot.get('helm_releases', [])] or ['- none']
+          lines += ['', 'Pods: %s total, %s not ready.' % (snapshot.get('pods_total', 0), len(snapshot.get('not_ready_pods', []))),
+                    'Not-ready pods:']
+          lines += ['- `%s/%s` (%s)' % (p.get('namespace'), p.get('name'), p.get('phase')) for p in snapshot.get('not_ready_pods', [])] or ['- none']
+          lines += ['', 'Secrets (%d, names and types only):' % len(snapshot.get('secrets', []))]
+          lines += ['- `%s/%s` (%s)' % (s.get('namespace'), s.get('name'), s.get('type')) for s in snapshot.get('secrets', [])] or ['- none']
+          lines += ['', 'Storage classes:']
+          classes = snapshot.get('volumes', {}).get('storage_classes', [])
+          lines += ['- `%s` via `%s`%s' % (s.get('name'), s.get('provisioner'), ', default' if s.get('default') else '') for s in classes] or ['- none']
+          with open(os.environ['GITHUB_STEP_SUMMARY'], 'a', encoding='utf-8') as stream:
+              stream.write('\n'.join(lines) + '\n')
+          PY
+      - name: Retain the plan-bound cluster inspection
+        if: inputs.stage != 'rancher'
+        shell: bash
+        run: |
+          set -euo pipefail
+          FILES=(--file cluster-snapshot.json --file cluster-inspection.json)
+          # The reference MOSIP review derives its masterdata window from the platform's first initialization receipt;
+          # a reference platform without one fails closed here, before MOSIP is ever reviewed.
+          if [[ "$STAGE" == platform ]] && [[ "$(python3 -c "import sys; sys.path.insert(0, 'scripts/implementation'); import kit_environments as ke; print(ke.environment(sys.argv[1], ke.load())['profile'])" "$ENVIRONMENT")" == rdi-reference ]]; then
+            FILES+=(--file platform-first-initialization.json)
+          fi
+          for name in logging-initializer.json logging-initializer.log; do
+            if [[ -f "$RUNNER_TEMP/reference-logs/commands/$name" ]]; then FILES+=(--file "$name"); fi
+          done
+          python3 scripts/operations/chain_stage_output.py --environment "$ENVIRONMENT" --chain-id "$CHAIN_ID" --stage "$STAGE" --action deploy \
+            --attempt "${{ steps.prepare.outputs.attempt }}" --work "$RUNNER_TEMP/reference-logs/commands" "${FILES[@]}"
+      - name: Record the attempt as applied
+        shell: bash
+        run: python3 scripts/operations/chain_mark.py --environment "$ENVIRONMENT" --chain-id "$CHAIN_ID" --stage "$STAGE" --attempt "${{ steps.prepare.outputs.attempt }}" --status applied
+      - name: Record the attempt as failed
+        if: (failure() || cancelled()) && steps.prepare.outcome == 'success'
+        shell: bash
+        run: python3 scripts/operations/chain_mark.py --environment "$ENVIRONMENT" --chain-id "$CHAIN_ID" --stage "$STAGE" --attempt "${{ steps.prepare.outputs.attempt }}" --status failed
+      - name: Print masked cluster failure tail and retain full output
+        if: (failure() || cancelled()) && steps.prepare.outcome == 'success'
+        timeout-minutes: 15
+        shell: bash
+        run: |
+          set -euo pipefail
+          DIAGNOSTICS=(python3 scripts/operations/cluster_phase_diagnostics.py --environment "$ENVIRONMENT" --chain-id "$CHAIN_ID"
+            --stage "$STAGE" --attempt "${{ steps.prepare.outputs.attempt }}"
+            --review "$RUNNER_TEMP/reference-logs/commands/approved-stage.json"
+            --plan-json "$RUNNER_TEMP/reference-logs/commands/prepared-plan.json" --work "$RUNNER_TEMP/reference-logs")
+          code=0
+          python3 scripts/operations/with_guard.py --oidc-role-arn "$ROLE" --account "$ACCOUNT" --region "$REGION" \
+            --bucket "$BUCKET" --scope environment --identity "$ENVIRONMENT" -- "${DIAGNOSTICS[@]}" || code=$?
+          if [[ "$code" == 75 ]]; then
+            # The environment guard is occupied (a failed run can leave it retained for reconciliation). The evidence must not depend on it: collect and retain the
+            # logs and findings without the live cluster reads, which need the guard and are recorded as not collected.
+            echo "The environment guard is occupied: collecting the logs and findings without the live cluster reads."
+            "${DIAGNOSTICS[@]}"
+          elif [[ "$code" != 0 ]]; then
+            exit "$code"
+          fi
+      - name: Disconnect and remove temporary secrets
+        if: always()
+        shell: bash
+        run: |
+          if sudo test -f "$RUNNER_TEMP/kit-reference.conf"; then
+            sudo wg-quick down "$RUNNER_TEMP/kit-reference.conf" >/dev/null 2>&1 || true
+          fi
+          rm -rf "$RUNNER_TEMP/reference" "$RUNNER_TEMP/reference-credentials" "$RUNNER_TEMP/kit-reference.conf" "$RUNNER_TEMP"/reference-backend*.hcl "$RUNNER_TEMP/reference-logs"

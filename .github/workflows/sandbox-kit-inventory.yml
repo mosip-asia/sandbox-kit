@@ -1,0 +1,67 @@
+name: Sandbox Kit environment inventory
+run-name: Inventory | ${{ inputs.environment }}
+
+'on':
+  workflow_call:
+    inputs:
+      environment:
+        required: true
+        type: string
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  inventory:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      KIT_ENVIRONMENT: ${{ inputs.environment }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: ./.github/actions/verify-authorized-actor
+      - name: Resolve registered AWS identity
+        id: scope
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import os, sys
+          sys.path.insert(0, 'scripts/implementation')
+          import kit_environments as ke
+          config = ke.load()
+          environment = os.environ['KIT_ENVIRONMENT']
+          if (ke.check(config) or environment not in config['environments'] or
+              os.environ.get('GITHUB_REPOSITORY') != config['github']['repository'] or
+              os.environ.get('GITHUB_REF') != 'refs/heads/' + config['github']['branch']):
+              raise ValueError('Invalid registered scope')
+          with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as output:
+              output.write('role=' + ke.identifiers(environment, config)['role_arn'] + '\n')
+              output.write('region=' + config['aws']['region'] + '\n')
+          PY
+      - name: Obtain scoped AWS credentials
+        uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd
+        with:
+          role-to-assume: ${{ steps.scope.outputs.role }}
+          aws-region: ${{ steps.scope.outputs.region }}
+          role-session-name: inventory
+      - name: Read-only inventory of what the environment owns
+        # `shell: bash` is what turns pipefail on: without it the step's status was tee's, so this step could not fail and the abandon gate was never gated by it
+        # (finish run 45343145384: `success` with 11 instances running).
+        shell: bash
+        run: python3 scripts/operations/aws_inventory.py --environment "$KIT_ENVIRONMENT" | tee "$RUNNER_TEMP/inventory.json"
+      - name: Summarize
+        if: always()
+        run: |
+          {
+            echo '## Environment inventory'
+            echo ''
+            echo 'Read-only. Asks AWS directly by tag, name and DNS record, independent of Terraform state and the stage audit. The step fails if the environment owns anything.'
+            echo ''
+            echo '```json'
+            cat "$RUNNER_TEMP/inventory.json" 2>/dev/null || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

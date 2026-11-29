@@ -1,0 +1,17 @@
+MOSIP Sandbox Kit
+Licensed under the Apache License, Version 2.0 (see LICENSE).
+
+This repository also contains third-party material that is NOT covered by the
+Apache License granted above. Each such file keeps its upstream terms:
+
+  * Files from github.com/mosip/k8s-infra are licensed under the Mozilla Public
+    License 2.0.
+  * Files from github.com/mosip/infra, including the chart archives under
+    terraform/upstream/charts/ named istio-addons and the istio-gateway chart
+    under terraform/modules/istio-gateway/chart/ (which the kit modified), are
+    copyright their authors. See THIRD-PARTY.md for their licence status.
+  * The istio-operator chart archive and
+    terraform/upstream/infra-prerequisites/utils/httpbin/deployment.yaml come
+    from the Istio project and are licensed under the Apache License 2.0.
+
+See THIRD-PARTY.md for the sources, pinned versions and licences.

@@ -1,0 +1,28 @@
+{
+  "repository": "https://github.com/mosip/infra",
+  "commit": "9b708fefbda9af5dd0b566317a2ce3b25d76dfe9",
+  "files_sha256": {
+    "Helmsman/dsf/mosip-platform-java21/esignet-dsf.yaml": "389b666fbec173656dae0e0fc8de71c2e00026645882dfa9b08e57320c6971ca",
+    "Helmsman/hooks/esignet-demo-oidc-partner-onboarder-postinstall.sh": "d5f31873f2543504b1d2645b4fad6cf2d708203c5c3d142bf090d2fc02eb4863",
+    "Helmsman/hooks/esignet-demo-oidc-partner-onboarder-preinstall.sh": "f06b82c45a96dfaa8d70e258642e87b04b7f66a2c4cd04c4e68593175ebf9efd",
+    "Helmsman/hooks/esignet-init-db.sh": "c33e5f66b58d0f23bd0d827e9ed8744c7d08303c3cafe376c9d2e84db35a6570",
+    "Helmsman/hooks/esignet-partner-onboarder-postinstall.sh": "2ec014c86ec63526cdbb22465305df67ab67c835e6e8b311f4b33346561c37d3",
+    "Helmsman/hooks/esignet-partner-onboarder-preinstall.sh": "eff9e09fad1088ed3472221d0bf38b07d8ac31e45b05752bf931c40a3e13d1e0",
+    "Helmsman/hooks/esignet-postinstall-keycloak-init.sh": "e51a59480184a8a7291251f38483d8e63e9d4ecade841d02d230d1a1eb71266f",
+    "Helmsman/hooks/esignet-preinstall-keycloak-init.sh": "bf7015d269b2ad4243a913f19fc3a2348e80927f72821efc3ec5a6dbe3f45e9e",
+    "Helmsman/hooks/esignet-preinstall.sh": "8b8d1845209b1e1e60463325c6e163738139c16ff00d2dd473ef2a4f1547f346",
+    "Helmsman/hooks/mock-identity-system-preinstall.sh": "efcf90b221842c41bbd532314e347faa7b9afda644ca2b00fcefa82a7fe2be9c",
+    "Helmsman/hooks/mock-relying-party-service-preinstall.sh": "45e678a9b42181374b4b6841833f275cf6c7648a691977cbc36f0b37be94e6da",
+    "Helmsman/hooks/mock-relying-party-ui-preinstall.sh": "9644995529183fb54aff234a3c7fda837f037a14c0c5ddb2b1c8c3a0c817dbd2",
+    "Helmsman/hooks/oidc-ui-preinstall.sh": "51cf24879684e4ee4456c26dcacd2bd37622a4aa7891175571af6e8d6b43c532",
+    "Helmsman/hooks/redis-setup.sh": "fd8a146b66fd78deaa6ced60f9fd8d5eb502bf413c7be2c25e16c3a9c4bfd661",
+    "Helmsman/hooks/softhsm-esignet-postinstall.sh": "02af7360bcb2702d2de3020401cfb99594f2c60569f4e1e95b4980f66250149c",
+    "Helmsman/hooks/softhsm-esignet-setup.sh": "7437924888e0d63dacbb84199864f632aac54e15d5784a81a2674c169ddf03ed",
+    "Helmsman/hooks/softhsm-mock-identity-system-postinstall.sh": "8732465d3ac1cf56ecd216daf4e736a7273f9a047293c83cad0a99380b55f9f4",
+    "Helmsman/hooks/softhsm-mock-identity-system-preinstall.sh": "2c7fe0f195486512f4bd081b32509a2d0f89e6682dc1533bd5047580cd92f022",
+    "Helmsman/utils/keycloak-init-values.yaml": "48cb0c959d54f02b8b168f08e1692efd9804284acb2a2e489d3537f46debb9f1",
+    "Helmsman/utils/postgres-values.yaml": "4c0751774bdba651f4aaa4ff633849f5d41b835adc2e24d697c6adc52d2d2887",
+    "Helmsman/utils/softhsm-esignet-values.yaml": "953707736beb21dd25e6ac7a3d7b46d5be3566e8d32a1f325ed149f0f682db1e",
+    "Helmsman/utils/softhsm-mock-identity-system-values.yaml": "591f094df14ba4b72bfe57771a0059b51385810af38e0d1f3db858f29d680616"
+  }
+}

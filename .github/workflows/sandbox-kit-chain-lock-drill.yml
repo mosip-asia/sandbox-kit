@@ -1,0 +1,96 @@
+name: Sandbox Kit chain lock drill
+run-name: Lock drill | ${{ inputs.environment }} | ${{ inputs.phase }}
+
+# Drill of the retained-lock reconciliation. Called only by the orchestrator's `lock-drill` operation, because the
+# same-run reconciliation accepts only an orchestrator run. It creates and removes only the exact guard and state-lock
+# objects it names itself, on an idle environment, and touches no AWS resource and no Terraform state.
+'on':
+  workflow_call:
+    inputs:
+      environment:
+        required: true
+        type: string
+      phase:
+        required: true
+        type: string
+      expected_lock_id:
+        required: false
+        type: string
+        default: ""
+      lock_ids:
+        required: false
+        type: string
+        default: ""
+    outputs:
+      lock_id:
+        description: The ID of the lock a hold phase planted
+        value: ${{ jobs.drill.outputs.lock_id }}
+
+permissions:
+  actions: read
+  contents: read
+  id-token: write
+
+# The same group the chain stage jobs use for the environment, so the drill never runs beside a stage.
+concurrency:
+  group: sandbox-kit-${{ github.repository }}-${{ inputs.environment }}
+  cancel-in-progress: false
+
+jobs:
+  drill:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    outputs:
+      lock_id: ${{ steps.phase.outputs.lock_id }}
+    env:
+      EXPECTED_LOCK_ID: ${{ inputs.expected_lock_id }}
+      LOCK_IDS: ${{ inputs.lock_ids }}
+      ENVIRONMENT: ${{ inputs.environment }}
+      PHASE: ${{ inputs.phase }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/verify-authorized-actor
+      - name: Validate registered scope before AWS authentication
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$PHASE" =~ ^(precheck|hold-foreign|check-refusal|hold-own|check-release|cleanup)$ ]]
+          [[ -z "$EXPECTED_LOCK_ID" || "$EXPECTED_LOCK_ID" =~ ^[0-9a-f-]{36}$ ]]
+          [[ "$LOCK_IDS" =~ ^([0-9a-f-]{36})?(,([0-9a-f-]{36})?)*$ ]]
+          python3 scripts/operations/export_kit_scope.py --environment "$ENVIRONMENT" --prefix ''
+      - uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd
+        with:
+          role-to-assume: ${{ env.ROLE }}
+          aws-region: ${{ env.REGION }}
+      - name: Run the drill phase
+        id: phase
+        shell: bash
+        run: |
+          set -euo pipefail
+          COMMON=(--environment "$ENVIRONMENT" --bucket "$BUCKET" --account "$ACCOUNT")
+          RUN=(--repository "$GITHUB_REPOSITORY" --current-run "$GITHUB_RUN_ID")
+          case "$PHASE" in
+            precheck)
+              python3 scripts/operations/lock_drill.py precheck "${COMMON[@]}" "${RUN[@]}" ;;
+            hold-foreign|hold-own)
+              KIND="${PHASE#hold-}"
+              # Every hold takes the guard only on an environment no other run is queued for or using, and with no guard or lock.
+              python3 scripts/operations/lock_drill.py precheck "${COMMON[@]}" "${RUN[@]}"
+              # The guarded command leaves a process behind on purpose, so the guard is retained and the guard wrapper
+              # exits non-zero. That is the expected outcome; anything else fails the phase.
+              set +e
+              python3 scripts/operations/with_guard.py --oidc-role-arn "$ROLE" --account "$ACCOUNT" --region "$REGION" --bucket "$BUCKET" --scope environment --identity "$ENVIRONMENT" -- \
+                python3 scripts/operations/lock_drill.py hold-command "${COMMON[@]}" "${RUN[@]}" --kind "$KIND" | tee "$RUNNER_TEMP/hold.log"
+              RC=${PIPESTATUS[0]}
+              set -e
+              [[ "$RC" -ne 0 ]] && grep -q 'Guard retained' "$RUNNER_TEMP/hold.log" || { echo "The guard was not retained as the drill needs"; exit 1; } ;;
+            cleanup)
+              python3 scripts/operations/lock_drill.py cleanup "${COMMON[@]}" "${RUN[@]}" --lock-ids "$LOCK_IDS" ;;
+            check-refusal)
+              python3 scripts/operations/lock_drill.py check "${COMMON[@]}" "${RUN[@]}" --expect refused --own-job-prefix drill_check --expected-lock-id "$EXPECTED_LOCK_ID" ;;
+            check-release)
+              python3 scripts/operations/lock_drill.py check "${COMMON[@]}" "${RUN[@]}" --expect released --own-job-prefix drill_check --expected-lock-id "$EXPECTED_LOCK_ID" ;;
+          esac

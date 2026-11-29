@@ -1,0 +1,120 @@
+{
+  "biosdk": {
+    "base_url": "http://biosdk-service.biosdk/biosdk-service",
+    "callers": {
+      "ida-auth": {
+        "client_class": "io.mosip.biosdk.client.impl.spec_1_0.Client_V_1_0",
+        "client_version": "0.9"
+      },
+      "identity": {
+        "client_class": "io.mosip.biosdk.client.impl.spec_1_0.Client_V_1_0",
+        "client_version": "0.9",
+        "extract_templates": {
+          "method": "POST",
+          "uri": "/biosdk-service/{extractionFormat}/extracttemplates"
+        }
+      }
+    },
+    "namespace": "biosdk",
+    "service": "biosdk-service",
+    "unconfirmed": "Match, quality and conversion paths are defined inside the biosdk spec 1.0 client jar, not in configuration; confirm them from the client source at its pinned version before an AI matcher is built against them (G5)."
+  },
+  "decision": "D8",
+  "generated_by": "scripts/implementation/profile_contracts.py",
+  "identity": {
+    "biometrics": {
+      "attributes": [
+        "face",
+        "leftEye",
+        "leftIndex",
+        "leftLittle",
+        "leftMiddle",
+        "leftRing",
+        "leftThumb",
+        "rightEye",
+        "rightIndex",
+        "rightLittle",
+        "rightMiddle",
+        "rightRing",
+        "rightThumb"
+      ],
+      "definition": "biometricsType",
+      "document_category": "individualBiometrics",
+      "face_attribute": "face",
+      "field": "individualBiometrics",
+      "format": "cbeff",
+      "value_keys": [
+        "format",
+        "value",
+        "version"
+      ]
+    },
+    "documents": {
+      "definition": "documentType",
+      "value_keys": [
+        "format",
+        "refNumber",
+        "type",
+        "value"
+      ]
+    },
+    "endpoint": {
+      "id": "mosip.id.create",
+      "method": "POST",
+      "path": "/idrepository/v1/identity/",
+      "version": "v1"
+    },
+    "id_schema_version": 0.1,
+    "note": "The Kit OTP journey creates a synthetic identity without individualBiometrics or proofOfIdentity; a face-enrolled identity must carry both to satisfy the pinned schema.",
+    "required": [
+      "IDSchemaVersion",
+      "addressLine1",
+      "addressLine2",
+      "addressLine3",
+      "city",
+      "dateOfBirth",
+      "email",
+      "fullName",
+      "gender",
+      "individualBiometrics",
+      "phone",
+      "postalCode",
+      "proofOfIdentity",
+      "province",
+      "region",
+      "zone"
+    ]
+  },
+  "kit_services": {
+    "biosdk": [
+      "biosdk-service",
+      "identity",
+      "ida-auth"
+    ],
+    "identity": [
+      "identity"
+    ]
+  },
+  "profile": "hackathon",
+  "schema_version": 1,
+  "scope": "Decision-independent: holds for every G1 option. Request packaging, signing and the face-to-IDA path stay open until D8 and G1 are agreed.",
+  "sources": {
+    "config": {
+      "commit": "8e103f7c86bb25daee36896045aea4d5cc4e16fc",
+      "files": {
+        "application-default.properties": "75b25936d1af00790d751b8065f19fb4d534dce543383d13711fda83dd29dee7",
+        "id-authentication-default.properties": "85a5c4992065d75fb316231b89719e27c188fd540bc5f662b13549adb9fc3a05",
+        "id-repository-default.properties": "7341462eeb7840aa09ab72f77f1524ce381a065181fbbdfea28e4b9b89eacaff"
+      },
+      "ref": "v1.3.1-rc.1",
+      "repository": "https://github.com/mosip/mosip-config"
+    },
+    "identity_schema": {
+      "commit": "ed265c192f7353e010868fe14235017cd4293de9",
+      "file": "identity_schema.xlsx",
+      "id_version": "0.1",
+      "repository": "https://github.com/mosip/mosip-data",
+      "sha256": "a48032a23dcc9ea2c077254aca69fcccbc3f768d352a46c9f7ba3bd5bc9b6a89"
+    }
+  }
+}

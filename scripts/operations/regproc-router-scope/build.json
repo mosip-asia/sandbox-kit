@@ -1,0 +1,20 @@
+{
+  "upstream_repository": "https://github.com/mosip/registration",
+  "upstream_commit": "2005d1e55821af46113eb4e8205a3500a6d7b1a8",
+  "upstream_path": "registration-processor/registration-processor-core/src/main/java/io/mosip/registration/processor/core/config/CoreConfigBean.java",
+  "upstream_source_sha256": "792e02fb813a0bf261a5a31fd95e7db67609c93c83c534199815d2d2036ac044",
+  "change": "Set only the native getMosipRouter factory bean scope to prototype before stage instantiation",
+  "compiler": {
+    "url": "https://repo.maven.apache.org/maven2/org/eclipse/jdt/ecj/3.37.0/ecj-3.37.0.jar",
+    "published_sha1": "f86bcb052b561d85465f4398b24a02ffcc0aff55",
+    "sha256": "cde026ff966b48b5e5f148b6f041ceff3cf4f85cf75155f4ec0f40e4ee14b545"
+  },
+  "build_image": "docker.io/mosipid/registration-processor-stage-group-2@sha256:e429718f089eb47f03c5cbedc4c9270b1bc571447575fa8e10d94d9adfa8d37d",
+  "artifact_sha256": "ede4a73c16470bae06c05cc2bdc9d2bf3ccd86c31adda061f58ca15967823e58",
+  "classes": {
+    "io/mosip/registration/processor/core/config/KitRegprocRouterScope.class": "c2c69676cb587ee4f98771a86aae34cd6a7c6df2635a3bb6e7bda819206ce12b"
+  },
+  "jar_package_directory_entries": true,
+  "extension_source_sha256": "f4e8c05b602dd3c4969382ff9026a5ed35c320b8978683c6b98cee8c3411a4c1",
+  "artifact": "router-scope.jar"
+}

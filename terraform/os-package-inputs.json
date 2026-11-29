@@ -1,0 +1,102 @@
+{
+  "schema_version": 1,
+  "os": "ubuntu",
+  "version": "24.04",
+  "codename": "noble",
+  "architecture": "amd64",
+  "foundation_ami": "ami-065d2b03fb493085a",
+  "ubuntu_snapshot": "20261004T104631Z",
+  "pgdg_key_url": "https://www.postgresql.org/media/keys/ACCC4CF8.asc",
+  "pgdg_key_sha256": "0144068502a1eddd2a0280ede10ef607d1ec592ce819940991203941564e8e76",
+  "pgdg_key_fingerprint": "B97B0AFCAA1A47F044F244A07FCC7D46ACCC4CF8",
+  "packages": [
+    "ansible",
+    "apt-transport-https",
+    "ca-certificates",
+    "coreutils",
+    "curl",
+    "findutils",
+    "git",
+    "gnupg",
+    "gzip",
+    "iptables",
+    "jq",
+    "libnginx-mod-stream",
+    "libnss-systemd",
+    "lsb-release",
+    "nfs-common",
+    "nfs-kernel-server",
+    "nginx",
+    "openssh-client",
+    "openssh-server",
+    "openssh-sftp-server",
+    "openssl",
+    "postgresql-15",
+    "postgresql-client-15",
+    "python3",
+    "python3-bcrypt",
+    "python3-psycopg2",
+    "rsync",
+    "software-properties-common",
+    "systemd-resolved",
+    "tar",
+    "udev",
+    "unzip",
+    "util-linux",
+    "wget",
+    "wireguard-tools",
+    "xfsprogs"
+  ],
+  "scope": "Source-derived roots plus exact-version AMI companion cohorts; candidate until pinned-AMI no-removal simulation passes",
+  "role_candidates": {
+    "postgresql": [
+      "ca-certificates",
+      "gnupg",
+      "lsb-release",
+      "postgresql-15",
+      "postgresql-client-15",
+      "python3-bcrypt",
+      "python3-psycopg2",
+      "wget"
+    ],
+    "broker-storage": [
+      "nfs-kernel-server",
+      "util-linux",
+      "xfsprogs"
+    ],
+    "infra-rke2-audit": [
+      "curl",
+      "git",
+      "unzip"
+    ],
+    "allen-rke2-prepare": [
+      "curl",
+      "wget",
+      "jq",
+      "apt-transport-https",
+      "ca-certificates",
+      "software-properties-common",
+      "gnupg",
+      "nfs-common"
+    ],
+    "kit-orchestrator-candidate": [
+      "ansible",
+      "python3",
+      "openssh-client",
+      "rsync",
+      "git",
+      "tar",
+      "gzip",
+      "coreutils",
+      "findutils",
+      "gnupg"
+    ],
+    "ami-package-compatibility-companions": [
+      "openssh-server",
+      "openssh-sftp-server",
+      "udev",
+      "libnss-systemd",
+      "systemd-resolved"
+    ]
+  }
+}

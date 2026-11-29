@@ -1,0 +1,17 @@
+{
+  "environment": "hackathon-small",
+  "compiler": "e7b4819388a2e042d98f17d2eb7f213ab2d00c045355925f71de1f29db5365a6",
+  "phases": {
+    "storage": "4192477f709c1bb0dc4a964f4b2b8f8429c161d64d72dd262141ad2516637109",
+    "integration": "5c5f1effbf0f8f328604d31576470e11ed8555f0680c557e92bbe98b79ab7bea",
+    "copies": "3d6b0bbad5fb1f37dca07bf8f321841ec7abe9b44cedf25547e6c9c9c9294155",
+    "database": "72ce1a9c47ffac2c31270a05f0e5b3d2fda7de61274ad2f2790556a8bde8c9df",
+    "iam": "3701c7331a94509dd5bc7c35b9732a2036f51c92600e9f95c3eb9344941f386d",
+    "dependencies": "ea322b4baba82bc44352a80e76c9a64fee3cf5b83ad0fa82a28f5762477f2de5",
+    "bootstrap": "76af36b0753571eec78ad84f38deeb652da32e61f8cc5886ba95c6968fd0bfd4",
+    "partner": "2e291ea82ff6551e896604413f7d05348a284813cd925b67c523ecc049500903",
+    "licensing": "8a62d4887fac979aca23c30614ff3c2cdf37f4034e2a9b42530791d16a596c7f",
+    "services": "24f389d9d52e0cdddfa14c0b93b8ca9df7c4dd029f86695e53f772efad85e456",
+    "verify": "144b0c5a21610403bd241273a5b3271873bfb5ee107f01f1c1efa2112165fcb2"
+  }
+}

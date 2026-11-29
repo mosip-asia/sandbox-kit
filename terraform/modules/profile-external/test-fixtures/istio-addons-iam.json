@@ -1,0 +1,8 @@
+{
+  "sets": {
+    "keycloakExternalHost": "iam.hackathon-small.sandbox.fixture.invalid",
+    "keycloakInternalHost": "keycloak.keycloak",
+    "service": "keycloak"
+  },
+  "values": {}
+}

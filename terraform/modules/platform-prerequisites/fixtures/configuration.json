@@ -1,0 +1,8 @@
+{
+  "profile": "rdi-reference",
+  "environment": "sandboxkit",
+  "domain": "sandboxkit.sandbox.fixture.invalid",
+  "cluster_id": "offline-fixture",
+  "workload_values": {},
+  "offline_fixture": true
+}

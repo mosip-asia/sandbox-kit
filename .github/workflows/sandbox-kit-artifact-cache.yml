@@ -1,0 +1,77 @@
+name: Sandbox Kit artifact cache
+run-name: Artifact cache | ${{ inputs.environment }} | ${{ inputs.mode }}
+
+'on':
+  workflow_call:
+    inputs:
+      environment:
+        required: true
+        type: string
+      mode:
+        required: false
+        type: string
+        default: populate
+    outputs:
+      entries:
+        value: ${{ jobs.cache.outputs.entries }}
+      uncovered:
+        value: ${{ jobs.cache.outputs.uncovered }}
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  cache:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    outputs:
+      entries: ${{ steps.build.outputs.entries }}
+      uncovered: ${{ steps.build.outputs.uncovered }}
+    env:
+      KIT_ENVIRONMENT: ${{ inputs.environment }}
+      KIT_CACHE_MODE: ${{ inputs.mode || 'populate' }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: ./.github/actions/verify-authorized-actor
+      - name: Resolve registered AWS identity
+        id: scope
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import os, sys
+          sys.path.insert(0, 'scripts/implementation')
+          import kit_environments as ke
+          config = ke.load()
+          environment = os.environ['KIT_ENVIRONMENT']
+          if (ke.check(config) or environment not in config['environments'] or
+              os.environ.get('GITHUB_REPOSITORY') != config['github']['repository'] or
+              os.environ.get('GITHUB_REF') != 'refs/heads/' + config['github']['branch']):
+              raise ValueError('Invalid registered scope')
+          with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as output:
+              output.write('role=' + ke.identifiers(environment, config)['role_arn'] + '\n')
+              output.write('region=' + config['aws']['region'] + '\n')
+          PY
+      - name: Obtain scoped AWS credentials
+        uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd
+        with:
+          role-to-assume: ${{ steps.scope.outputs.role }}
+          aws-region: ${{ steps.scope.outputs.region }}
+          role-session-name: artifact-cache
+      - name: Populate or verify the locked artifact cache
+        id: build
+        env:
+          GITHUB_ACTIONS: true
+        run: python3 scripts/operations/artifact_cache_runner.py --environment "$KIT_ENVIRONMENT" --mode "$KIT_CACHE_MODE"
+      - name: Summarize acceptance boundary
+        if: always()
+        run: |
+          {
+            echo '## Artifact cache'
+            echo ''
+            echo 'Locked blobs only, verified by digest. Entries listed as uncovered are not held by this cache. It does not prove a deployment.'
+            echo 'runtime_accepted remains false until the live workload and user journeys pass.'
+          } >> "$GITHUB_STEP_SUMMARY"

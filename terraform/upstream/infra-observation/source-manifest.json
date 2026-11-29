@@ -1,0 +1,36 @@
+{
+  "files": [
+    {
+      "path": "terraform/modules/aws/rancher-keycloak-setup/ansible/install-rancher.yml",
+      "commit": "9b708fefbda9af5dd0b566317a2ce3b25d76dfe9",
+      "sha256": "81d73da88b7e3de15a98d1c3f3484987e77c3fd4a378911e5f8f5058e19eb95e"
+    },
+    {
+      "path": "terraform/modules/aws/rancher-keycloak-setup/ansible/install-keycloak.yml",
+      "commit": "9b708fefbda9af5dd0b566317a2ce3b25d76dfe9",
+      "sha256": "79537c7491bb8575277b492305fee9ac53e52655691a53d1f16e3651d881ed38"
+    },
+    {
+      "path": "observation/keycloak/install.sh",
+      "commit": "3c6e5c4e379e0f26bfa9cf31ad762d9037764bc1",
+      "sha256": "27268398bb1c6a7e0a6ae133dabbb7a237091a336ead9221d12dc22d0394a087"
+    },
+    {
+      "path": "observation/keycloak/values.yaml",
+      "commit": "3c6e5c4e379e0f26bfa9cf31ad762d9037764bc1",
+      "sha256": "e8f46692ff6fe693fcb2a099868f00331eb17bd1c360d1fa21f7e280596a5553"
+    },
+    {
+      "path": "observation/keycloak/keycloak_client.json",
+      "commit": "3c6e5c4e379e0f26bfa9cf31ad762d9037764bc1",
+      "sha256": "1c5d7a9a8ef085e34b9388a86152ba7d8f943f0d58b8e674bb0590c051ec8981"
+    },
+    {
+      "path": "Rancher-keycloak-integration/automation_script.py",
+      "commit": "9b708fefbda9af5dd0b566317a2ce3b25d76dfe9",
+      "sha256": "b798b5a1b65914f6ccf6602091db9ea8d864f185a89d26e98015f94367976d0b"
+    }
+  ],
+  "execution": "Retained as data only; mutable repo updates and install hooks are not executed",
+  "runtime_accepted": false
+}

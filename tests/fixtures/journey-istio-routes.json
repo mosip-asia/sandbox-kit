@@ -1,0 +1,23 @@
+{
+  "admin": {
+    "chart": "admin-ui",
+    "chart_sha256": "24cdfadb394214cb482e3a8a3ed7c736053f064dfd8aa45045795a9645899eef",
+    "gateway_host": "admin.${domain}",
+    "gateway_selector": "ingressgateway-internal",
+    "virtualservice_hosts": ["*"]
+  },
+  "prereg": {
+    "chart": "prereg-gateway",
+    "chart_sha256": "e307468c762890a443ed9580868a0ec650f6b3552588ff34b5ef69ee1cdc1090",
+    "gateway_host": "prereg.${domain}",
+    "gateway_selector": "ingressgateway",
+    "virtualservice_hosts": ["*"]
+  },
+  "iam": {
+    "chart": "istio-addons-iam",
+    "chart_sha256": "b8fde799db8ff41e17341bc8758f81b02ed98995a39312f59c7abb803a316029",
+    "gateway_host": "iam.${domain}",
+    "gateway_selector": "ingressgateway-internal",
+    "virtualservice_hosts": ["*"]
+  }
+}

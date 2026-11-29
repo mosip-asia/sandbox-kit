@@ -1,0 +1,1385 @@
+{
+  "schema_version": 1,
+  "infra_commit": "9b708fefbda9af5dd0b566317a2ce3b25d76dfe9",
+  "source_manifest_sha256": "987fc59e13753a1c8761b2b53aa8585a2d8b6be200a72572264cab48694d420f",
+  "baseline_lock_sha256": "f0f930d66d0ea414e82491962283a5c0968af9b7ec1287ed823b8e0311253328",
+  "charts": [
+    {
+      "release": "softhsm-esignet",
+      "chart": "softhsm",
+      "version": "12.0.1",
+      "repository": "https://mosip.github.io/mosip-helm",
+      "url": "https://mosip.github.io/mosip-helm/softhsm-12.0.1.tgz",
+      "sha256": "599a90d597eba9ce19bc658edf7f6dbd442c1f6fe085b0a8eaec609e03f83836",
+      "cache_filename": "599a90d597eba9ce19bc658edf7f6dbd442c1f6fe085b0a8eaec609e03f83836.tgz",
+      "status": "package_verified",
+      "inventory": {
+        "metadata": {
+          "apiVersion": "v2",
+          "dependencies": [
+            {
+              "name": "common",
+              "repository": "https://charts.bitnami.com/bitnami",
+              "tags": [
+                "bitnami-common"
+              ],
+              "version": "1.x.x"
+            }
+          ],
+          "description": "A Helm chart for MOSIP Softhsm module",
+          "home": "https://mosip.io",
+          "keywords": [
+            "softhsm",
+            "hsm"
+          ],
+          "maintainers": [
+            {
+              "email": "info@mosip.io",
+              "name": "MOSIP"
+            }
+          ],
+          "name": "softhsm",
+          "type": "application",
+          "version": "12.0.1"
+        },
+        "lock": {
+          "dependencies": [
+            {
+              "name": "common",
+              "repository": "https://charts.bitnami.com/bitnami",
+              "version": "1.17.1"
+            }
+          ],
+          "digest": "sha256:dacc73770a5640c011e067ff8840ddf89631fc19016c8d0a9e5ea160e7da8690",
+          "generated": "2024-03-18T06:04:04.596459283Z"
+        },
+        "bundled_dependencies": [
+          {
+            "path": "softhsm/charts/common/",
+            "name": "common",
+            "version": "1.17.1",
+            "format": "expanded directory",
+            "file_count": 23,
+            "file_manifest_sha256": "164697e012699487ddcb66da173f07687f0b6bea615c6da919b8495fab4f66e7",
+            "files": [
+              {
+                "path": ".helmignore",
+                "sha256": "6a475186ccbaa9a0a4de5e96a5cb6ddcf9fad0d76bc38e04470ac84445b21a16"
+              },
+              {
+                "path": "Chart.yaml",
+                "sha256": "e1735bad029b0510dc7f4436a970a9ba4613363ab747878092e213a0b4b3fa88"
+              },
+              {
+                "path": "README.md",
+                "sha256": "862b8574e906b0663ca0a96b9ebab9d18ca989dcf39d7b61916c48b86b59f9ab"
+              },
+              {
+                "path": "templates/_affinities.tpl",
+                "sha256": "86af295f7920f04347ba969965c0f312f3414aa25e224bfa0b3a329e8396ecbb"
+              },
+              {
+                "path": "templates/_capabilities.tpl",
+                "sha256": "a6ba76a078ac8307cb9a296650e0e6eb64f3d1f95546b2f586c174c6875d722d"
+              },
+              {
+                "path": "templates/_errors.tpl",
+                "sha256": "ecc150dcca7053bf75136dc72d8b8ee6c769cfa885681323054f9e5b5f9bee23"
+              },
+              {
+                "path": "templates/_images.tpl",
+                "sha256": "626192f07bf25808e0519659ea6c42c1af673fdcf32995ec5d0897e39abff10d"
+              },
+              {
+                "path": "templates/_ingress.tpl",
+                "sha256": "3e6989147d611b8653ec5af0a432bc636d09e5e73150d5720e52863a8fe98a49"
+              },
+              {
+                "path": "templates/_labels.tpl",
+                "sha256": "5c3b28acb18427a3accf6bc8414ff9e831d4762031fdb4a4f0e7e894c01505d1"
+              },
+              {
+                "path": "templates/_names.tpl",
+                "sha256": "5647f84839b7ae3e4d3ca7235f8c7e3057b23f06989d3e7ad5d092c2f278f009"
+              },
+              {
+                "path": "templates/_secrets.tpl",
+                "sha256": "b2d01f17446d5ca81c25bf6face0a2e1909fd832a5652c1c8507476c40b80d8e"
+              },
+              {
+                "path": "templates/_storage.tpl",
+                "sha256": "dae1f6b2098e88c699995005d82155bb356eb5919b4a41a14526de311d78dd9a"
+              },
+              {
+                "path": "templates/_tplvalues.tpl",
+                "sha256": "48fd199f170fe90b9599dd948092b310d64bd76e8492bf587d2cc1d776cb8295"
+              },
+              {
+                "path": "templates/_utils.tpl",
+                "sha256": "92c074643ed73562fa532ba963dbd26ba72e51160f3ad383fa95d3265872f4f0"
+              },
+              {
+                "path": "templates/_warnings.tpl",
+                "sha256": "c0381b83a0d1971d05683153d5841c41ab5ca41224ccdf6541e8394ac4fab7f2"
+              },
+              {
+                "path": "templates/validations/_cassandra.tpl",
+                "sha256": "bd6182c6df31e933533b4e8c9d788452a42ff9b063f6a649b1df2ff5e0b0431d"
+              },
+              {
+                "path": "templates/validations/_mariadb.tpl",
+                "sha256": "c9910f689eeb6768853438da4a606d92777123f27252463a5997addcdac68985"
+              },
+              {
+                "path": "templates/validations/_mongodb.tpl",
+                "sha256": "37617e68d22475dbb5cb80e3a2f2145d9135bcbeec3927fcc23c57f2f97be68d"
+              },
+              {
+                "path": "templates/validations/_mysql.tpl",
+                "sha256": "dab9e79419eeab0c3688dfa9205bc83f7f090c87172981e80e15345670134d12"
+              },
+              {
+                "path": "templates/validations/_postgresql.tpl",
+                "sha256": "3af6fdfdd85fb55e0da8b136fb74a2c04fe98bb9450560524d6cdc1622c00e52"
+              },
+              {
+                "path": "templates/validations/_redis.tpl",
+                "sha256": "664d16234ab63cd4fa3b1da7f126bb1f160b7c1c1a1cd82a07f7ad71ce4a4fab"
+              },
+              {
+                "path": "templates/validations/_validations.tpl",
+                "sha256": "58a5467f3baa3c6a6389587efc57cb7230a32021ae7f5b7658321940b4b7a82c"
+              },
+              {
+                "path": "values.yaml",
+                "sha256": "a2fa90adf1019c9bae311019555a76baceae446a1528132b42777412a92875e3"
+              }
+            ]
+          }
+        ]
+      },
+      "index_sha256": "11b618f20ca8a96bddddef86a4763bc88bafb508bd2a15add1e3b7b3bbf3ea9d"
+    },
+    {
+      "release": "artifactory-1202",
+      "chart": "artifactory",
+      "version": "12.0.2",
+      "repository": "https://mosip.github.io/mosip-helm",
+      "url": "https://mosip.github.io/mosip-helm/artifactory-12.0.2.tgz",
+      "sha256": "9be3a75ea96e33eb4bb37526aaac020b83fc3ae5f4301debe9526fe384eb44c9",
+      "cache_filename": "9be3a75ea96e33eb4bb37526aaac020b83fc3ae5f4301debe9526fe384eb44c9.tgz",
+      "status": "package_verified",
+      "inventory": {
+        "metadata": {
+          "apiVersion": "v2",
+          "dependencies": [
+            {
+              "name": "common",
+              "repository": "https://charts.bitnami.com/bitnami",
+              "tags": [
+                "bitnami-common"
+              ],
+              "version": "1.x.x"
+            }
+          ],
+          "description": "A Helm chart for MOSIP Artifactory",
+          "home": "https://mosip.io",
+          "keywords": [
+            "artifactory",
+            "antivirus",
+            "anti-virus"
+          ],
+          "maintainers": [
+            {
+              "email": "info@mosip.io",
+              "name": "MOSIP"
+            }
+          ],
+          "name": "artifactory",
+          "type": "application",
+          "version": "12.0.2"
+        },
+        "lock": {
+          "dependencies": [
+            {
+              "name": "common",
+              "repository": "https://charts.bitnami.com/bitnami",
+              "version": "1.17.1"
+            }
+          ],
+          "digest": "sha256:dacc73770a5640c011e067ff8840ddf89631fc19016c8d0a9e5ea160e7da8690",
+          "generated": "2024-07-10T10:36:03.512556277Z"
+        },
+        "bundled_dependencies": [
+          {
+            "path": "artifactory/charts/common/",
+            "name": "common",
+            "version": "1.17.1",
+            "format": "expanded directory",
+            "file_count": 23,
+            "file_manifest_sha256": "164697e012699487ddcb66da173f07687f0b6bea615c6da919b8495fab4f66e7",
+            "files": [
+              {
+                "path": ".helmignore",
+                "sha256": "6a475186ccbaa9a0a4de5e96a5cb6ddcf9fad0d76bc38e04470ac84445b21a16"
+              },
+              {
+                "path": "Chart.yaml",
+                "sha256": "e1735bad029b0510dc7f4436a970a9ba4613363ab747878092e213a0b4b3fa88"
+              },
+              {
+                "path": "README.md",
+                "sha256": "862b8574e906b0663ca0a96b9ebab9d18ca989dcf39d7b61916c48b86b59f9ab"
+              },
+              {
+                "path": "templates/_affinities.tpl",
+                "sha256": "86af295f7920f04347ba969965c0f312f3414aa25e224bfa0b3a329e8396ecbb"
+              },
+              {
+                "path": "templates/_capabilities.tpl",
+                "sha256": "a6ba76a078ac8307cb9a296650e0e6eb64f3d1f95546b2f586c174c6875d722d"
+              },
+              {
+                "path": "templates/_errors.tpl",
+                "sha256": "ecc150dcca7053bf75136dc72d8b8ee6c769cfa885681323054f9e5b5f9bee23"
+              },
+              {
+                "path": "templates/_images.tpl",
+                "sha256": "626192f07bf25808e0519659ea6c42c1af673fdcf32995ec5d0897e39abff10d"
+              },
+              {
+                "path": "templates/_ingress.tpl",
+                "sha256": "3e6989147d611b8653ec5af0a432bc636d09e5e73150d5720e52863a8fe98a49"
+              },
+              {
+                "path": "templates/_labels.tpl",
+                "sha256": "5c3b28acb18427a3accf6bc8414ff9e831d4762031fdb4a4f0e7e894c01505d1"
+              },
+              {
+                "path": "templates/_names.tpl",
+                "sha256": "5647f84839b7ae3e4d3ca7235f8c7e3057b23f06989d3e7ad5d092c2f278f009"
+              },
+              {
+                "path": "templates/_secrets.tpl",
+                "sha256": "b2d01f17446d5ca81c25bf6face0a2e1909fd832a5652c1c8507476c40b80d8e"
+              },
+              {
+                "path": "templates/_storage.tpl",
+                "sha256": "dae1f6b2098e88c699995005d82155bb356eb5919b4a41a14526de311d78dd9a"
+              },
+              {
+                "path": "templates/_tplvalues.tpl",
+                "sha256": "48fd199f170fe90b9599dd948092b310d64bd76e8492bf587d2cc1d776cb8295"
+              },
+              {
+                "path": "templates/_utils.tpl",
+                "sha256": "92c074643ed73562fa532ba963dbd26ba72e51160f3ad383fa95d3265872f4f0"
+              },
+              {
+                "path": "templates/_warnings.tpl",
+                "sha256": "c0381b83a0d1971d05683153d5841c41ab5ca41224ccdf6541e8394ac4fab7f2"
+              },
+              {
+                "path": "templates/validations/_cassandra.tpl",
+                "sha256": "bd6182c6df31e933533b4e8c9d788452a42ff9b063f6a649b1df2ff5e0b0431d"
+              },
+              {
+                "path": "templates/validations/_mariadb.tpl",
+                "sha256": "c9910f689eeb6768853438da4a606d92777123f27252463a5997addcdac68985"
+              },
+              {
+                "path": "templates/validations/_mongodb.tpl",
+                "sha256": "37617e68d22475dbb5cb80e3a2f2145d9135bcbeec3927fcc23c57f2f97be68d"
+              },
+              {
+                "path": "templates/validations/_mysql.tpl",
+                "sha256": "dab9e79419eeab0c3688dfa9205bc83f7f090c87172981e80e15345670134d12"
+              },
+              {
+                "path": "templates/validations/_postgresql.tpl",
+                "sha256": "3af6fdfdd85fb55e0da8b136fb74a2c04fe98bb9450560524d6cdc1622c00e52"
+              },
+              {
+                "path": "templates/validations/_redis.tpl",
+                "sha256": "664d16234ab63cd4fa3b1da7f126bb1f160b7c1c1a1cd82a07f7ad71ce4a4fab"
+              },
+              {
+                "path": "templates/validations/_validations.tpl",
+                "sha256": "58a5467f3baa3c6a6389587efc57cb7230a32021ae7f5b7658321940b4b7a82c"
+              },
+              {
+                "path": "values.yaml",
+                "sha256": "a2fa90adf1019c9bae311019555a76baceae446a1528132b42777412a92875e3"
+              }
+            ]
+          }
+        ]
+      },
+      "index_sha256": "11b618f20ca8a96bddddef86a4763bc88bafb508bd2a15add1e3b7b3bbf3ea9d"
+    },
+    {
+      "release": "esignet",
+      "chart": "esignet",
+      "version": "1.4.1",
+      "repository": "https://mosip.github.io/mosip-helm",
+      "url": "https://mosip.github.io/mosip-helm/esignet-1.4.1.tgz",
+      "sha256": "bf19d2868f569049ff8910d21455d38c833423ab8b288dbd7f39d82cd78f6069",
+      "cache_filename": "bf19d2868f569049ff8910d21455d38c833423ab8b288dbd7f39d82cd78f6069.tgz",
+      "status": "package_verified",
+      "inventory": {
+        "metadata": {
+          "apiVersion": "v2",
+          "dependencies": [
+            {
+              "name": "common",
+              "repository": "https://charts.bitnami.com/bitnami",
+              "tags": [
+                "bitnami-common"
+              ],
+              "version": "1.x.x"
+            }
+          ],
+          "description": "A Helm chart for MOSIP esignet module",
+          "home": "https://mosip.io",
+          "keywords": [
+            "mosip",
+            "esignet"
+          ],
+          "maintainers": [
+            {
+              "email": "info@mosip.io",
+              "name": "MOSIP"
+            }
+          ],
+          "name": "esignet",
+          "type": "application",
+          "version": "1.4.1"
+        },
+        "lock": {
+          "dependencies": [
+            {
+              "name": "common",
+              "repository": "https://charts.bitnami.com/bitnami",
+              "version": "1.17.1"
+            }
+          ],
+          "digest": "sha256:dacc73770a5640c011e067ff8840ddf89631fc19016c8d0a9e5ea160e7da8690",
+          "generated": "2024-11-22T05:03:10.612322758Z"
+        },
+        "bundled_dependencies": [
+          {
+            "path": "esignet/charts/common/",
+            "name": "common",
+            "version": "1.17.1",
+            "format": "expanded directory",
+            "file_count": 23,
+            "file_manifest_sha256": "164697e012699487ddcb66da173f07687f0b6bea615c6da919b8495fab4f66e7",
+            "files": [
+              {
+                "path": ".helmignore",
+                "sha256": "6a475186ccbaa9a0a4de5e96a5cb6ddcf9fad0d76bc38e04470ac84445b21a16"
+              },
+              {
+                "path": "Chart.yaml",
+                "sha256": "e1735bad029b0510dc7f4436a970a9ba4613363ab747878092e213a0b4b3fa88"
+              },
+              {
+                "path": "README.md",
+                "sha256": "862b8574e906b0663ca0a96b9ebab9d18ca989dcf39d7b61916c48b86b59f9ab"
+              },
+              {
+                "path": "templates/_affinities.tpl",
+                "sha256": "86af295f7920f04347ba969965c0f312f3414aa25e224bfa0b3a329e8396ecbb"
+              },
+              {
+                "path": "templates/_capabilities.tpl",
+                "sha256": "a6ba76a078ac8307cb9a296650e0e6eb64f3d1f95546b2f586c174c6875d722d"
+              },
+              {
+                "path": "templates/_errors.tpl",
+                "sha256": "ecc150dcca7053bf75136dc72d8b8ee6c769cfa885681323054f9e5b5f9bee23"
+              },
+              {
+                "path": "templates/_images.tpl",
+                "sha256": "626192f07bf25808e0519659ea6c42c1af673fdcf32995ec5d0897e39abff10d"
+              },
+              {
+                "path": "templates/_ingress.tpl",
+                "sha256": "3e6989147d611b8653ec5af0a432bc636d09e5e73150d5720e52863a8fe98a49"
+              },
+              {
+                "path": "templates/_labels.tpl",
+                "sha256": "5c3b28acb18427a3accf6bc8414ff9e831d4762031fdb4a4f0e7e894c01505d1"
+              },
+              {
+                "path": "templates/_names.tpl",
+                "sha256": "5647f84839b7ae3e4d3ca7235f8c7e3057b23f06989d3e7ad5d092c2f278f009"
+              },
+              {
+                "path": "templates/_secrets.tpl",
+                "sha256": "b2d01f17446d5ca81c25bf6face0a2e1909fd832a5652c1c8507476c40b80d8e"
+              },
+              {
+                "path": "templates/_storage.tpl",
+                "sha256": "dae1f6b2098e88c699995005d82155bb356eb5919b4a41a14526de311d78dd9a"
+              },
+              {
+                "path": "templates/_tplvalues.tpl",
+                "sha256": "48fd199f170fe90b9599dd948092b310d64bd76e8492bf587d2cc1d776cb8295"
+              },
+              {
+                "path": "templates/_utils.tpl",
+                "sha256": "92c074643ed73562fa532ba963dbd26ba72e51160f3ad383fa95d3265872f4f0"
+              },
+              {
+                "path": "templates/_warnings.tpl",
+                "sha256": "c0381b83a0d1971d05683153d5841c41ab5ca41224ccdf6541e8394ac4fab7f2"
+              },
+              {
+                "path": "templates/validations/_cassandra.tpl",
+                "sha256": "bd6182c6df31e933533b4e8c9d788452a42ff9b063f6a649b1df2ff5e0b0431d"
+              },
+              {
+                "path": "templates/validations/_mariadb.tpl",
+                "sha256": "c9910f689eeb6768853438da4a606d92777123f27252463a5997addcdac68985"
+              },
+              {
+                "path": "templates/validations/_mongodb.tpl",
+                "sha256": "37617e68d22475dbb5cb80e3a2f2145d9135bcbeec3927fcc23c57f2f97be68d"
+              },
+              {
+                "path": "templates/validations/_mysql.tpl",
+                "sha256": "dab9e79419eeab0c3688dfa9205bc83f7f090c87172981e80e15345670134d12"
+              },
+              {
+                "path": "templates/validations/_postgresql.tpl",
+                "sha256": "3af6fdfdd85fb55e0da8b136fb74a2c04fe98bb9450560524d6cdc1622c00e52"
+              },
+              {
+                "path": "templates/validations/_redis.tpl",
+                "sha256": "664d16234ab63cd4fa3b1da7f126bb1f160b7c1c1a1cd82a07f7ad71ce4a4fab"
+              },
+              {
+                "path": "templates/validations/_validations.tpl",
+                "sha256": "58a5467f3baa3c6a6389587efc57cb7230a32021ae7f5b7658321940b4b7a82c"
+              },
+              {
+                "path": "values.yaml",
+                "sha256": "a2fa90adf1019c9bae311019555a76baceae446a1528132b42777412a92875e3"
+              }
+            ]
+          }
+        ]
+      },
+      "index_sha256": "11b618f20ca8a96bddddef86a4763bc88bafb508bd2a15add1e3b7b3bbf3ea9d"
+    },
+    {
+      "release": "oidc-ui",
+      "chart": "oidc-ui",
+      "version": "1.4.1",
+      "repository": "https://mosip.github.io/mosip-helm",
+      "url": "https://mosip.github.io/mosip-helm/oidc-ui-1.4.1.tgz",
+      "sha256": "c3d47c3bedd9e4beb68416c0486378dd0421237b6f87fc02aa1eacf3fa51bbd7",
+      "cache_filename": "c3d47c3bedd9e4beb68416c0486378dd0421237b6f87fc02aa1eacf3fa51bbd7.tgz",
+      "status": "package_verified",
+      "inventory": {
+        "metadata": {
+          "apiVersion": "v2",
+          "dependencies": [
+            {
+              "name": "common",
+              "repository": "https://charts.bitnami.com/bitnami",
+              "tags": [
+                "bitnami-common"
+              ],
+              "version": "1.x.x"
+            }
+          ],
+          "description": "A Helm chart for MOSIP OIDC UI module",
+          "home": "https://mosip.io",
+          "keywords": [
+            "mosip",
+            "oidc-ui"
+          ],
+          "maintainers": [
+            {
+              "email": "info@mosip.io",
+              "name": "MOSIP"
+            }
+          ],
+          "name": "oidc-ui",
+          "type": "application",
+          "version": "1.4.1"
+        },
+        "lock": {
+          "dependencies": [
+            {
+              "name": "common",
+              "repository": "https://charts.bitnami.com/bitnami",
+              "version": "1.17.1"
+            }
+          ],
+          "digest": "sha256:dacc73770a5640c011e067ff8840ddf89631fc19016c8d0a9e5ea160e7da8690",
+          "generated": "2022-09-28T12:54:46.728680502+05:30"
+        },
+        "bundled_dependencies": [
+          {
+            "path": "oidc-ui/charts/common/",
+            "name": "common",
+            "version": "1.17.1",
+            "format": "expanded directory",
+            "file_count": 23,
+            "file_manifest_sha256": "164697e012699487ddcb66da173f07687f0b6bea615c6da919b8495fab4f66e7",
+            "files": [
+              {
+                "path": ".helmignore",
+                "sha256": "6a475186ccbaa9a0a4de5e96a5cb6ddcf9fad0d76bc38e04470ac84445b21a16"
+              },
+              {
+                "path": "Chart.yaml",
+                "sha256": "e1735bad029b0510dc7f4436a970a9ba4613363ab747878092e213a0b4b3fa88"
+              },
+              {
+                "path": "README.md",
+                "sha256": "862b8574e906b0663ca0a96b9ebab9d18ca989dcf39d7b61916c48b86b59f9ab"
+              },
+              {
+                "path": "templates/_affinities.tpl",
+                "sha256": "86af295f7920f04347ba969965c0f312f3414aa25e224bfa0b3a329e8396ecbb"
+              },
+              {
+                "path": "templates/_capabilities.tpl",
+                "sha256": "a6ba76a078ac8307cb9a296650e0e6eb64f3d1f95546b2f586c174c6875d722d"
+              },
+              {
+                "path": "templates/_errors.tpl",
+                "sha256": "ecc150dcca7053bf75136dc72d8b8ee6c769cfa885681323054f9e5b5f9bee23"
+              },
+              {
+                "path": "templates/_images.tpl",
+                "sha256": "626192f07bf25808e0519659ea6c42c1af673fdcf32995ec5d0897e39abff10d"
+              },
+              {
+                "path": "templates/_ingress.tpl",
+                "sha256": "3e6989147d611b8653ec5af0a432bc636d09e5e73150d5720e52863a8fe98a49"
+              },
+              {
+                "path": "templates/_labels.tpl",
+                "sha256": "5c3b28acb18427a3accf6bc8414ff9e831d4762031fdb4a4f0e7e894c01505d1"
+              },
+              {
+                "path": "templates/_names.tpl",
+                "sha256": "5647f84839b7ae3e4d3ca7235f8c7e3057b23f06989d3e7ad5d092c2f278f009"
+              },
+              {
+                "path": "templates/_secrets.tpl",
+                "sha256": "b2d01f17446d5ca81c25bf6face0a2e1909fd832a5652c1c8507476c40b80d8e"
+              },
+              {
+                "path": "templates/_storage.tpl",
+                "sha256": "dae1f6b2098e88c699995005d82155bb356eb5919b4a41a14526de311d78dd9a"
+              },
+              {
+                "path": "templates/_tplvalues.tpl",
+                "sha256": "48fd199f170fe90b9599dd948092b310d64bd76e8492bf587d2cc1d776cb8295"
+              },
+              {
+                "path": "templates/_utils.tpl",
+                "sha256": "92c074643ed73562fa532ba963dbd26ba72e51160f3ad383fa95d3265872f4f0"
+              },
+              {
+                "path": "templates/_warnings.tpl",
+                "sha256": "c0381b83a0d1971d05683153d5841c41ab5ca41224ccdf6541e8394ac4fab7f2"
+              },
+              {
+                "path": "templates/validations/_cassandra.tpl",
+                "sha256": "bd6182c6df31e933533b4e8c9d788452a42ff9b063f6a649b1df2ff5e0b0431d"
+              },
+              {
+                "path": "templates/validations/_mariadb.tpl",
+                "sha256": "c9910f689eeb6768853438da4a606d92777123f27252463a5997addcdac68985"
+              },
+              {
+                "path": "templates/validations/_mongodb.tpl",
+                "sha256": "37617e68d22475dbb5cb80e3a2f2145d9135bcbeec3927fcc23c57f2f97be68d"
+              },
+              {
+                "path": "templates/validations/_mysql.tpl",
+                "sha256": "dab9e79419eeab0c3688dfa9205bc83f7f090c87172981e80e15345670134d12"
+              },
+              {
+                "path": "templates/validations/_postgresql.tpl",
+                "sha256": "3af6fdfdd85fb55e0da8b136fb74a2c04fe98bb9450560524d6cdc1622c00e52"
+              },
+              {
+                "path": "templates/validations/_redis.tpl",
+                "sha256": "664d16234ab63cd4fa3b1da7f126bb1f160b7c1c1a1cd82a07f7ad71ce4a4fab"
+              },
+              {
+                "path": "templates/validations/_validations.tpl",
+                "sha256": "58a5467f3baa3c6a6389587efc57cb7230a32021ae7f5b7658321940b4b7a82c"
+              },
+              {
+                "path": "values.yaml",
+                "sha256": "a2fa90adf1019c9bae311019555a76baceae446a1528132b42777412a92875e3"
+              }
+            ]
+          }
+        ]
+      },
+      "index_sha256": "11b618f20ca8a96bddddef86a4763bc88bafb508bd2a15add1e3b7b3bbf3ea9d"
+    },
+    {
+      "release": "esignet-redis",
+      "chart": "redis",
+      "version": "17.3.14",
+      "repository": "https://charts.bitnami.com/bitnami",
+      "url": "https://charts.bitnami.com/bitnami/redis-17.3.14.tgz",
+      "sha256": "2a410a35bade6c56567cd93cb6748fbf41c5e68d771cc11693b937dacc6f9351",
+      "cache_filename": "2a410a35bade6c56567cd93cb6748fbf41c5e68d771cc11693b937dacc6f9351.tgz",
+      "status": "package_verified",
+      "inventory": {
+        "metadata": {
+          "annotations": {
+            "category": "Database"
+          },
+          "apiVersion": "v2",
+          "appVersion": "7.0.5",
+          "dependencies": [
+            {
+              "name": "common",
+              "repository": "https://charts.bitnami.com/bitnami",
+              "tags": [
+                "bitnami-common"
+              ],
+              "version": "2.x.x"
+            }
+          ],
+          "description": "Redis(R) is an open source, advanced key-value store. It is often referred to as a data structure server since keys can contain strings, hashes, lists, sets and sorted sets.",
+          "home": "https://github.com/bitnami/charts/tree/main/bitnami/redis",
+          "icon": "https://bitnami.com/assets/stacks/redis/img/redis-stack-220x234.png",
+          "keywords": [
+            "redis",
+            "keyvalue",
+            "database"
+          ],
+          "maintainers": [
+            {
+              "name": "Bitnami",
+              "url": "https://github.com/bitnami/charts"
+            }
+          ],
+          "name": "redis",
+          "sources": [
+            "https://github.com/bitnami/containers/tree/main/bitnami/redis"
+          ],
+          "version": "17.3.14"
+        },
+        "lock": {
+          "dependencies": [
+            {
+              "name": "common",
+              "repository": "https://charts.bitnami.com/bitnami",
+              "version": "2.2.1"
+            }
+          ],
+          "digest": "sha256:6c67cfa9945bf608209d4e2ca8f17079fca4770907c7902d984187ab5b21811e",
+          "generated": "2022-12-03T09:54:47.520083528Z"
+        },
+        "bundled_dependencies": [
+          {
+            "path": "redis/charts/common/",
+            "name": "common",
+            "version": "2.2.1",
+            "format": "expanded directory",
+            "file_count": 23,
+            "file_manifest_sha256": "1862aaf4d0d5e3e724573183dc40df2da7d184b74381e55f12a952da1afeacc8",
+            "files": [
+              {
+                "path": ".helmignore",
+                "sha256": "6a475186ccbaa9a0a4de5e96a5cb6ddcf9fad0d76bc38e04470ac84445b21a16"
+              },
+              {
+                "path": "Chart.yaml",
+                "sha256": "6f193c2ffe9b4d2355ea63c19e49534025ad46ef90a1d5cb3712264e61c47510"
+              },
+              {
+                "path": "README.md",
+                "sha256": "78bd94fb797004ae7059a1f4046cea6732c7ff9a486a666e8a9466db3985a455"
+              },
+              {
+                "path": "templates/_affinities.tpl",
+                "sha256": "4201a90ea7cf93b6b4319e9fede17ea7b5bb557e294a0835817d145ba3efc71a"
+              },
+              {
+                "path": "templates/_capabilities.tpl",
+                "sha256": "a6ba76a078ac8307cb9a296650e0e6eb64f3d1f95546b2f586c174c6875d722d"
+              },
+              {
+                "path": "templates/_errors.tpl",
+                "sha256": "ecc150dcca7053bf75136dc72d8b8ee6c769cfa885681323054f9e5b5f9bee23"
+              },
+              {
+                "path": "templates/_images.tpl",
+                "sha256": "bea0f170b6ad26f9fe5ce34d4401db3112bba8b972dbeb3023bd80e953e70b5a"
+              },
+              {
+                "path": "templates/_ingress.tpl",
+                "sha256": "3b156245446def557bf04d9ed1803a2573cab04eb31782a518e47bff7804e92d"
+              },
+              {
+                "path": "templates/_labels.tpl",
+                "sha256": "5c3b28acb18427a3accf6bc8414ff9e831d4762031fdb4a4f0e7e894c01505d1"
+              },
+              {
+                "path": "templates/_names.tpl",
+                "sha256": "5647f84839b7ae3e4d3ca7235f8c7e3057b23f06989d3e7ad5d092c2f278f009"
+              },
+              {
+                "path": "templates/_secrets.tpl",
+                "sha256": "7f7fc50de873e38d0d2ecb7bdaac5bd9a0809e873dd909920e099ca33e7f12ef"
+              },
+              {
+                "path": "templates/_storage.tpl",
+                "sha256": "dae1f6b2098e88c699995005d82155bb356eb5919b4a41a14526de311d78dd9a"
+              },
+              {
+                "path": "templates/_tplvalues.tpl",
+                "sha256": "48fd199f170fe90b9599dd948092b310d64bd76e8492bf587d2cc1d776cb8295"
+              },
+              {
+                "path": "templates/_utils.tpl",
+                "sha256": "92c074643ed73562fa532ba963dbd26ba72e51160f3ad383fa95d3265872f4f0"
+              },
+              {
+                "path": "templates/_warnings.tpl",
+                "sha256": "c0381b83a0d1971d05683153d5841c41ab5ca41224ccdf6541e8394ac4fab7f2"
+              },
+              {
+                "path": "templates/validations/_cassandra.tpl",
+                "sha256": "bd6182c6df31e933533b4e8c9d788452a42ff9b063f6a649b1df2ff5e0b0431d"
+              },
+              {
+                "path": "templates/validations/_mariadb.tpl",
+                "sha256": "c9910f689eeb6768853438da4a606d92777123f27252463a5997addcdac68985"
+              },
+              {
+                "path": "templates/validations/_mongodb.tpl",
+                "sha256": "37617e68d22475dbb5cb80e3a2f2145d9135bcbeec3927fcc23c57f2f97be68d"
+              },
+              {
+                "path": "templates/validations/_mysql.tpl",
+                "sha256": "dab9e79419eeab0c3688dfa9205bc83f7f090c87172981e80e15345670134d12"
+              },
+              {
+                "path": "templates/validations/_postgresql.tpl",
+                "sha256": "3af6fdfdd85fb55e0da8b136fb74a2c04fe98bb9450560524d6cdc1622c00e52"
+              },
+              {
+                "path": "templates/validations/_redis.tpl",
+                "sha256": "664d16234ab63cd4fa3b1da7f126bb1f160b7c1c1a1cd82a07f7ad71ce4a4fab"
+              },
+              {
+                "path": "templates/validations/_validations.tpl",
+                "sha256": "58a5467f3baa3c6a6389587efc57cb7230a32021ae7f5b7658321940b4b7a82c"
+              },
+              {
+                "path": "values.yaml",
+                "sha256": "a2fa90adf1019c9bae311019555a76baceae446a1528132b42777412a92875e3"
+              }
+            ]
+          }
+        ]
+      },
+      "index_sha256": "c06629400058660b4076bfd1e2536183642b14d0e2fc9ed394642a75cd0dc813"
+    },
+    {
+      "release": "postgres-init-esignet",
+      "chart": "postgres-init",
+      "version": "12.0.1",
+      "repository": "https://mosip.github.io/mosip-helm",
+      "url": "https://mosip.github.io/mosip-helm/postgres-init-12.0.1.tgz",
+      "sha256": "ad8af28dea8183b21222f7ceee54c7117163302e3dfde6e9040395167dd4dd8d",
+      "cache_filename": "ad8af28dea8183b21222f7ceee54c7117163302e3dfde6e9040395167dd4dd8d.tgz",
+      "status": "package_verified",
+      "inventory": {
+        "metadata": {
+          "apiVersion": "v2",
+          "appVersion": "1.2.0",
+          "dependencies": [
+            {
+              "name": "common",
+              "repository": "https://charts.bitnami.com/bitnami",
+              "tags": [
+                "bitnami-common"
+              ],
+              "version": "1.x.x"
+            }
+          ],
+          "description": "A Helm chart for Kubernetes to initialize various Postgres DBs.",
+          "home": "https://mosip.io",
+          "keywords": [
+            "postgres",
+            "db",
+            "database"
+          ],
+          "maintainers": [
+            {
+              "email": "info@mosip.io",
+              "name": "MOSIP"
+            }
+          ],
+          "name": "postgres-init",
+          "type": "application",
+          "version": "12.0.1"
+        },
+        "lock": {
+          "dependencies": [
+            {
+              "name": "common",
+              "repository": "https://charts.bitnami.com/bitnami",
+              "version": "1.17.1"
+            }
+          ],
+          "digest": "sha256:dacc73770a5640c011e067ff8840ddf89631fc19016c8d0a9e5ea160e7da8690",
+          "generated": "2024-03-18T06:07:13.22526847Z"
+        },
+        "bundled_dependencies": [
+          {
+            "path": "postgres-init/charts/common/",
+            "name": "common",
+            "version": "1.17.1",
+            "format": "expanded directory",
+            "file_count": 23,
+            "file_manifest_sha256": "164697e012699487ddcb66da173f07687f0b6bea615c6da919b8495fab4f66e7",
+            "files": [
+              {
+                "path": ".helmignore",
+                "sha256": "6a475186ccbaa9a0a4de5e96a5cb6ddcf9fad0d76bc38e04470ac84445b21a16"
+              },
+              {
+                "path": "Chart.yaml",
+                "sha256": "e1735bad029b0510dc7f4436a970a9ba4613363ab747878092e213a0b4b3fa88"
+              },
+              {
+                "path": "README.md",
+                "sha256": "862b8574e906b0663ca0a96b9ebab9d18ca989dcf39d7b61916c48b86b59f9ab"
+              },
+              {
+                "path": "templates/_affinities.tpl",
+                "sha256": "86af295f7920f04347ba969965c0f312f3414aa25e224bfa0b3a329e8396ecbb"
+              },
+              {
+                "path": "templates/_capabilities.tpl",
+                "sha256": "a6ba76a078ac8307cb9a296650e0e6eb64f3d1f95546b2f586c174c6875d722d"
+              },
+              {
+                "path": "templates/_errors.tpl",
+                "sha256": "ecc150dcca7053bf75136dc72d8b8ee6c769cfa885681323054f9e5b5f9bee23"
+              },
+              {
+                "path": "templates/_images.tpl",
+                "sha256": "626192f07bf25808e0519659ea6c42c1af673fdcf32995ec5d0897e39abff10d"
+              },
+              {
+                "path": "templates/_ingress.tpl",
+                "sha256": "3e6989147d611b8653ec5af0a432bc636d09e5e73150d5720e52863a8fe98a49"
+              },
+              {
+                "path": "templates/_labels.tpl",
+                "sha256": "5c3b28acb18427a3accf6bc8414ff9e831d4762031fdb4a4f0e7e894c01505d1"
+              },
+              {
+                "path": "templates/_names.tpl",
+                "sha256": "5647f84839b7ae3e4d3ca7235f8c7e3057b23f06989d3e7ad5d092c2f278f009"
+              },
+              {
+                "path": "templates/_secrets.tpl",
+                "sha256": "b2d01f17446d5ca81c25bf6face0a2e1909fd832a5652c1c8507476c40b80d8e"
+              },
+              {
+                "path": "templates/_storage.tpl",
+                "sha256": "dae1f6b2098e88c699995005d82155bb356eb5919b4a41a14526de311d78dd9a"
+              },
+              {
+                "path": "templates/_tplvalues.tpl",
+                "sha256": "48fd199f170fe90b9599dd948092b310d64bd76e8492bf587d2cc1d776cb8295"
+              },
+              {
+                "path": "templates/_utils.tpl",
+                "sha256": "92c074643ed73562fa532ba963dbd26ba72e51160f3ad383fa95d3265872f4f0"
+              },
+              {
+                "path": "templates/_warnings.tpl",
+                "sha256": "c0381b83a0d1971d05683153d5841c41ab5ca41224ccdf6541e8394ac4fab7f2"
+              },
+              {
+                "path": "templates/validations/_cassandra.tpl",
+                "sha256": "bd6182c6df31e933533b4e8c9d788452a42ff9b063f6a649b1df2ff5e0b0431d"
+              },
+              {
+                "path": "templates/validations/_mariadb.tpl",
+                "sha256": "c9910f689eeb6768853438da4a606d92777123f27252463a5997addcdac68985"
+              },
+              {
+                "path": "templates/validations/_mongodb.tpl",
+                "sha256": "37617e68d22475dbb5cb80e3a2f2145d9135bcbeec3927fcc23c57f2f97be68d"
+              },
+              {
+                "path": "templates/validations/_mysql.tpl",
+                "sha256": "dab9e79419eeab0c3688dfa9205bc83f7f090c87172981e80e15345670134d12"
+              },
+              {
+                "path": "templates/validations/_postgresql.tpl",
+                "sha256": "3af6fdfdd85fb55e0da8b136fb74a2c04fe98bb9450560524d6cdc1622c00e52"
+              },
+              {
+                "path": "templates/validations/_redis.tpl",
+                "sha256": "664d16234ab63cd4fa3b1da7f126bb1f160b7c1c1a1cd82a07f7ad71ce4a4fab"
+              },
+              {
+                "path": "templates/validations/_validations.tpl",
+                "sha256": "58a5467f3baa3c6a6389587efc57cb7230a32021ae7f5b7658321940b4b7a82c"
+              },
+              {
+                "path": "values.yaml",
+                "sha256": "a2fa90adf1019c9bae311019555a76baceae446a1528132b42777412a92875e3"
+              }
+            ]
+          }
+        ]
+      },
+      "index_sha256": "11b618f20ca8a96bddddef86a4763bc88bafb508bd2a15add1e3b7b3bbf3ea9d"
+    },
+    {
+      "release": "esignet-keycloak-init",
+      "chart": "keycloak-init",
+      "version": "12.0.2",
+      "repository": "https://mosip.github.io/mosip-helm",
+      "url": "https://mosip.github.io/mosip-helm/keycloak-init-12.0.2.tgz",
+      "sha256": "c8581e2c5f24ce729cf8ec0e7115a8e71c1b995d5b51d1c5417a405fc1044028",
+      "cache_filename": "c8581e2c5f24ce729cf8ec0e7115a8e71c1b995d5b51d1c5417a405fc1044028.tgz",
+      "status": "package_verified",
+      "inventory": {
+        "metadata": {
+          "apiVersion": "v2",
+          "appVersion": "1.2.0",
+          "dependencies": [
+            {
+              "name": "common",
+              "repository": "https://charts.bitnami.com/bitnami",
+              "tags": [
+                "bitnami-common"
+              ],
+              "version": "1.x.x"
+            }
+          ],
+          "description": "A Helm chart for Kubernetes to initialize Keycloak  (updating for test)",
+          "home": "https://mosip.io",
+          "keywords": [
+            "keycloak",
+            "access-management"
+          ],
+          "maintainers": [
+            {
+              "email": "info@mosip.io",
+              "name": "MOSIP"
+            }
+          ],
+          "name": "keycloak-init",
+          "type": "application",
+          "version": "12.0.2"
+        },
+        "lock": {
+          "dependencies": [
+            {
+              "name": "common",
+              "repository": "https://charts.bitnami.com/bitnami",
+              "version": "1.17.1"
+            }
+          ],
+          "digest": "sha256:dacc73770a5640c011e067ff8840ddf89631fc19016c8d0a9e5ea160e7da8690",
+          "generated": "2025-10-24T05:47:09.11308007Z"
+        },
+        "bundled_dependencies": [
+          {
+            "path": "keycloak-init/charts/common/",
+            "name": "common",
+            "version": "1.17.1",
+            "format": "expanded directory",
+            "file_count": 23,
+            "file_manifest_sha256": "164697e012699487ddcb66da173f07687f0b6bea615c6da919b8495fab4f66e7",
+            "files": [
+              {
+                "path": ".helmignore",
+                "sha256": "6a475186ccbaa9a0a4de5e96a5cb6ddcf9fad0d76bc38e04470ac84445b21a16"
+              },
+              {
+                "path": "Chart.yaml",
+                "sha256": "e1735bad029b0510dc7f4436a970a9ba4613363ab747878092e213a0b4b3fa88"
+              },
+              {
+                "path": "README.md",
+                "sha256": "862b8574e906b0663ca0a96b9ebab9d18ca989dcf39d7b61916c48b86b59f9ab"
+              },
+              {
+                "path": "templates/_affinities.tpl",
+                "sha256": "86af295f7920f04347ba969965c0f312f3414aa25e224bfa0b3a329e8396ecbb"
+              },
+              {
+                "path": "templates/_capabilities.tpl",
+                "sha256": "a6ba76a078ac8307cb9a296650e0e6eb64f3d1f95546b2f586c174c6875d722d"
+              },
+              {
+                "path": "templates/_errors.tpl",
+                "sha256": "ecc150dcca7053bf75136dc72d8b8ee6c769cfa885681323054f9e5b5f9bee23"
+              },
+              {
+                "path": "templates/_images.tpl",
+                "sha256": "626192f07bf25808e0519659ea6c42c1af673fdcf32995ec5d0897e39abff10d"
+              },
+              {
+                "path": "templates/_ingress.tpl",
+                "sha256": "3e6989147d611b8653ec5af0a432bc636d09e5e73150d5720e52863a8fe98a49"
+              },
+              {
+                "path": "templates/_labels.tpl",
+                "sha256": "5c3b28acb18427a3accf6bc8414ff9e831d4762031fdb4a4f0e7e894c01505d1"
+              },
+              {
+                "path": "templates/_names.tpl",
+                "sha256": "5647f84839b7ae3e4d3ca7235f8c7e3057b23f06989d3e7ad5d092c2f278f009"
+              },
+              {
+                "path": "templates/_secrets.tpl",
+                "sha256": "b2d01f17446d5ca81c25bf6face0a2e1909fd832a5652c1c8507476c40b80d8e"
+              },
+              {
+                "path": "templates/_storage.tpl",
+                "sha256": "dae1f6b2098e88c699995005d82155bb356eb5919b4a41a14526de311d78dd9a"
+              },
+              {
+                "path": "templates/_tplvalues.tpl",
+                "sha256": "48fd199f170fe90b9599dd948092b310d64bd76e8492bf587d2cc1d776cb8295"
+              },
+              {
+                "path": "templates/_utils.tpl",
+                "sha256": "92c074643ed73562fa532ba963dbd26ba72e51160f3ad383fa95d3265872f4f0"
+              },
+              {
+                "path": "templates/_warnings.tpl",
+                "sha256": "c0381b83a0d1971d05683153d5841c41ab5ca41224ccdf6541e8394ac4fab7f2"
+              },
+              {
+                "path": "templates/validations/_cassandra.tpl",
+                "sha256": "bd6182c6df31e933533b4e8c9d788452a42ff9b063f6a649b1df2ff5e0b0431d"
+              },
+              {
+                "path": "templates/validations/_mariadb.tpl",
+                "sha256": "c9910f689eeb6768853438da4a606d92777123f27252463a5997addcdac68985"
+              },
+              {
+                "path": "templates/validations/_mongodb.tpl",
+                "sha256": "37617e68d22475dbb5cb80e3a2f2145d9135bcbeec3927fcc23c57f2f97be68d"
+              },
+              {
+                "path": "templates/validations/_mysql.tpl",
+                "sha256": "dab9e79419eeab0c3688dfa9205bc83f7f090c87172981e80e15345670134d12"
+              },
+              {
+                "path": "templates/validations/_postgresql.tpl",
+                "sha256": "3af6fdfdd85fb55e0da8b136fb74a2c04fe98bb9450560524d6cdc1622c00e52"
+              },
+              {
+                "path": "templates/validations/_redis.tpl",
+                "sha256": "664d16234ab63cd4fa3b1da7f126bb1f160b7c1c1a1cd82a07f7ad71ce4a4fab"
+              },
+              {
+                "path": "templates/validations/_validations.tpl",
+                "sha256": "58a5467f3baa3c6a6389587efc57cb7230a32021ae7f5b7658321940b4b7a82c"
+              },
+              {
+                "path": "values.yaml",
+                "sha256": "a2fa90adf1019c9bae311019555a76baceae446a1528132b42777412a92875e3"
+              }
+            ]
+          }
+        ]
+      },
+      "index_sha256": "11b618f20ca8a96bddddef86a4763bc88bafb508bd2a15add1e3b7b3bbf3ea9d"
+    },
+    {
+      "release": "esignet-partner-onboarder",
+      "chart": "partner-onboarder",
+      "version": "12.0.1",
+      "repository": "https://mosip.github.io/mosip-helm",
+      "url": "https://mosip.github.io/mosip-helm/partner-onboarder-12.0.1.tgz",
+      "sha256": "c270bc258b2db93ede69977343856aee5a826fd63d066ad034acb75f5e125a68",
+      "cache_filename": "c270bc258b2db93ede69977343856aee5a826fd63d066ad034acb75f5e125a68.tgz",
+      "status": "package_verified",
+      "inventory": {
+        "metadata": {
+          "apiVersion": "v2",
+          "dependencies": [
+            {
+              "name": "common",
+              "repository": "https://charts.bitnami.com/bitnami",
+              "tags": [
+                "bitnami-common"
+              ],
+              "version": "1.x.x"
+            }
+          ],
+          "description": "A Helm chart for onboarding default partners for MOSIP sandbox.",
+          "home": "https://mosip.io",
+          "keywords": [
+            "mosip",
+            "partner-onboarder",
+            "partners"
+          ],
+          "maintainers": [
+            {
+              "email": "info@mosip.io",
+              "name": "MOSIP"
+            }
+          ],
+          "name": "partner-onboarder",
+          "type": "application",
+          "version": "12.0.1"
+        },
+        "lock": {
+          "dependencies": [
+            {
+              "name": "common",
+              "repository": "https://charts.bitnami.com/bitnami",
+              "version": "1.17.1"
+            }
+          ],
+          "digest": "sha256:dacc73770a5640c011e067ff8840ddf89631fc19016c8d0a9e5ea160e7da8690",
+          "generated": "2024-07-10T10:31:25.361267362Z"
+        },
+        "bundled_dependencies": [
+          {
+            "path": "partner-onboarder/charts/common/",
+            "name": "common",
+            "version": "1.17.1",
+            "format": "expanded directory",
+            "file_count": 23,
+            "file_manifest_sha256": "164697e012699487ddcb66da173f07687f0b6bea615c6da919b8495fab4f66e7",
+            "files": [
+              {
+                "path": ".helmignore",
+                "sha256": "6a475186ccbaa9a0a4de5e96a5cb6ddcf9fad0d76bc38e04470ac84445b21a16"
+              },
+              {
+                "path": "Chart.yaml",
+                "sha256": "e1735bad029b0510dc7f4436a970a9ba4613363ab747878092e213a0b4b3fa88"
+              },
+              {
+                "path": "README.md",
+                "sha256": "862b8574e906b0663ca0a96b9ebab9d18ca989dcf39d7b61916c48b86b59f9ab"
+              },
+              {
+                "path": "templates/_affinities.tpl",
+                "sha256": "86af295f7920f04347ba969965c0f312f3414aa25e224bfa0b3a329e8396ecbb"
+              },
+              {
+                "path": "templates/_capabilities.tpl",
+                "sha256": "a6ba76a078ac8307cb9a296650e0e6eb64f3d1f95546b2f586c174c6875d722d"
+              },
+              {
+                "path": "templates/_errors.tpl",
+                "sha256": "ecc150dcca7053bf75136dc72d8b8ee6c769cfa885681323054f9e5b5f9bee23"
+              },
+              {
+                "path": "templates/_images.tpl",
+                "sha256": "626192f07bf25808e0519659ea6c42c1af673fdcf32995ec5d0897e39abff10d"
+              },
+              {
+                "path": "templates/_ingress.tpl",
+                "sha256": "3e6989147d611b8653ec5af0a432bc636d09e5e73150d5720e52863a8fe98a49"
+              },
+              {
+                "path": "templates/_labels.tpl",
+                "sha256": "5c3b28acb18427a3accf6bc8414ff9e831d4762031fdb4a4f0e7e894c01505d1"
+              },
+              {
+                "path": "templates/_names.tpl",
+                "sha256": "5647f84839b7ae3e4d3ca7235f8c7e3057b23f06989d3e7ad5d092c2f278f009"
+              },
+              {
+                "path": "templates/_secrets.tpl",
+                "sha256": "b2d01f17446d5ca81c25bf6face0a2e1909fd832a5652c1c8507476c40b80d8e"
+              },
+              {
+                "path": "templates/_storage.tpl",
+                "sha256": "dae1f6b2098e88c699995005d82155bb356eb5919b4a41a14526de311d78dd9a"
+              },
+              {
+                "path": "templates/_tplvalues.tpl",
+                "sha256": "48fd199f170fe90b9599dd948092b310d64bd76e8492bf587d2cc1d776cb8295"
+              },
+              {
+                "path": "templates/_utils.tpl",
+                "sha256": "92c074643ed73562fa532ba963dbd26ba72e51160f3ad383fa95d3265872f4f0"
+              },
+              {
+                "path": "templates/_warnings.tpl",
+                "sha256": "c0381b83a0d1971d05683153d5841c41ab5ca41224ccdf6541e8394ac4fab7f2"
+              },
+              {
+                "path": "templates/validations/_cassandra.tpl",
+                "sha256": "bd6182c6df31e933533b4e8c9d788452a42ff9b063f6a649b1df2ff5e0b0431d"
+              },
+              {
+                "path": "templates/validations/_mariadb.tpl",
+                "sha256": "c9910f689eeb6768853438da4a606d92777123f27252463a5997addcdac68985"
+              },
+              {
+                "path": "templates/validations/_mongodb.tpl",
+                "sha256": "37617e68d22475dbb5cb80e3a2f2145d9135bcbeec3927fcc23c57f2f97be68d"
+              },
+              {
+                "path": "templates/validations/_mysql.tpl",
+                "sha256": "dab9e79419eeab0c3688dfa9205bc83f7f090c87172981e80e15345670134d12"
+              },
+              {
+                "path": "templates/validations/_postgresql.tpl",
+                "sha256": "3af6fdfdd85fb55e0da8b136fb74a2c04fe98bb9450560524d6cdc1622c00e52"
+              },
+              {
+                "path": "templates/validations/_redis.tpl",
+                "sha256": "664d16234ab63cd4fa3b1da7f126bb1f160b7c1c1a1cd82a07f7ad71ce4a4fab"
+              },
+              {
+                "path": "templates/validations/_validations.tpl",
+                "sha256": "58a5467f3baa3c6a6389587efc57cb7230a32021ae7f5b7658321940b4b7a82c"
+              },
+              {
+                "path": "values.yaml",
+                "sha256": "a2fa90adf1019c9bae311019555a76baceae446a1528132b42777412a92875e3"
+              }
+            ]
+          }
+        ]
+      },
+      "index_sha256": "11b618f20ca8a96bddddef86a4763bc88bafb508bd2a15add1e3b7b3bbf3ea9d"
+    }
+  ],
+  "runtime_accepted": false,
+  "images": [
+    {
+      "image": "busybox",
+      "status": "manifest_resolved",
+      "registry": "docker.io",
+      "repository": "library/busybox",
+      "tag_or_digest": "latest",
+      "manifest_digest": "sha256:a46257e06c82ad85242d0d38077d0a52d9896389ca60a1a59d3463db586e5fa4",
+      "linux_amd64_digest": "sha256:f97baa533a26513c453a362be331a43eb60214302f449c16571b23cea141dce4",
+      "image_config_digest": "sha256:aaef90e065235eb0b2d9938be85d1b81add2902cf89affe2cdfa19be33476ac0",
+      "layers_downloaded": false,
+      "executable_functionality_tested": false
+    },
+    {
+      "image": "docker.io/mosipid/artifactory-server:1.2.0.2",
+      "status": "manifest_resolved",
+      "registry": "docker.io",
+      "repository": "mosipid/artifactory-server",
+      "tag_or_digest": "1.2.0.2",
+      "manifest_digest": "sha256:bce4f3979b6ea102b5ecc7c47dd8946d58f76c2f7dbb0aa6795f9e2cecea89dd",
+      "linux_amd64_digest": "sha256:bce4f3979b6ea102b5ecc7c47dd8946d58f76c2f7dbb0aa6795f9e2cecea89dd",
+      "image_config_digest": "sha256:c685fe7cd4851aa08113799a040296d2214ce93d4ccfddef89107015c1368d52",
+      "layers_downloaded": false,
+      "executable_functionality_tested": false
+    },
+    {
+      "image": "docker.io/mosipid/esignet:1.4.1",
+      "status": "manifest_resolved",
+      "registry": "docker.io",
+      "repository": "mosipid/esignet",
+      "tag_or_digest": "1.4.1",
+      "manifest_digest": "sha256:ca94809978e075aef4933d257a0e705e4ec62fc93c7c7f27919a68474326cdb5",
+      "linux_amd64_digest": "sha256:ca94809978e075aef4933d257a0e705e4ec62fc93c7c7f27919a68474326cdb5",
+      "image_config_digest": "sha256:f4797f0731e5c08d9768213ee63a7ce0e26aa796d5f40465787087bb49386044",
+      "layers_downloaded": false,
+      "executable_functionality_tested": false
+    },
+    {
+      "image": "docker.io/mosipid/oidc-ui:1.4.1",
+      "status": "manifest_resolved",
+      "registry": "docker.io",
+      "repository": "mosipid/oidc-ui",
+      "tag_or_digest": "1.4.1",
+      "manifest_digest": "sha256:8480f2c437a5f1df6e81fdbbe51bd11563a34649a0ae925675f5ec831f09d776",
+      "linux_amd64_digest": "sha256:8480f2c437a5f1df6e81fdbbe51bd11563a34649a0ae925675f5ec831f09d776",
+      "image_config_digest": "sha256:904f43d8977c1f4020b0304f98df16f1f6aa28d78cbb7121ab21e2217f075cb9",
+      "layers_downloaded": false,
+      "executable_functionality_tested": false
+    },
+    {
+      "image": "docker.io/mosipid/partner-onboarder:1.2.0.1",
+      "status": "manifest_resolved",
+      "registry": "docker.io",
+      "repository": "mosipid/partner-onboarder",
+      "tag_or_digest": "1.2.0.1",
+      "manifest_digest": "sha256:41d91fdd644f41a9806dabd032b8ff2d9b452ef96dacacff44f7dad74c0fe429",
+      "linux_amd64_digest": "sha256:41d91fdd644f41a9806dabd032b8ff2d9b452ef96dacacff44f7dad74c0fe429",
+      "image_config_digest": "sha256:7e20262cc745e770389311053e04f0dd14f7632ed6fcd5b8ea2fd24f9da32be6",
+      "layers_downloaded": false,
+      "executable_functionality_tested": false
+    },
+    {
+      "image": "docker.io/mosipid/redis:7.0.5-debian-11-r25",
+      "status": "manifest_resolved",
+      "registry": "docker.io",
+      "repository": "mosipid/redis",
+      "tag_or_digest": "7.0.5-debian-11-r25",
+      "manifest_digest": "sha256:8c5d86b2f548c72ff8816de1a6735cf5c6d3d036aa46a89469a3bf72978474ca",
+      "linux_amd64_digest": "sha256:8c5d86b2f548c72ff8816de1a6735cf5c6d3d036aa46a89469a3bf72978474ca",
+      "image_config_digest": "sha256:3225389df0d0ae775d2562e799a9c587dafb4c28fd7a447adbbb9ab344b61f90",
+      "layers_downloaded": false,
+      "executable_functionality_tested": false
+    },
+    {
+      "image": "mosipid/keycloak-init:1.2.0.2",
+      "status": "manifest_resolved",
+      "registry": "docker.io",
+      "repository": "mosipid/keycloak-init",
+      "tag_or_digest": "1.2.0.2",
+      "manifest_digest": "sha256:33d9425086fa2ece5daf7f59bb19cb26b4c9bbff5899962afe9fc12026698973",
+      "linux_amd64_digest": "sha256:33d9425086fa2ece5daf7f59bb19cb26b4c9bbff5899962afe9fc12026698973",
+      "image_config_digest": "sha256:88e08161719ed50ce7890759fe790c642e161ce56c5d9eaee9e29da32a42486b",
+      "layers_downloaded": false,
+      "executable_functionality_tested": false
+    },
+    {
+      "image": "mosipid/postgres-init:1.2.0.1",
+      "status": "manifest_resolved",
+      "registry": "docker.io",
+      "repository": "mosipid/postgres-init",
+      "tag_or_digest": "1.2.0.1",
+      "manifest_digest": "sha256:615eb7eb07b0e483297334bc47e58714b8081b24eb57185c0efc399fdb80c6e3",
+      "linux_amd64_digest": "sha256:615eb7eb07b0e483297334bc47e58714b8081b24eb57185c0efc399fdb80c6e3",
+      "image_config_digest": "sha256:61c09baef31daf08e0283e273b53000aa7682695ad940fa48758080c7ca71ea7",
+      "layers_downloaded": false,
+      "executable_functionality_tested": false
+    },
+    {
+      "image": "mosipid/softhsm:v2",
+      "status": "manifest_resolved",
+      "registry": "docker.io",
+      "repository": "mosipid/softhsm",
+      "tag_or_digest": "v2",
+      "manifest_digest": "sha256:e3c643586bbeff4de5b55ca16a959cf935fcd529606e3902985a76ae2fff0cef",
+      "linux_amd64_digest": "sha256:e3c643586bbeff4de5b55ca16a959cf935fcd529606e3902985a76ae2fff0cef",
+      "image_config_digest": "sha256:289628e5ca39a0cd48cf3e8059adfbb679ab497d95c6aa0d875869a0b242373f",
+      "layers_downloaded": false,
+      "executable_functionality_tested": false
+    }
+  ],
+  "derived_contracts_sha256": {
+    "schema-contract.json": "8eec029e5b0209518840f719e239e6ce3896348409634807a7e8468a8e8f3a3b",
+    "iam-contract.json": "bb593bffae01827b4152d4512fffc14521b7490920666266b08fb168fba299fc",
+    "onboarder-contract.json": "ebe5f7ba0ae9d253df1d30fa7bfef475931b09fc0dc65ac980fcf761f9ad519e"
+  }
+}

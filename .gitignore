@@ -1,0 +1,18 @@
+# Protected runtime inputs and Terraform working data.
+**/.terraform/*
+*.tfstate
+*.tfstate.*
+*.tfplan
+*.tfplan.*
+crash.log
+crash.*.log
+*.tfvars
+*.tfvars.json
+!*.example.tfvars
+!*.example.tfvars.json
+*.backend.hcl
+*.pem
+*.key
+*kubeconfig*
+__pycache__/
+private/
