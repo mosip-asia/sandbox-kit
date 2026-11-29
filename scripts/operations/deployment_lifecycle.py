@@ -53,6 +53,8 @@ MESSAGES = {
     'nothing_deployed': 'Nothing is deployed for this environment.',
     'not_deployed': 'The deployment was never verified complete, or its teardown has started applying. Only destroy is available.',
     'not_running': 'The hosts are not all running. Resume the deployment, then verify.',
+    'already_paused': 'The environment is already paused.',
+    'already_running': 'The environment is already running.',
     'no_verification_review': 'The retained MOSIP review needed to verify could not be established.',
     'no_capacity_review': 'The retained capacity review needed to build the teardown could not be established.',
     'guard_held': 'An environment guard is held and its owner could not be proven dead.',
@@ -285,6 +287,12 @@ def operation_check(environment, operation, *, run_id, actions, event, config, s
     if (state is None or teardown_started(state) or not state['stages'].get('mosip') or state['stages']['mosip'][-1][-1] != 'verified'):
         raise LifecycleRefused('not_deployed')
     _require_idle(found, run_id, collectors, reconcile_guard)
+    if operation in ('pause', 'resume'):
+        current_power = power(instances())
+        if operation == 'pause' and current_power == 'stopped':
+            raise LifecycleRefused('already_paused')
+        if operation == 'resume' and current_power == 'running':
+            raise LifecycleRefused('already_running')
     result = {'chain_id': found['chain_id'], 'authorization_id': '', 'mosip_attempt': '', 'mosip_review_sha256': '', 'mosip_bundle_sha256': '', 'settled': []}
     if operation == 'verify' and power(instances()) != 'running':
         raise LifecycleRefused('not_running')

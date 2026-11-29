@@ -171,19 +171,19 @@ Open **Actions > Sandbox Kit orchestrator > Run workflow**. Choose an `operation
 
 ### Lifecycle state checks
 
-Run `status` before choosing an operation. The current implementation does not quick-fail every unnecessary or overlapping request:
+Run `status` before choosing an operation. The workflow checks common invalid states before the reviewed work:
 
 | Request | Current behavior |
 |---|---|
-| Pause already stopped hosts | Accepted by the lifecycle check; it can proceed through review and plan, and the host step allows already-stopped hosts. It is not a quick refusal. |
-| Resume already running hosts | Accepted by the lifecycle check; it can proceed through review, plan and verification. It is not a quick refusal. |
+| Pause already stopped hosts | Refused before review when all hosts are already stopped. |
+| Resume already running hosts | Refused before review when all hosts are already running. If a previous resume was interrupted after starting them, run `verify`. |
 | Pause, resume or verify after teardown has started applying, or after release | Refused by the lifecycle check. Destroy can be used to finish a partial teardown. |
 | Verify while hosts are paused or not all running | Refused; resume the hosts first. |
 | Lifecycle operation while another lifecycle operation runs | The workflow concurrency group can queue the request; it does not necessarily fail immediately. Other active runs or guards can also cause refusal. |
 | App check or update during deployment or another app update | Refused by its precheck; if the run list cannot be checked, it fails closed with a generic retry message. |
 | App check or update while paused or hosts are not all running | Refused before connecting. Update and rollback use the environment guard against concurrent lifecycle mutations. |
 | VPN add or replace while paused | Allowed if the web hosts still exist; the VPN peer can be registered, but the sites remain unavailable until resume. |
-| VPN add or replace during teardown or after destroy | No lifecycle-idle precheck. If required web hosts are missing it refuses, but it can otherwise attempt registration; do not run it concurrently with teardown. List and revoke use the gateway independently. |
+| VPN add or replace during teardown or after destroy | A lifecycle-run precheck refuses add and replace while teardown is running. After destroy, missing web hosts cause refusal. List and revoke use the gateway independently. |
 
 A full `rdi-reference` deploy takes about seven hours; its MOSIP install alone can take close to three. Do not push to `main` while a run is in progress.
 

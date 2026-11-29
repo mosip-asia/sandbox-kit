@@ -41,6 +41,7 @@ run-name: VPN access | ${{ inputs.operation }} | ${{ inputs.environment }}
 
 permissions:
   contents: read
+  actions: read
   id-token: write
 
 # One change of the gateway's peers at a time (the gateway also locks).
@@ -65,6 +66,11 @@ jobs:
           ref: ${{ github.sha }}
           persist-credentials: false
       - uses: ./.github/actions/verify-authorized-actor
+      - name: Refuse peer changes during lifecycle activity
+        if: inputs.operation == 'add' || inputs.operation == 'replace'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/operations/app_run_precheck.py
       - name: Resolve registered AWS identity
         id: scope
         shell: bash

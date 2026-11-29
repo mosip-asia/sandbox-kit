@@ -321,11 +321,23 @@ class Refusals(Operate):
         self.assertEqual(deployment.store.read(result['authorization_id'])[0]['stages'], {'pause': ['plan', 'pause']})
         for operation, stages in (('resume', {'resume': ['plan', 'resume'], 'vpn-journey': ['journey']}), ('verify', {'vpn-journey': ['journey']})):
             deployment = self.deployed()
+            if operation == 'resume':
+                for host in self.machines.hosts.values():
+                    host['State']['Name'] = 'stopped'
             result, actions = self.check(deployment, operation)
             self.assertEqual(deployment.store.read(result['authorization_id'])[0]['stages'], stages, operation)
             with self.assertRaises(chain_gate.GateRefused):                      # nothing destroys or deploys under it
                 chain_gate.authorize(deployment.environment, CHAIN, 'teardown', 'plan', actions=actions, config=CONFIG, store=deployment.store,
                                      operation=result['authorization_id'])
+
+    def test_repeated_power_operation_is_refused_before_authorization(self):
+        for operation, state, code in (('pause', 'stopped', 'already_paused'), ('resume', 'running', 'already_running')):
+            deployment = self.deployed()
+            for host in self.machines.hosts.values():
+                host['State']['Name'] = state
+            with self.assertRaises(lifecycle.LifecycleRefused) as refusal:
+                self.check(deployment, operation)
+            self.assertEqual(refusal.exception.code, code)
 
 
 class RepeatVerification(unittest.TestCase):
@@ -388,7 +400,7 @@ class Command(Operate):
                 with mock.patch.dict(os.environ, env), mock.patch.object(ke, 'load', return_value=CONFIG), mock.patch.object(ke, 'check', return_value=[]), \
                         mock.patch.object(lifecycle.dispatch, 'authorization_store', return_value=deployment.store), \
                         mock.patch.object(deployment_store, '_Collectors', lambda *a: collectors), \
-                        mock.patch.object(lifecycle, 'instance_reader', lambda *a: lambda: ['running']), \
+                        mock.patch.object(lifecycle, 'instance_reader', lambda *a: lambda: ['stopped']), \
                         mock.patch('sys.stdout', io.StringIO()), mock.patch('sys.stderr', io.StringIO()) as errors:
                     try:
                         code = lifecycle.main(['operation-check', '--environment', HACKATHON, '--operation', 'resume'])
