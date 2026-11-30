@@ -7,9 +7,18 @@ KIT = Path(__file__).resolve().parents[1]
 WORKFLOW = KIT / '.github/workflows/sandbox-kit-orchestrator.yml'
 
 
+def normalize(text):
+    # These assertions cover the legacy lifecycle graph. The profile selector
+    # and its fail-closed guard have separate graph and mapping tests.
+    import sys
+    sys.path.insert(0, str(KIT / 'scripts/operations'))
+    from dev_workflow_build import without_profile_resolution
+    return without_profile_resolution(text).replace(', resolve_profile]', ']')
+
+
 class OrchestratorWorkflowGraphTests(unittest.TestCase):
     def setUp(self):
-        self.workflow = WORKFLOW.read_text(encoding='utf-8')
+        self.workflow = normalize(WORKFLOW.read_text(encoding='utf-8'))
 
     def test_start_is_one_reusable_chain_and_orders_platform_before_mosip(self):
         self.assertIn("if: inputs.operation == 'start'", self.workflow)

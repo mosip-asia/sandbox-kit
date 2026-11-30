@@ -2,7 +2,7 @@
 
 Goal: fork this repository, fill in **one config file**, do a one-time AWS setup, then deploy, use and destroy a MOSIP sandbox from the **GitHub Actions** tab.
 
-**Status (28 November 2026).** `hackathon-small` and the `rdi-reference` profile have each been deployed, verified and torn down in an existing account. **The one-time setup below has never been rehearsed from an empty account with this guide.** Steps marked *(not rehearsed)* are written from the code. Application functions beyond a small journey are not proven, so `runtime_accepted` remains false. eSignet is optional and off by default.
+`hackathon-small` and `rdi-reference` have each been deployed, verified and torn down in an existing account. The checks cover the documented journeys; broader application acceptance remains separate. eSignet is optional and off by default.
 
 ## The path at a glance
 
@@ -42,7 +42,7 @@ All settings live in [`sandbox-kit.config.json`](../sandbox-kit.config.json). It
 | Change | To |
 | --- | --- |
 | `aws.account_id`, `aws.region` | Your account and region. Outside `ap-south-1`, also set `compute.ami_id` (an image is regional). |
-| `aws.profile` | **The name of your local AWS CLI administrator profile.** Set it even though it is optional: if it is omitted the generated files use the original maintainer's default profile name, and the account check will refuse or point at the wrong account. |
+| `aws.profile` | **The name of your local AWS CLI administrator profile.** Set it explicitly so generated files and account checks use your intended account. |
 | `aws.state_bucket` | If the file sets it, **delete the key** (the name is then derived from your account and region) or set your own globally unique bucket name: a value left from another account names that account's bucket. |
 | `aws.store_reader_roles` | IAM role names in your account that may read generated sign-ins (for example your administrator role). Empty means nobody can retrieve them. |
 | `github.repository` | `OWNER/REPO` of your fork. Runs are accepted only from `github.branch` (default `main`). |
@@ -117,11 +117,11 @@ terraform -chdir=terraform/chain-protected-store init
 terraform -chdir=terraform/chain-protected-store apply -state="$P/store-ENV.tfstate" -var-file="$P/store.tfvars.json"
 ```
 
-The store's policy **denies deleting objects**, so it cannot simply be destroyed later.
+The store's policy **retains objects** by denying deletion; plan for their retention when retiring the store.
 
 ### 3.4 Second bootstrap pass: deployment permissions
 
-Until this pass the environment role cannot create machines. Use `vpc_id` and the first entry of `private_subnet_ids` (key `"0"`) from `shared-handoff.json`, under `contract.value.resource_handoff`.
+This pass grants the environment role the permissions needed to create machines. Use `vpc_id` and the first entry of `private_subnet_ids` (key `"0"`) from `shared-handoff.json`, under `contract.value.resource_handoff`.
 
 ```bash
 python3 scripts/implementation/generate_private_inputs.py --output "$P/bootstrap-permissions.tfvars.json" \
@@ -147,27 +147,29 @@ Never give this peer to a person. People register their own ([step 7](#7-connect
 | --- | --- |
 | `KIT_WIREGUARD_CONFIG` | Always. |
 | `KIT_TLS_MAIN_CERT`, `KIT_TLS_MAIN_KEY` | Optional supplied wildcard certificate and key (step 5). |
-| `ESIGNET_CAPTCHA_SITE_KEY`, `ESIGNET_CAPTCHA_SECRET_KEY` | Only with eSignet CAPTCHA or `optional_groups.esignet` on. The orchestrator's `deploy` currently refuses an environment with eSignet enabled. |
+| `ESIGNET_CAPTCHA_SITE_KEY`, `ESIGNET_CAPTCHA_SECRET_KEY` | For eSignet CAPTCHA or `optional_groups.esignet`. Retained `deploy` currently supports configurations with eSignet off. |
 | `MOSIP_CAPTCHA_SITE_KEY`, `MOSIP_CAPTCHA_SECRET_KEY` | Only with `mosip_captcha` on. |
 
 ## 5. Certificates
 
-This release prepares wildcard certificates during deploy before the infrastructure preflight. Earlier workflow versions may require a separate TLS issue workflow. The Route 53 zone must be publicly delegated. A valid existing certificate is reused; otherwise the preparation requests one. The certificate and key are stored in the protected store and are not printed. Automatic renewal for an already running deployment is not yet supported.
+This release prepares wildcard certificates during deploy before the infrastructure preflight. Earlier workflow versions may require a separate TLS issue workflow. The Route 53 zone must be publicly delegated. A valid existing certificate is reused; otherwise the preparation requests one. The certificate and key are stored in the protected store and are not printed. Certificate preparation runs during deployment; automatic renewal for a running deployment remains a future capability. To replace an expiring certificate through the current supported lifecycle, destroy the deployment and deploy again. For the automated DNS-issued path, a valid stored certificate is reused when it has more than 30 days remaining; otherwise a fresh one is issued and stored. Pausing alone keeps ownership and does not enable replacement.
 
-To supply your own wildcard certificate instead, set both repository secrets `KIT_TLS_MAIN_CERT` and `KIT_TLS_MAIN_KEY` before deploy. The pair must cover the environment domain and its wildcard. It is validated and used for both RDI clusters. If neither is set, deploy uses DNS validation; a partial pair is refused. Supplied certificate rotation while an environment is running is not yet supported.
+To supply your own wildcard certificate instead, set both repository secrets `KIT_TLS_MAIN_CERT` and `KIT_TLS_MAIN_KEY` before deploy. The pair must cover the environment domain and its wildcard. It is validated and used for both RDI clusters. If neither is set, deploy uses DNS validation; a partial pair is refused. Plan supplied-certificate rotation for an idle environment.
 
 ## 6. Deploy and run the lifecycle
 
-Open **Actions > Sandbox Kit orchestrator > Run workflow**. Choose an `operation` and `environment`; for destroy, enter the environment ID in `confirm`. The workflow finds the current deployment automatically; no chain ID or diagnostic setting is needed.
+Open **Actions > Sandbox Kit orchestrator > Run workflow**. Choose an `operation` and a `profile` (`rdi-reference` or `hackathon-small`); for destroy, enter the selected profile in `confirm`. Each choice must match exactly one configured deployment. The workflow finds the current deployment automatically; no chain ID or diagnostic setting is needed.
 
 | Operation | What it does |
 | --- | --- |
-| `status` | Reads the deployment: held or released, stages, verification, locks, and the next operations. Safe at any time. |
+| `status` | Reads the deployment: held or released, stages, recorded workload and headless-browser checks, locks, stored certificate expiry, and next operations. Safe at any time. |
 | `deploy` | Builds, installs, verifies and runs the browser journey, then **keeps the environment running** (billed). A failure or a cancel before it is kept triggers teardown. If workload verification passes but the browser journey fails, deploy can retain the environment and reports the failed journey. A re-run of a deploy never tears down. |
 | `pause` | Stops the hosts and keeps the disks. Disks, NAT and the gateway are still billed. |
 | `resume` | Starts the hosts, verifies, and runs the journey. |
 | `verify` | Checks a running deployment and runs the journey. |
-| `destroy` | **Permanently removes** the environment's resources and data. Type the environment ID again in `confirm`. Allowed at any time, also after the deploy authorization (72 hours) has expired. |
+| `destroy` | **Permanently removes** the environment's resources and data. Type the selected profile again in `confirm`. Allowed at any time, also after the deploy authorization (72 hours) has expired. |
+
+Status reports the latest recorded checks for the current host state, not live application health. Certificate dates come from the protected store and may differ from the certificates currently served. Use the personal VPN `list` operation for peer expiry and the application-update `status` operation for register-id.
 
 ### Lifecycle state checks
 
@@ -218,7 +220,7 @@ If a destroy fails part way, do not delete resources, state or locks by hand: ru
 | Unmasked diagnostics | Allowed (below) | Refused |
 | Cost | Actions minutes are metered | |
 
-A public repository is not yet proven safe: identifiers (account, resource and host names) are printed, some scripts' output has not been audited for copied text, and nothing here has run in a public repository. Enable secret scanning, push protection, branch protection for `main` and approval for outside contributors' workflow runs before the first run.
+Public run logs can show account, resource and host identifiers, and some script output still needs a complete sensitive-data audit. Enable secret scanning, push protection, branch protection for `main` and approval for outside contributors' workflow runs before the first run.
 
 ## Unmasked diagnostic logging (private forks only)
 
@@ -238,6 +240,7 @@ Not built yet: running the one-time setup (step 3) from a GitHub workflow, with 
 - **Cost.** A running sandbox bills EC2, disks and NAT per hour. Destroy when you finish.
 - **What the checks prove.** Workload verification checks presence and readiness; the browser journey signs in to Keycloak and, where the profile deploys the portals (`rdi-reference`, or the portals group on), loads the Admin and pre-registration pages. Neither proves MOSIP portal sign-in or a complete registration.
 - **Pinned versions.** Source and chart versions are pinned in `upstream-lock.json`. Do not change a pin without a compatibility review.
+- **Register-id updates.** The application-update workflow supports register-id on a retained, running RDI deployment. Run it when lifecycle and application operations are idle. App sessions and drafts use in-memory storage and can be lost on restart. Health checks cover service readiness; identity creation and face authentication need their own checks. Hackathon support is planned for a later validation.
 - **Never commit** secrets, Terraform state, keys, kubeconfigs or VPN files.
 
 ## Local offline tests

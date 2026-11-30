@@ -54,7 +54,7 @@ class Deploy(unittest.TestCase):
         for reference in (False, True):
             base, order = self.run_graph('deploy', reference)
             for failing in order:
-                if failing in ('authorize_start', 'tls_prepare', 'start', 'vpn_journey', 'routing_diag', 'mosip_apply', 'chain_evidence') or failing in CLOSING:
+                if failing in ('resolve_profile', 'authorize_start', 'tls_prepare', 'start', 'vpn_journey', 'routing_diag', 'mosip_apply', 'chain_evidence') or failing in CLOSING:
                     continue
                 results, after = self.run_graph('deploy', reference, fail=(failing,))
                 with self.subTest(reference=reference, failing=failing):
@@ -101,6 +101,7 @@ class Deploy(unittest.TestCase):
         expected = {'pause': ['op_check', 'op_review', 'op_plan', 'op_apply'],
                     'resume': ['op_check', 'op_review', 'op_plan', 'op_apply', 'op_verify', 'op_journey'], 'verify': ['op_check', 'op_verify', 'op_journey']}
         for operation, jobs in expected.items():
+            jobs = ['resolve_profile'] + jobs
             results, order = strict.simulate(self.workflow, {'operation': operation, 'diagnostic': 'none'}, {})
             self.assertEqual(order, jobs, operation)
             for failing in jobs:

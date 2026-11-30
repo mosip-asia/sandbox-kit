@@ -37,11 +37,11 @@ class Graph(unittest.TestCase):
 
     def test_destroy_runs_its_check_and_the_shared_teardown_inventory_and_release_and_nothing_else(self):
         results = self.run_graph()
-        self.assertEqual({job for job, result in results.items() if result != 'skipped'}, set(JOBS))
+        self.assertEqual({job for job, result in results.items() if result != 'skipped'}, set(JOBS) | {'resolve_profile'})
 
     def test_the_interrupted_chain_teardown_uses_the_same_jobs_after_its_own_checkpoint(self):
         results = self.run_graph(operation='teardown-interrupted-chain', teardown='', release='')
-        self.assertEqual({job for job, result in results.items() if result != 'skipped'}, {'resume_checkpoint', 'resume_verify'} | set(JOBS) - {'destroy_check'})
+        self.assertEqual({job for job, result in results.items() if result != 'skipped'}, {'resume_checkpoint', 'resume_verify', 'resolve_profile'} | set(JOBS) - {'destroy_check'})
         failed = self.run_graph(operation='teardown-interrupted-chain', teardown='', release='', fail='end_teardown_apply')
         self.assertEqual((failed['end_inventory'], failed['end_release']), ('success', 'skipped'))
 
@@ -60,10 +60,10 @@ class Graph(unittest.TestCase):
         """GitHub's implicit success() looks at every ancestor. A failed check must reach no teardown even if it had already written its outputs."""
         outputs = {('destroy_check', 'teardown'): 'true', ('destroy_check', 'release'): 'true'}
         _, order = strict_graph.simulate(self.workflow, {'operation': 'destroy'}, outputs)
-        self.assertEqual(set(order), set(JOBS))
+        self.assertEqual(set(order), set(JOBS) | {'resolve_profile'})
         self.assertEqual(order[-2:], ['end_inventory', 'end_release'])
         _, order = strict_graph.simulate(self.workflow, {'operation': 'destroy'}, outputs, fail=('destroy_check',))
-        self.assertEqual(order, ['destroy_check'])
+        self.assertEqual(order, ['resolve_profile', 'destroy_check'])
         for failing in ('end_teardown_review', 'end_teardown_plan', 'end_teardown_apply'):
             _, order = strict_graph.simulate(self.workflow, {'operation': 'destroy'}, outputs, fail=(failing,))
             self.assertNotIn('end_release', order, failing)

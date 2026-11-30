@@ -55,7 +55,23 @@ def require_interrupted(environment, chain_id, *, original_run, held):
         raise RecoveryRefused('Refused: this chain is a held environment. Nothing was changed. To end it deliberately, dispatch the DEV finish workflow '
                               '(or the DEV cleanup workflow after its authorization expired) with the same chain ID.')
     title = SELF_ENDING_RUNS.get(original_run.get('path'))
-    if (title is None or original_run.get('display_title') != title % environment or original_run.get('status') != 'completed' or
+    title_matches = title is not None and original_run.get('display_title') == title % environment
+    if not title_matches and original_run.get('path') == '.github/workflows/sandbox-kit-orchestrator.yml':
+        # New dispatches display the public profile; older runs displayed the deployment ID.
+        try:
+            import profile_selector
+            config = ke.load()
+            for choice in profile_selector.CHOICES:
+                try:
+                    selected = profile_selector.resolve(choice, config)
+                except ValueError:
+                    continue
+                if selected == environment and original_run.get('display_title') == title % choice:
+                    title_matches = True
+                    break
+        except Exception:
+            title_matches = False
+    if (not title_matches or original_run.get('status') != 'completed' or
             str(original_run.get('id')) != chain_id.removeprefix('chain-')):
         raise RecoveryRefused('Refused: this chain is not an interrupted rehearsal (its own run must be a completed `start` or Selection-profile hold '
                               'run of this environment). Nothing was changed.')

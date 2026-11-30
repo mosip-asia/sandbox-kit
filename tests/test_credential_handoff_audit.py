@@ -51,8 +51,8 @@ class HandoffAuditTests(unittest.TestCase):
         text = (WORKFLOWS / 'sandbox-kit-orchestrator.yml').read_text()
         inputs = text[text.index('workflow_dispatch:'):text.index('\njobs:')]
         names = re.findall(r'^      ([a-z_]+):\n        description', inputs, re.M)
-        self.assertEqual(set(names), {'operation', 'environment', 'confirm'})
-        self.assertFalse([n for n in names if re.search(r'path|file|tfvars|credential|secret|key', n)])
+        self.assertEqual(set(names), {'operation', 'profile', 'confirm'})
+        self.assertFalse([n for n in names if n != 'profile' and re.search(r'path|file|tfvars|credential|secret|key', n)])
 
 
 if __name__ == '__main__':

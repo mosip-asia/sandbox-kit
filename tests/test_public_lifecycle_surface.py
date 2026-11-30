@@ -8,7 +8,8 @@ class PublicLifecycleSurface(unittest.TestCase):
         path = Path(__file__).resolve().parents[1] / '.github/workflows/sandbox-kit-orchestrator.yml'
         workflow = workflow_graph.load(path)
         inputs = workflow['on']['workflow_dispatch']['inputs']
-        self.assertEqual(set(inputs), {'operation', 'environment', 'confirm'})
+        self.assertEqual(set(inputs), {'operation', 'profile', 'confirm'})
+        self.assertEqual(inputs['profile']['options'], ['rdi-reference', 'hackathon-small'])
         self.assertEqual(inputs['operation']['options'], ['deploy', 'status', 'verify', 'pause', 'resume', 'destroy'])
         text = path.read_text()
         for name in ('chain_id', 'lifecycle_scope', 'diagnostic'):

@@ -352,6 +352,30 @@ def _dispatch(env):
     return env['GITHUB_RUN_ID'], actions, json.loads(Path(env['GITHUB_EVENT_PATH']).read_text())
 
 
+def stored_certificate_expiries(environment, config, store):
+    """Read public certificate metadata only; this does not inspect the certificate served by a host."""
+    import tls_store
+    profile = config['environments'][environment]['profile']
+    result = {}
+    for cluster in tls_store.CLUSTERS.get(profile, ()):
+        try:
+            response = store.client.get_object(Bucket=store.bucket, ExpectedBucketOwner=store.account_id,
+                                               Key=tls_store.key(environment, cluster, 'crt'))
+            stream = response['Body']
+            try:
+                cert = stream.read(1024 * 1024 + 1)
+            finally:
+                if hasattr(stream, 'close'):
+                    stream.close()
+            if not cert or len(cert) > 1024 * 1024:
+                raise ValueError('invalid certificate size')
+            result[cluster] = tls_store.not_after(cert).isoformat(timespec='seconds').replace('+00:00', 'Z')
+        except Exception:
+            # Optional metadata must not turn an otherwise useful status into a failure.
+            result[cluster] = None
+    return result
+
+
 def status_summary(result):
     lines = ['## Deployment status: %s' % result['environment'], '',
              '- Deployment: **%s**%s' % (result['deployment'], (' (%s)' % result['chain_id']) if result.get('chain_id') else ''),
@@ -362,12 +386,19 @@ def status_summary(result):
                   '- Stages: ' + (', '.join('%s %s' % item for item in result['stages'].items()) or
                                   ('none' if result['chain_state_present'] else 'ownership is held but no chain state exists; nothing was applied')),
                   '- Deploy: %s.' % ('completed' if result['deployment_complete'] else 'not complete'),
-                  '- Verification: **%s**.' % (result['verification'] if result['deployment_verified'] else result['verification'].upper()),
-                  *['  - %s: %s%s' % (kind, check['state'], (' (%s in run %s, %s)' % (check['outcome'], check['run_id'], check['recorded_at']))
+                  '- Verification (recorded checks, not live health): **%s**.' % ((result['verification'] if result['deployment_verified'] else result['verification'].upper()).replace('browser journey', 'headless browser journey')),
+                  *['  - %s: %s%s' % ('headless browser journey' if kind == 'browser-journey' else kind, check['state'], (' (%s in run %s, %s)' % (check['outcome'], check['run_id'], check['recorded_at']))
                                       if 'run_id' in check else '') for kind, check in result['checks'].items()],
                   '- Deploy run still live: %s. Teardown verified: %s.' % tuple('yes' if result[name] else 'no' for name in ('deploy_run_live', 'teardown_verified')),
                   '- Other runs that block `destroy` now: %s' % (', '.join(result['other_runs']) or 'none'),
                   '- The deploy authorization expires %s. That does not limit `destroy`.' % result['deploy_authorization_expires_at']]
+    if result['deployment'] == 'held':
+        if 'stored_certificates' in result:
+            certificates = result['stored_certificates']
+            values = ', '.join('%s: %s' % (cluster, expiry or 'unavailable') for cluster, expiry in sorted(certificates.items())) or 'unavailable'
+            lines.append('- Stored TLS certificate expiry (not checked on live endpoints): %s.' % values)
+        lines.append('- Personal VPN peers: use **Sandbox Kit personal VPN access** with `list` for live devices and expiry.')
+        lines.append('- Register-id: use **Sandbox Kit application update** with `status` for its separate application check.')
     lines += ['- Retention date: none recorded; nothing is destroyed automatically.', '- Available next: ' + ', '.join('`%s`' % n for n in result['next']), '']
     return '\n'.join(lines)
 
@@ -397,6 +428,11 @@ def main(argv=None):
         if args.command == 'status':
             result = status(args.environment, store=store, collectors=collectors, instances=instances,
                             hosts=verification_record.host_reader(args.environment, config), run_id=env.get('GITHUB_RUN_ID'))
+            if result['deployment'] == 'held':
+                try:
+                    result['stored_certificates'] = stored_certificate_expiries(args.environment, config, store)
+                except Exception:
+                    result['stored_certificates'] = {}
             summary = status_summary(result)
         elif args.command == 'operation-check':
             if env.get('GITHUB_RUN_ATTEMPT', '1') != '1':

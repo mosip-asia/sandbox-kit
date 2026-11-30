@@ -14,12 +14,12 @@ ORCHESTRATOR = workflow_graph.load(KIT / '.github/workflows/sandbox-kit-orchestr
 class Release(unittest.TestCase):
     def test_a_start_that_did_not_succeed_releases_its_own_chain_and_only_after_authorization(self):
         job = ORCHESTRATOR['start_release']
-        self.assertEqual(job['needs'], ['authorize_start', 'start'])
+        self.assertEqual(job['needs'], ['authorize_start', 'start', 'resolve_profile'])
         self.assertEqual(job['uses'], './.github/workflows/sandbox-kit-chain-abandon.yml')
         self.assertEqual(job['with']['chain_id'], '${{ needs.authorize_start.outputs.authorization_id }}')
         self.assertEqual(' '.join(job['if'].split()),
-                         "always() && needs.authorize_start.result == 'success' && (needs.start.result == 'cancelled' || needs.start.result == 'failure') && "
-                         "(inputs.operation != 'deploy' || github.run_attempt == '1')")
+                         "(always() && needs.authorize_start.result == 'success' && (needs.start.result == 'cancelled' || needs.start.result == 'failure') && "
+                         "(inputs.operation != 'deploy' || github.run_attempt == '1')) && needs.resolve_profile.result == 'success'")
 
     def test_every_workflow_that_starts_a_chain_releases_an_unfinished_start(self):
         found = 0
@@ -28,7 +28,7 @@ class Release(unittest.TestCase):
             if 'start' in jobs and str(jobs['start'].get('uses', '')).endswith('sandbox-kit-unattended-chain.yml'):
                 found += 1
                 with self.subTest(path.name):
-                    self.assertEqual(jobs['start_release']['needs'], ['authorize_start', 'start'])
+                    self.assertEqual(jobs['start_release']['needs'], ['authorize_start', 'start', 'resolve_profile'] if path.name == 'sandbox-kit-orchestrator.yml' else ['authorize_start', 'start'])
                     self.assertIn("needs.start.result == 'cancelled'", jobs['start_release']['if'])
             else:
                 self.assertNotIn('start_release', jobs, path.name)

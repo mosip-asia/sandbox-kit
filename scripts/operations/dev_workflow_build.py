@@ -119,9 +119,25 @@ def without_deploy(block):
     return set_needs(block, [n for n in needs if n != DEPLOY_JOB]) if DEPLOY_JOB in needs else block
 
 
+def without_profile_resolution(block):
+    """Legacy DEV workflows keep their existing environment input and need no public selector job."""
+    block = block.replace('needs.resolve_profile.outputs.environment', 'inputs.environment')
+    block = re.sub(r"(?m)^    if: needs\.resolve_profile\.result == 'success'\n", '', block)
+    block = re.sub(r"(?m)^    if: \$\{\{ \((.*)\) && needs\.resolve_profile\.result == 'success' \}\}$", r'    if: ${{ \1 }}', block)
+    block = re.sub(r"(?m)^    if: \((.*)\) && needs\.resolve_profile\.result == 'success'$", r'    if: \1', block)
+    match = re.search(r'(?m)^    needs: \[([^\]]*)\]$', block)
+    if match:
+        names = [name.strip() for name in match.group(1).split(',') if name.strip() != 'resolve_profile']
+        line = '    needs: [' + ', '.join(names) + ']' if names else ''
+        block = block[:match.start()] + line + block[match.end():]
+        if not line:
+            block = block.replace('\n\n', '\n', 1)
+    return block
+
+
 def source_jobs(orchestrator_text=None):
     jobs = split_jobs(orchestrator_text if orchestrator_text is not None else ORCHESTRATOR.read_text())
-    return {name: without_deploy(block) for name, block in jobs.items() if name != DEPLOY_JOB}
+    return {name: without_deploy(without_profile_resolution(block)) for name, block in jobs.items() if name not in (DEPLOY_JOB, 'resolve_profile')}
 
 
 START_WITH = "      authorization_id: ${{ needs.authorize_start.outputs.authorization_id }}\n"

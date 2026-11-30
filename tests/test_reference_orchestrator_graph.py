@@ -242,7 +242,7 @@ class GraphTests(unittest.TestCase):
         results, order = self.drill()
         phases = ['drill_precheck', 'drill_hold_foreign', 'drill_check_refusal', 'drill_hold_own', 'drill_check_release', 'drill_cleanup']
         self.assertEqual([n for n in order if n.startswith('drill_')], phases)
-        self.assertEqual({n for n, r in results.items() if r == 'success'}, set(phases))          # no chain stage, no teardown
+        self.assertEqual({n for n, r in results.items() if r == 'success'}, set(phases) | {'resolve_profile'})          # no chain stage, no teardown
         start, _ = self.run_graph(reference=False)
         for name in phases:
             self.assertEqual(start[name], 'skipped', name)

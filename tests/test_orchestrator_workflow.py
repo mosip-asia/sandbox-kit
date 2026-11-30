@@ -8,9 +8,18 @@ STANDALONE = KIT / '.github/workflows/sandbox-kit-chain-preflight.yml'
 UNATTENDED = KIT / '.github/workflows/sandbox-kit-unattended-chain.yml'
 
 
+def normalize(text):
+    # These assertions cover the legacy lifecycle graph. The profile selector
+    # and its fail-closed guard have separate graph and mapping tests.
+    import sys
+    sys.path.insert(0, str(KIT / 'scripts/operations'))
+    from dev_workflow_build import without_profile_resolution
+    return without_profile_resolution(text).replace(', resolve_profile]', ']').replace('needs: [authorize_start]', 'needs: authorize_start')
+
+
 class OrchestratorWorkflowTests(unittest.TestCase):
     def test_dispatch_routes_status_to_reader_and_start_through_authorized_chain(self):
-        text = WORKFLOW.read_text()
+        text = normalize(WORKFLOW.read_text())
         for operation in ('deploy', 'status', 'pause', 'resume', 'verify', 'destroy'):
             self.assertIn('          - ' + operation + '\n', text)
         self.assertIn('contents: read', text)
@@ -32,7 +41,7 @@ class OrchestratorWorkflowTests(unittest.TestCase):
         self.assertIn('authorization_id: ${{ needs.authorize_start.outputs.authorization_id }}', text)
 
     def test_start_and_interrupted_chain_teardown_use_authorized_live_workflows_and_cleanup(self):
-        text = WORKFLOW.read_text()
+        text = normalize(WORKFLOW.read_text())
         start = text.split('  start:\n', 1)[1].split('  capacity_review:\n', 1)[0]
         self.assertIn('needs: [authorize_start, tls_prepare]', start)
         self.assertIn('uses: ./.github/workflows/sandbox-kit-unattended-chain.yml', start)

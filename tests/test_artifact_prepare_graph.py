@@ -34,7 +34,7 @@ class PrepareGraph(unittest.TestCase):
         job = self.jobs['artifact_prepare']
         self.assertEqual(job['uses'], './.github/workflows/sandbox-kit-artifact-cache.yml')
         self.assertEqual(job['with']['mode'], 'populate')
-        self.assertEqual(needs_of(job), ['start'])
+        self.assertEqual(needs_of(job), ['start', 'resolve_profile'])
         self.assertIn('artifact_prepare', needs_of(self.jobs['capacity_review']))
         for name in CAPACITY_AND_AFTER:
             self.assertIn('artifact_prepare', ancestors(self.jobs, name), name)

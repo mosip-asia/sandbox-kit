@@ -19,7 +19,7 @@ class PublicWorkflowSurface(unittest.TestCase):
 
     def test_lifecycle_exposes_only_the_requested_operations(self):
         workflow = (WORKFLOWS / 'sandbox-kit-orchestrator.yml').read_text()
-        options = workflow.split('      operation:\n', 1)[1].split('      environment:\n', 1)[0]
+        options = workflow.split('      operation:\n', 1)[1].split('      profile:\n', 1)[0]
         self.assertEqual(re.findall(r'(?m)^          - ([a-z-]+)$', options),
                          ['deploy', 'status', 'verify', 'pause', 'resume', 'destroy'])
 
@@ -29,7 +29,7 @@ class PublicWorkflowSurface(unittest.TestCase):
         self.assertIn('sandbox-kit-tls-issue.yml', tls)
         self.assertIn('server: production', tls)
         self.assertIn('secrets: inherit', tls)
-        self.assertIn('needs: [authorize_start, tls_prepare]', workflow)
+        self.assertIn('needs: [authorize_start, tls_prepare, resolve_profile]', workflow)
         issuer = (WORKFLOWS / 'sandbox-kit-tls-issue.yml').read_text()
         self.assertIn('  workflow_call:', issuer)
         self.assertNotIn('  workflow_dispatch:', issuer)

@@ -140,6 +140,16 @@
       "path": "terraform/modules/shared-egress/main.tf",
       "contains": "sandboxkit-${var.shared_base_id}-nat",
       "reason": "NAT resource name. Product naming constant fixed by the deployed resource or file; not a fork setting."
+    },
+    {
+      "path": "scripts/operations/profile_selector.py",
+      "contains": "hackathon-small",
+      "reason": "Fixed public profile choice, resolved from profile and size to a configured deployment ID; it is not a hard-coded deployment ID."
+    },
+    {
+      "path": ".github/workflows/sandbox-kit-orchestrator.yml",
+      "contains": "hackathon-small",
+      "reason": "Fixed public profile choice in the dispatch menu; the configured deployment ID is resolved separately."
     }
   ]
 }

@@ -283,7 +283,7 @@ class InterruptedChain(Base):
 
 class Operations(Base):
     def test_resume_starts_a_paused_deployment_and_reaches_no_teardown(self):
-        options = [line.strip()[2:] for line in WORKFLOW.read_text().split('      operation:\n', 1)[1].split('      environment:\n', 1)[0].splitlines()
+        options = [line.strip()[2:] for line in WORKFLOW.read_text().split('      operation:\n', 1)[1].split('      profile:\n', 1)[0].splitlines()
                    if line.strip().startswith('- ')]
         self.assertEqual(options, ['deploy', 'status', 'verify', 'pause', 'resume', 'destroy'])
         self.assert_nothing_destructive(self.graph('success', 'verified', operation='resume'))
