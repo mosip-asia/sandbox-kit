@@ -70,6 +70,23 @@ class PrepareGraph(unittest.TestCase):
             self.assertEqual((results['inventory'], results['abandon'], results['chain_evidence']), ('success',) * 3)
             self.assertLess(order.index('inventory'), order.index('abandon'))
 
+    def test_unattended_chain_prepares_artifacts_after_preflight_before_start_and_credentials(self):
+        import workflow_graph
+        jobs = workflow_graph.load(KIT / '.github/workflows/sandbox-kit-unattended-chain.yml')['jobs']
+        job = jobs['artifact_prepare']
+        self.assertEqual(job['uses'], './.github/workflows/sandbox-kit-artifact-cache.yml')
+        self.assertEqual(job['with']['mode'], 'populate')
+        self.assertEqual(needs_of(job), ['authorize', 'preflight'])
+        self.assertIn('artifact_prepare', needs_of(jobs['start']))
+        self.assertIn('start', needs_of(jobs['credentials']))
+        results, order = simulate({'jobs': jobs}, {'authorization_id': 'chain-1'}, {}, fail=('artifact_prepare',))
+        self.assertEqual(results['artifact_prepare'], 'failure')
+        self.assertEqual(results['start'], 'skipped')
+        self.assertEqual(results['credentials'], 'skipped')
+        results, _ = simulate({'jobs': jobs}, {'authorization_id': 'chain-1'}, {}, fail=('preflight',))
+        self.assertEqual(results['artifact_prepare'], 'skipped')
+        self.assertEqual(results['start'], 'skipped')
+
     def test_the_prepare_job_does_not_run_for_the_other_operations(self):
         inputs = {'operation': 'status', 'diagnostic': 'none'}
         results, _ = simulate(self.workflow, inputs, {}, ())

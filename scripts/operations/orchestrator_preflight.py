@@ -45,7 +45,7 @@ def managed_type_summary(resources):
 
 # Where each check's input comes from, so a failure names the input and its source and never a value.
 SOURCES = {'config': 'repository config', 'github_context': 'github context', 'actor': 'github context', 'authorization': 'protected store',
-           'identity': 'aws read', 'bucket_versioning': 'aws read', 'bucket_encryption': 'aws read', 'shared_base': 'aws read',
+           'identity': 'aws read', 'bucket_versioning': 'aws read', 'bucket_encryption': 'aws read', 'shared_base': 'aws read', 'gateway_private_source': 'aws read',
            'hosted_zone': 'aws read', 'shared_base_and_storage': 'aws read', 'capacity_offerings': 'aws read', 'capacity_quota': 'aws read',
            'external_store': 'protected store', 'tls_material': 'protected store (tls pair)', 'caches': 'protected store (artifact and data caches)',
            'environment_guard_absent': 'protected state', 'environment_listing_complete': 'protected state',
@@ -271,6 +271,34 @@ def report(environment, config_path=None, actions=None, secrets=None, aws=aws_re
             if (len(rows) != 1 or rows[0]['SubnetId'] != subnet or rows[0]['VpcId'] != vpc or
                     rows[0]['AvailabilityZone'] != zone or rows[0]['State'] != 'available'):
                 raise CheckFailure()
+
+        context['shared_vpc'] = vpc
+
+    def gateway_private_source():
+        # The private probe is also the exact SNAT source allowed into machines.
+        # Identify the running shared host independently, then check its VPC and IP.
+        config = context['config']
+        base = ke.shared_identifiers(config)['id']
+        response = cloud('ec2', 'describe-instances', '--filters',
+                         'Name=tag:KitSharedBase,Values=' + base,
+                         'Name=tag:KitRole,Values=wireguard',
+                         'Name=instance-state-name,Values=running')
+        hosts = [host for reservation in response['Reservations'] for host in reservation['Instances']]
+        if len(hosts) != 1:
+            failure = CheckFailure()
+            failure.code = 'GatewayIdentityMismatch'
+            raise failure
+        host = hosts[0]
+        tags = {tag['Key']: tag['Value'] for tag in host.get('Tags', [])}
+        if (host.get('State', {}).get('Name') != 'running' or host.get('VpcId') != context['shared_vpc'] or
+                tags.get('KitSharedBase') != base or tags.get('KitRole') != 'wireguard'):
+            failure = CheckFailure()
+            failure.code = 'GatewayIdentityMismatch'
+            raise failure
+        if host.get('PrivateIpAddress') != config['access']['private_probe_ip']:
+            failure = CheckFailure()
+            failure.code = 'GatewayPrivateIpMismatch'
+            raise failure
 
     def hosted_zone():
         zone = context['config']['dns']['hosted_zone_id']
@@ -553,6 +581,7 @@ def report(environment, config_path=None, actions=None, secrets=None, aws=aws_re
         ('bucket_versioning', ('config', 'identity'), bucket_versioning),
         ('bucket_encryption', ('config', 'identity'), bucket_encryption),
         ('shared_base', ('config', 'identity'), shared_base),
+        ('gateway_private_source', ('shared_base',), gateway_private_source),
         ('hosted_zone', ('config', 'identity'), hosted_zone),
         ('external_store', ('config', 'identity'), external_store),
         ('tls_material', ('config', 'identity', 'external_store'), tls_material),

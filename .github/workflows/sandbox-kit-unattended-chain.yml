@@ -96,10 +96,18 @@ jobs:
       lifecycle_scope: ${{ inputs.lifecycle_scope }}
     secrets: inherit
 
+  artifact_prepare:
+    # Fresh stores need the locked charts before credentials are generated.
+    needs: [authorize, preflight]
+    uses: ./.github/workflows/sandbox-kit-artifact-cache.yml
+    with:
+      environment: ${{ inputs.environment }}
+      mode: populate
+
   start:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
-    needs: [authorize, preflight]
+    needs: [authorize, preflight, artifact_prepare]
     # One repository has one deployment: checking the other environments and taking ownership happen one run at a time across every starting workflow. GitHub keeps
     # one waiting job per group; a further simultaneous start is cancelled here, before it owns anything.
     concurrency:

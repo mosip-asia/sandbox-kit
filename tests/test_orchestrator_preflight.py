@@ -312,7 +312,7 @@ class PreflightTests(unittest.TestCase):
         self.assertFalse(result['passed'])
 
     def test_read_only_aws_checks_and_mismatch(self):
-        config = json.loads((KIT / 'sandbox-kit.config.json').read_text())
+        config = ke.load()
         env = next(iter(config['environments']))
         account = config['aws']['account_id']
         base = config['shared_base']['id']
@@ -373,6 +373,10 @@ class PreflightTests(unittest.TestCase):
             if args[:2] == ('ec2', 'describe-subnets'):
                 index = list(subnets.values()).index(args[-1])
                 return {'Subnets': [{'SubnetId': args[-1], 'VpcId': vpc, 'State': 'available', 'AvailabilityZone': zones[index]}]}
+            if args[:2] == ('ec2', 'describe-instances') and any('KitRole' in arg for arg in args):
+                return {'Reservations': [{'Instances': [{'PrivateIpAddress': config['access']['private_probe_ip'],
+                    'VpcId': vpc, 'State': {'Name': 'running'}, 'Tags': [{'Key': 'KitSharedBase', 'Value': base},
+                    {'Key': 'KitRole', 'Value': 'wireguard'}]}]}]}
             if args[:2] == ('route53', 'get-hosted-zone'):
                 return {'HostedZone': {'Id': '/hostedzone/' + config['dns']['hosted_zone_id']}}
             raise AssertionError('unexpected call')
@@ -382,6 +386,36 @@ class PreflightTests(unittest.TestCase):
             result = report(env, actions=actions, aws=aws)
         for name in ('identity', 'bucket_versioning', 'bucket_encryption', 'shared_base', 'hosted_zone'):
             self.assertEqual(result['checks'][name]['status'], 'passed', name)
+        self.assertEqual(result['checks']['gateway_private_source']['status'], 'passed')
+        def wrong_gateway(*args, region):
+            if args[:2] == ('ec2', 'describe-instances') and any('KitRole' in arg for arg in args):
+                data = aws(*args, region=region)
+                data['Reservations'][0]['Instances'][0]['PrivateIpAddress'] = '10.1.2.3'
+                return data
+            return aws(*args, region=region)
+        mismatch = report(env, actions=actions, aws=wrong_gateway)
+        self.assertEqual(mismatch['checks']['gateway_private_source']['code'], 'GatewayPrivateIpMismatch')
+        self.assertNotIn('10.1.2.3', json.dumps(mismatch))
+        def wrong_vpc(*args, region):
+            if args[:2] == ('ec2', 'describe-instances') and any('KitRole' in arg for arg in args):
+                data = aws(*args, region=region)
+                data['Reservations'][0]['Instances'][0]['VpcId'] = 'vpc-abcdef12'
+                return data
+            return aws(*args, region=region)
+        mismatch = report(env, actions=actions, aws=wrong_vpc)
+        self.assertEqual(mismatch['checks']['gateway_private_source']['code'], 'GatewayIdentityMismatch')
+        for mutation in ('missing', 'duplicate', 'wrong_tag', 'stopped'):
+            def invalid_host(*args, region):
+                data = aws(*args, region=region)
+                if args[:2] == ('ec2', 'describe-instances') and any('KitRole' in arg for arg in args):
+                    hosts = data['Reservations'][0]['Instances']
+                    if mutation == 'missing': hosts.clear()
+                    elif mutation == 'duplicate': hosts.append(dict(hosts[0]))
+                    elif mutation == 'wrong_tag': hosts[0]['Tags'][0]['Value'] = 'other'
+                    else: hosts[0]['State']['Name'] = 'stopped'
+                return data
+            bad_host = report(env, actions=actions, aws=invalid_host)
+            self.assertEqual(bad_host['checks']['gateway_private_source']['code'], 'GatewayIdentityMismatch', mutation)
         self.assertEqual(result['checks']['external_store']['status'], 'passed')
         self.assertEqual(result['checks']['shared_base_and_storage']['status'], 'passed')
         self.assertEqual(result['checks']['chain_and_environment_state']['status'], 'blocked')

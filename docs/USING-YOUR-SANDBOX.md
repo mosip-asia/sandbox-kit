@@ -16,6 +16,8 @@ Who this is for: **deployer** (set up and runs the sandbox), **operator** (suppo
 
 ## 2. VPN details
 
+For a shareable walkthrough, see [Connect to Sandbox Kit with WireGuard VPN](https://github.com/mosip-asia/sandbox-kit/wiki/Connect-to-Sandbox-Kit-with-WireGuard-VPN).
+
 Do this after every new deployment. Registering your key does not configure your device: you add the settings yourself.
 
 1. In the WireGuard app, create a tunnel on your device (**Add Empty Tunnel** generates your keypair) or reuse the one you have. Copy its **public** key. Never share the private key.
@@ -40,7 +42,7 @@ PersistentKeepalive = 25
 
 ### Find the VPN workflow and its results
 
-Open **Actions > Sandbox Kit personal VPN access > Run workflow**. Select an operation and enter the deployment ID from `sandbox-kit.config.json` (for example, `sandboxkit` or `hackathon-small`). After the run finishes, open the run and its **Summary**. For `add` and `replace`, the **VPN access** section contains a copyable WireGuard configuration and the expiry time; it does not contain your private key.
+Open **Actions > Sandbox Kit personal VPN access > Run workflow**. Select an operation and enter your deployment ID, the name of your sandbox under `environments` in `sandbox-kit.config.json`. For example, if its name is `sandboxkit`, enter `sandboxkit`; use the name in your own config. After the run finishes, open the run and its **Summary**. For `add` and `replace`, the **VPN access** section contains a copyable WireGuard configuration and the expiry time; it does not contain your private key.
 
 | Operation | Use it to | Additional fields |
 |---|---|---|
@@ -70,7 +72,7 @@ The labels and connection settings appear in the run summary and logs; repositor
 
 ## 3. Operator sign-ins
 
-You need an AWS identity whose role is listed in `aws.store_reader_roles` of the config, a checkout of the same repository, and the chain ID from the orchestrator's `status` operation. In the commands below, `--environment` takes the deployment ID from the config, such as `sandboxkit`, not the profile name `rdi-reference`.
+You need an AWS identity whose role is listed in `aws.store_reader_roles` of the config, a checkout of the same repository, and the chain ID from the orchestrator's `status` operation. In the commands below, replace `<deployment-id>` with your sandbox's name under `environments` in the config. For example, a sandbox named `sandboxkit` uses `--environment sandboxkit`; use the name in your own config, rather than the profile name `rdi-reference`.
 
 ```bash
 export AWS_PROFILE=<your profile>

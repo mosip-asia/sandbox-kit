@@ -374,6 +374,8 @@ class RepositoryVisibility(unittest.TestCase):
 
     def test_in_a_private_repository_nothing_changes(self):
         private = self.actions({'repository': {'private': True, 'visibility': 'private'}})
+        # Do not write the simulated private-run warning to the real CI job summary.
+        private['GITHUB_STEP_SUMMARY'] = ''
         on = configuration(allow_sensitive_debug_logs=True)
         self.addCleanup(credential_redaction.set_sensitive_debug, False)
         with mock.patch.dict(os.environ, private), mock.patch.object(ke, 'load', return_value=on), \
