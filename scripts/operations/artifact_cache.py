@@ -519,7 +519,7 @@ def inspect(client, bucket, account, environment, lock_bytes, os_inputs=None, *,
             'uncovered': manifest['uncovered'], 'unaccounted': unaccounted(lock, os_inputs)}
 
 
-def materialize_charts(client, bucket, account, environment, lock, destination):
+def materialize_charts(client, bucket, account, environment, lock, destination, *, chart_names=None):
     """Copy every cached chart blob to `<destination>/<cache_filename>`, re-verifying each digest as it is consumed.
 
     Charts taken from the upstream infra repository come from `terraform/upstream/charts` in this repository."""
@@ -529,7 +529,15 @@ def materialize_charts(client, bucket, account, environment, lock, destination):
     args = {'Bucket': bucket, 'ExpectedBucketOwner': account}
     written = 0
     repo_charts = Path(__file__).resolve().parents[2] / 'terraform/upstream/charts'
-    for chart in list(lock['charts']) + supplemental_chart_rows(lock):
+    charts = list(lock['charts'])
+    if chart_names is not None:
+        names = set(chart_names)
+        charts = [chart for chart in charts if chart.get('chart') in names]
+        if not names or len(charts) != len(names) or {chart.get('chart') for chart in charts} != names:
+            raise ValueError('Required chart selection is missing or ambiguous')
+    else:
+        charts += supplemental_chart_rows(lock)
+    for chart in charts:
         if chart.get('cache_filename') != chart['sha256'] + '.tgz':
             raise ValueError('Unexpected chart cache filename')
         if not chart.get('url'):
@@ -550,7 +558,7 @@ def materialize_charts(client, bucket, account, environment, lock, destination):
             written += 1
     # Charts derived rather than listed in the lock (the Istio operator chart) are kept in the repository, named by
     # their digest and checked against it.
-    for path in sorted(repo_charts.glob('*.tgz')):
+    for path in sorted(repo_charts.glob('*.tgz')) if chart_names is None else ():
         target = destination / path.name
         if target.exists():
             continue
@@ -600,10 +608,16 @@ def materialize_foundation_charts(client, bucket, account, environment, lock, de
 # so the lock-based manifest above does not cover them. They are kept in the same content-addressed store under their own
 # functions, so adding them never changes the lock manifest a selection environment already verified.
 REFERENCE_RECORDS = ('terraform/upstream/observation-artifacts.json', 'terraform/upstream/rancher-http-artifacts.json')
+# The pinned kubectl every reference stage review binds as tools/kubectl. Its record is the one `reference_template.kubectl_tool` reads, so
+# there is one pin: the cache holds exactly the bytes that record names, under the same digest.
+KUBECTL_RECORD = 'terraform/upstream/kubectl-tool.json'
 
 
 def reference_extra_entries(root=None):
-    """Every reference-only blob: {'sha256', 'name', 'url', 'bytes', 'filename'}, sorted by digest, from the pinned records."""
+    """Every reference-only blob: {'sha256', 'name', 'url', 'bytes', 'filename'}, sorted by digest, from the pinned records.
+
+    The records are the observation charts, the Rancher bootstrap wheels and the pinned kubectl. Every entry must pin its size, so a
+    truncated or padded download is never accepted on digest alone."""
     root = Path(root) if root else Path(__file__).resolve().parents[2]
     observation = json.loads((root / REFERENCE_RECORDS[0]).read_bytes())
     http = json.loads((root / REFERENCE_RECORDS[1]).read_bytes())
@@ -614,8 +628,11 @@ def reference_extra_entries(root=None):
     for wheel in http['wheels']:
         found[wheel['sha256']] = {'sha256': wheel['sha256'], 'name': wheel['name'] + '-' + str(wheel['version']),
                                   'url': wheel['url'], 'bytes': wheel.get('bytes'), 'filename': wheel['sha256'] + '.whl'}
+    kubectl = json.loads((root / KUBECTL_RECORD).read_bytes())
+    found[kubectl['sha256']] = {'sha256': kubectl['sha256'], 'name': kubectl['name'] + '-' + str(kubectl['version']),
+                                'url': kubectl['url'], 'bytes': kubectl.get('bytes'), 'filename': kubectl['sha256'] + '.bin'}
     for entry in found.values():
-        if not SHA.fullmatch(entry['sha256']) or not entry['url'].startswith('https://'):
+        if not SHA.fullmatch(entry['sha256']) or not entry['url'].startswith('https://') or not isinstance(entry['bytes'], int):
             raise ValueError('Invalid reference artifact entry')
     return sorted(found.values(), key=lambda e: e['sha256'])
 
@@ -630,7 +647,7 @@ def populate_reference_extras(client, bucket, account, kms, environment, *, fetc
 
 
 def materialize_reference_extras(client, bucket, account, environment, destination, *, root=None):
-    """Write every reference-only blob to `<destination>/<sha256>.tgz|.whl`, re-verifying each digest as it is consumed.
+    """Write every reference-only blob to `<destination>/<sha256>.tgz|.whl|.bin`, re-verifying each digest as it is consumed.
 
     A missing blob is an error naming the artifact, never a download: the cache is populated by its own workflow."""
     destination = Path(destination)

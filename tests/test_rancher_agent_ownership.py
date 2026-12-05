@@ -7,9 +7,12 @@ import unittest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts/operations'))
 from rancher_integration import HOST, reconcile_import, recover_agent_features
 from test_rancher_import import HTTP, Response
+import kit_environments as ke
+
+REFERENCE = ke.reference()['id']
 import test_rancher_import as fixtures
 
-LABELS = {'created-by-sandbox-kit': 'true', 'sandbox-kit-environment': 'sandboxkit-sandbox-kit'}
+LABELS = {'created-by-sandbox-kit': 'true', 'sandbox-kit-environment': REFERENCE + '-sandbox-kit'}
 FEATURES = {'multi-cluster-management-agent': True, 'multi-cluster-management': False, 'fleet': False}
 
 
@@ -24,11 +27,12 @@ def agent(enabled=True):
 class AgentOwnership(unittest.TestCase):
     def fixture(self):
         objects, lock, registration = fixtures.RancherImport().fixture()
+        registration = dict(registration, cluster_name=REFERENCE)
         http = HTTP(objects)
         original = http.get
         def get(url, **kwargs):
             if '/v3/import/' in url: return original(url, **kwargs)
-            return Response({'id': 'c-fixture', 'name': 'sandboxkit', 'state': 'active', 'labels': LABELS,
+            return Response({'id': 'c-fixture', 'name': REFERENCE, 'state': 'active', 'labels': LABELS,
                              'agentFeatures': FEATURES, 'annotations': {'keep': 'value'}})
         http.get = get
         return http, lock, registration

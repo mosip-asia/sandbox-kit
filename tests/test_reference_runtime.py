@@ -13,6 +13,11 @@ from unittest.mock import patch
 
 KIT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(KIT / 'scripts/operations'))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts/implementation'))
+import kit_environments as ke
+
+REFERENCE = ke.reference()['id']
+DOMAIN = ke.reference()['domain']
 from reference_runtime import Commands, SavedPlan, assert_plan, digest, read_bound, decode_json, graceful_run, _sensitive_plan_values
 from reference_isolation import FIELDS, assert_isolation, assert_survivors
 
@@ -21,11 +26,11 @@ class Runtime(unittest.TestCase):
     def setUp(self):
         self.now = datetime.datetime(2026, 10, 20, tzinfo=datetime.timezone.utc)
         self.expiry = (self.now + datetime.timedelta(hours=1)).isoformat()
-        self.guard = patch.dict(os.environ, KIT_OPERATION_GUARD='environment/sandboxkit')
+        self.guard = patch.dict(os.environ, KIT_OPERATION_GUARD='environment/' + REFERENCE)
         self.guard.start(); self.addCleanup(self.guard.stop)
 
     def commands(self, work, run):
-        return Commands(Path(work).resolve(), self.expiry, 'sandboxkit', run=run, now=lambda: self.now)
+        return Commands(Path(work).resolve(), self.expiry, REFERENCE, run=run, now=lambda: self.now)
 
     def plan(self, kind='helm_release', actions=None, tags=None):
         return {'resource_changes': [{'mode': 'managed', 'address': 'module.app.release', 'type': kind,
@@ -94,7 +99,7 @@ class Runtime(unittest.TestCase):
         for owner in ['shared-sandbox-kit', 'other-sandbox-kit', None]:
             with self.assertRaises(ValueError):
                 assert_plan(self.plan('aws_instance', ['delete'], {'created-by-sandbox-kit': 'true', 'sandbox-kit-environment': owner}), ['module.app.release'], disposal=True)
-        assert_plan(self.plan('aws_instance', ['delete'], {'created-by-sandbox-kit': 'true', 'sandbox-kit-environment': 'sandboxkit-sandbox-kit'}), ['module.app.release'], disposal=True)
+        assert_plan(self.plan('aws_instance', ['delete'], {'created-by-sandbox-kit': 'true', 'sandbox-kit-environment': REFERENCE + '-sandbox-kit'}), ['module.app.release'], disposal=True)
 
     def test_dns_disposal_only_deletes_the_environments_own_configured_records(self):
         owned = {'zone_id': 'ZONE0000000', 'names': {'hackathon-small.sandbox.fixture.invalid', '*.hackathon-small.sandbox.fixture.invalid'}}
@@ -125,13 +130,13 @@ class Runtime(unittest.TestCase):
             review['bound_files'] = [{'path': review['tfvars_path'], 'sha256': review['tfvars_sha256'], 'private': True}]
             saved = SavedPlan(types.SimpleNamespace(environment='second'), root, review)
             saved.verify()
-            plan['resource_changes'][0]['change']['before']['tags']['sandbox-kit-environment'] = 'sandboxkit-sandbox-kit'
+            plan['resource_changes'][0]['change']['before']['tags']['sandbox-kit-environment'] = REFERENCE + '-sandbox-kit'
             raw = json.dumps(plan).encode(); (root / 'plan_json').write_bytes(raw)
             review['plan_json_sha256'] = digest(raw)
             with self.assertRaises(ValueError): saved.verify()
 
     def test_untaggable_attachment_requires_both_owned_deleted_parents(self):
-        tags = {'created-by-sandbox-kit': 'true', 'sandbox-kit-environment': 'sandboxkit-sandbox-kit'}
+        tags = {'created-by-sandbox-kit': 'true', 'sandbox-kit-environment': REFERENCE + '-sandbox-kit'}
         rows = []
         for address, kind, identifier in [('host', 'aws_instance', 'i-owner'), ('disk', 'aws_ebs_volume', 'vol-owner')]:
             rows.append({'mode': 'managed', 'address': address, 'type': kind,

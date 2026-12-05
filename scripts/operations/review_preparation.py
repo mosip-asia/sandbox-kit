@@ -10,6 +10,7 @@ import argparse
 import hashlib
 import copy
 import datetime
+import ipaddress
 import json
 import os
 from pathlib import Path
@@ -21,7 +22,9 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'implementation'))
 import chain_stage_output
-from reference_runtime import APPLY_TIMEOUT_SECONDS, decode_json, digest
+import kit_environments as ke
+import public_entry_access
+from reference_runtime import APPLY_TIMEOUT_SECONDS, decode_json, digest, read_bound
 from kit_environments import host_name, load as load_config, operation_scope, reference_identity, runner_source_path
 
 KIT = Path(__file__).resolve().parents[2]
@@ -86,13 +89,256 @@ def plain_stage(review):
     if len(stages) != 1 or tuple(stages)[0] not in allowed:
         return None
     stage = next(iter(stages.values()))
-    if 'capability' in stage or 'esignet_preparation' in stage or stage.get('action') in ('pause', 'resume'):
+    if ('capability' in stage or 'esignet_preparation' in stage or stage.get('action') in ('pause', 'resume') or
+            stage.get('public_entry_action')):
         return None
     return stage
 
 
+PUBLIC_ENTRY_ACTIONS = frozenset(('smoke-create', 'smoke-cleanup', 'prepare', 'publish', 'unpublish', 'destroy'))
+
+
+def _public_entry_dns_conflicts(existing, domain, *, wildcard_expected=False):
+    """True if a record already holds one of the two application names. A deployed environment always has its private
+    wildcard record, so a production caller sets `wildcard_expected`; the smoke runs on an empty zone and refuses a wildcard."""
+    if not isinstance(existing, dict):
+        raise ValueError('Public-entry DNS inventory is incomplete')
+    records = existing.get('ResourceRecordSets')
+    if existing.get('IsTruncated') or not isinstance(records, list):
+        raise ValueError('Public-entry DNS inventory is incomplete')
+    names = {f'{label}.{domain}' for label in ('register', 'iam')} | (set() if wildcard_expected else {f'*.{domain}'})
+    actual = {str(row.get('Name', '')).lower().replace(r'\052', '*').rstrip('.') for row in records
+              if isinstance(row, dict)}
+    return bool(names & actual)
+
+
+def public_entry_stage(review):
+    stages = review.get('stages', {})
+    if operation_scope(review.get('environment', ''))['profile'] != 'rdi-reference' or tuple(stages) != ('capacity',):
+        return None
+    stage = stages['capacity']
+    return stage if stage.get('public_entry_action') in PUBLIC_ENTRY_ACTIONS else None
+
+
+def _public_entry_context(review, inputs, kit=KIT, *, deployed=False, check_dns=True):
+    """Read the registered shared network and verify the approved public subnets."""
+    import boto3
+    from runner_capacity_inputs import verify_public_network
+    from kit_environments import environment as declared
+
+    environment = review['environment']
+    config = load_config()
+    selected = declared(environment, config)
+    if (selected['profile'] != 'rdi-reference' or
+            set(config.get('environments', {}).get(environment, {}).get('public_access', {}).get('applications', [])) != {'register-id', 'iam'}):
+        raise ValueError('Public-entry smoke requires the registered RDI two-application selection')
+    shared_id = config.get('shared_base', {}).get('id')
+    if not isinstance(shared_id, str) or not re.fullmatch(r'[a-z][a-z0-9-]{0,38}[a-z0-9]', shared_id):
+        raise ValueError('Public-entry smoke requires one registered shared network')
+    raw = aws(['s3', 'cp', 's3://' + BUCKET + '/shared/' + shared_id + '/base/terraform.tfstate', '-'])
+    state = decode_json(raw)
+    contract = state.get('outputs', {}).get('contract', {})
+    handoff = contract.get('value', {}).get('resource_handoff')
+    if not isinstance(handoff, dict):
+        raise ValueError('Public-entry shared network handoff is unavailable')
+    vpc_id = handoff.get('vpc_id')
+    if not isinstance(vpc_id, str) or not re.fullmatch(r'vpc-(?:[0-9a-f]{8}|[0-9a-f]{17})', vpc_id):
+        raise ValueError('Public-entry shared network has an invalid VPC')
+    ec2 = boto3.Session().client('ec2', region_name=REGION)
+    subnet_ids = verify_public_network(config, handoff, ec2)
+    public_zone_id = config.get('dns', {}).get('hosted_zone_id')
+    if not isinstance(public_zone_id, str) or not re.fullmatch(r'Z[A-Z0-9]{8,31}', public_zone_id):
+        raise ValueError('Public-entry smoke requires the registered public hosted zone')
+    zone_data = decode_json(aws(['route53', 'get-hosted-zone', '--id', public_zone_id]))
+    zone = zone_data.get('HostedZone', {})
+    zone_name = zone.get('Name', '').lower().rstrip('.')
+    if (str(zone.get('Id', '')).rsplit('/', 1)[-1] != public_zone_id or
+            zone.get('Config', {}).get('PrivateZone') is not False or
+            not (selected['domain'] == zone_name or selected['domain'].endswith('.' + zone_name))):
+        raise ValueError('Registered public-entry zone is not the environment public DNS zone')
+    existing = decode_json(aws(['route53', 'list-resource-record-sets', '--hosted-zone-id', public_zone_id]))
+    if check_dns and _public_entry_dns_conflicts(existing, selected['domain'], wildcard_expected=deployed):
+        raise ValueError('Public-entry smoke refuses to override existing application or wildcard DNS records')
+    return {'environment': environment, 'domain': selected['domain'], 'vpc_id': vpc_id,
+            'subnet_ids': subnet_ids, 'shared_base': shared_id, 'public_zone_id': public_zone_id}
+
+
+def public_entry_prepare(review, action, bundle, revision, *, kit=KIT):
+    """Derive a reviewed smoke create or cleanup candidate from a retained capacity review."""
+    if action not in ('smoke-create', 'smoke-cleanup') or tuple(review.get('stages', {})) != ('capacity',):
+        raise ValueError('Public-entry smoke requires one RDI capacity review')
+    if review['environment'] != REF['id']:
+        raise ValueError('Public-entry smoke is restricted to the registered RDI environment')
+    stage = review['stages']['capacity']
+    if action == 'smoke-cleanup':
+        if (stage.get('public_entry_action') != 'smoke-create' or stage.get('approved') is not True or
+                not isinstance(stage.get('public_entry_scope'), dict)):
+            raise ValueError('Smoke cleanup requires the approved smoke-create review')
+        scope = dict(stage['public_entry_scope'])
+        tfvars_path = Path(stage['tfvars_path'])
+        inputs = decode_json(read_bound(tfvars_path, stage['tfvars_sha256']))
+    else:
+        if stage.get('public_entry_action') is not None:
+            raise ValueError('Smoke create requires an ordinary capacity review')
+        cidr = os.environ.get('KIT_PUBLIC_ENTRY_SMOKE_SOURCE_CIDR', '')
+        try:
+            network = ipaddress.IPv4Network(cidr, strict=True)
+            if network.prefixlen != 32 or not network.network_address.is_global or network.network_address.is_multicast:
+                raise ValueError()
+        except (TypeError, ValueError):
+            raise ValueError('Smoke create needs one public IPv4 /32 in KIT_PUBLIC_ENTRY_SMOKE_SOURCE_CIDR') from None
+        tfvars_path = Path(stage['tfvars_path'])
+        inputs = decode_json(read_bound(tfvars_path, stage['tfvars_sha256']))
+        scope = _public_entry_context(review, inputs, kit)
+        scope['smoke_source_cidr'] = str(network)
+
+    # Rebind current sources and clear any old plan/authorization before changing the one reviewed input.
+    if action == 'smoke-create':
+        review = stage_rebind(review, kit)
+        stage = review['stages']['capacity']
+        tfvars_path = Path(stage['tfvars_path'])
+        inputs = decode_json(read_bound(tfvars_path, stage['tfvars_sha256']))
+    else:
+        clear_plan(stage)
+        rows = {row['path']: dict(row) for row in stage['bound_files']
+                if row['path'].startswith(BUNDLE) and row['path'][len(BUNDLE):] not in PLAN_FILES}
+        rows.update({row['path']: row for row in destroy_sources(kit, review['environment'])})
+        stage['bound_files'] = sorted(rows.values(), key=lambda row: row['path'])
+        refresh_nested(stage, kit)
+        review['kit_revision'] = revision
+    if action == 'smoke-create':
+        inputs['foundation'] = None
+        inputs['public_entry'] = {'public_subnet_ids': scope['subnet_ids'], 'publish_dns': True,
+                                  'smoke_source_cidr': scope['smoke_source_cidr'], 'vpc_id': scope['vpc_id']}
+    else:
+        if inputs.get('public_entry', {}).get('smoke_source_cidr') != scope.get('smoke_source_cidr'):
+            raise ValueError('Smoke cleanup input differs from the reviewed create')
+        inputs.pop('public_entry', None)
+    raw = (json.dumps(inputs, sort_keys=True, indent=2) + '\n').encode()
+    tfvars_path.write_bytes(raw)
+    tfvars_path.chmod(0o600)
+    stage['tfvars_sha256'] = digest(raw)
+    for row in stage['bound_files']:
+        if row['path'] == str(tfvars_path):
+            row['sha256'] = stage['tfvars_sha256']
+            break
+    else:
+        raise ValueError('Public-entry tfvars are not part of the protected review')
+    stage.update(public_entry_action=action, public_entry_scope=scope, approved=False,
+                 capacity_apply_allowed=False, disposal=False, reapply=False)
+    stage.pop('authorization_id', None)
+    review['kit_revision'] = revision
+    return review
+
+
+def chain_ssh_key(environment, chain_id):
+    """The chain's retained SSH private key from the protected secret store, as the diagnostic and repair jobs read it."""
+    import chain_authorization_dispatch as dispatch
+    import chain_secret_store
+    import chain_state_store
+    store = dispatch.authorization_store(environment, ke.load())
+    state = chain_state_store.ChainStateStore(store.client, store.bucket, store.account_id, store.kms_key_arn, environment, chain_id,
+                                              storage_protection_verifier=store.storage_protection_verifier).read()[0]
+    secrets = chain_secret_store.ChainSecretStore(store.client, store.bucket, store.account_id, store.kms_key_arn, environment,
+                                                  state['deployment_generation'], storage_protection_verifier=store.storage_protection_verifier)
+    return secrets.read('ssh-private-key')[0]
+
+
+def public_entry_production(review, action, bundle, revision, fetch, ssh_key, *, kit=KIT, scan=None):
+    """Derive a reviewed production prepare, publish or unpublish candidate for the retained RDI deployment.
+
+    `prepare` starts from the deployment's ordinary capacity review and takes the Main support host from the retained
+    inventory. `publish` and `unpublish` start from the approved review of the previous phase. `publish` also binds the
+    SSH key and a host key pinned to the fingerprint the hosts stage authenticated, for the isolated listener check.
+    `fetch(name, target)` reads a file the workflow placed in this run's retained outputs; `ssh_key()` returns the key.
+    """
+    if action not in ('prepare', 'publish', 'unpublish', 'destroy', 'close') or tuple(review.get('stages', {})) != ('capacity',):
+        raise ValueError('Production public entry requires one RDI capacity review')
+    if review['environment'] != REF['id']:
+        raise ValueError('Production public entry is restricted to the registered RDI environment')
+    stage = review['stages']['capacity']
+    tfvars_path = Path(stage['tfvars_path'])
+    inputs = decode_json(read_bound(tfvars_path, stage['tfvars_sha256']))
+    if action in ('prepare', 'destroy', 'close'):
+        # Both start from the deployment's ordinary capacity review: prepare adds the closed entry, destroy removes whatever entry exists
+        # (prepared, published, partly applied or absent), whichever state the earlier phases left.
+        if stage.get('public_entry_action') is not None:
+            raise ValueError('%s requires an ordinary capacity review' % action.capitalize())
+        if not isinstance(inputs.get('foundation'), dict):
+            raise ValueError('%s requires the deployed hosts in the capacity inputs' % action.capitalize())
+        retained = Path(bundle) / '.public-entry-inventory.json'
+        fetch('foundation-inventory.json', retained)
+        host = public_entry_access.support_host(decode_json(retained.read_bytes()))
+        retained.unlink()
+        # Removing an entry expects its own aliases to exist, so only a new entry is checked for a record collision.
+        scope = _public_entry_context(review, inputs, kit, deployed=True, check_dns=(action == 'prepare'))
+        scope.update(host)
+        review = stage_rebind(review, kit)
+        stage = review['stages']['capacity']
+        tfvars_path = Path(stage['tfvars_path'])
+        inputs = decode_json(read_bound(tfvars_path, stage['tfvars_sha256']))
+        if action in ('prepare', 'close'):
+            inputs['public_entry'] = {'public_subnet_ids': scope['subnet_ids'], 'publish_dns': False, 'smoke_source_cidr': None}
+        else:
+            inputs.pop('public_entry', None)
+    else:
+        previous = 'prepare' if action == 'publish' else 'publish'
+        if (stage.get('public_entry_action') != previous or stage.get('approved') is not True or
+                not isinstance(stage.get('public_entry_scope'), dict)):
+            raise ValueError('%s requires the approved %s review' % (action.capitalize(), previous))
+        scope = dict(stage['public_entry_scope'])
+        entry = inputs.get('public_entry')
+        if (not isinstance(entry, dict) or entry.get('publish_dns') is not (previous == 'publish') or
+                entry.get('public_subnet_ids') != scope.get('subnet_ids') or entry.get('smoke_source_cidr') is not None):
+            raise ValueError('%s input differs from the reviewed %s' % (action.capitalize(), previous))
+        clear_plan(stage)
+        ssh_files = (public_entry_access.KEY_NAME, public_entry_access.KNOWN_HOSTS_NAME, 'public-entry-kubectl', 'public-entry-main.kubeconfig')
+        rows = {row['path']: dict(row) for row in stage['bound_files']
+                if row['path'].startswith(BUNDLE) and row['path'][len(BUNDLE):] not in PLAN_FILES + ssh_files}
+        rows.update({row['path']: row for row in destroy_sources(kit, review['environment'])})
+        stage['bound_files'] = sorted(rows.values(), key=lambda row: row['path'])
+        refresh_nested(stage, kit)
+        stage.pop('public_entry_ssh', None)
+        stage.pop('public_entry_register', None)
+        inputs['public_entry'] = dict(entry, publish_dns=(action == 'publish'))
+    raw = (json.dumps(inputs, sort_keys=True, indent=2) + '\n').encode()
+    tfvars_path.write_bytes(raw)
+    tfvars_path.chmod(0o600)
+    stage['tfvars_sha256'] = digest(raw)
+    for row in stage['bound_files']:
+        if row['path'] == str(tfvars_path):
+            row['sha256'] = stage['tfvars_sha256']
+            break
+    else:
+        raise ValueError('Public-entry tfvars are not part of the protected review')
+    if action == 'publish':
+        pin = Path(kit) / 'terraform/upstream/kubectl-tool.json'
+        stage['bound_files'].append({'path': SOURCE + 'terraform/upstream/kubectl-tool.json', 'sha256': digest(pin.read_bytes()), 'private': False})
+        retained = Path(bundle) / '.public-entry-handoff.json'
+        fetch('host-handoff.json', retained)
+        handoff = decode_json(retained.read_bytes())
+        retained.unlink()
+        known = public_entry_access.pinned_known_hosts(
+            scope['support_id'], scope['support_ip'], (scan or public_entry_access.scan_host)(scope['support_ip']),
+            handoff.get('authenticated_host_fingerprints'))
+        public_entry_access.bind_ssh(stage, bundle, BUNDLE, ssh_key(), known)
+        public_entry_access.bind_register(stage, bundle, BUNDLE, fetch)
+    stage.update(public_entry_action='unpublish' if action == 'close' else action, public_entry_scope=scope, approved=False,
+                 capacity_apply_allowed=False, disposal=False, reapply=False)
+    stage.pop('authorization_id', None)
+    review['kit_revision'] = revision
+    return review
+
+
 def all_stages(review):
-    return destroy_stages(review) or ([plain_stage(review)] if plain_stage(review) else [single_stage(review)])
+    public_entry = public_entry_stage(review)
+    teardown = destroy_stages(review)
+    if teardown:
+        return teardown
+    if public_entry is not None:
+        return [public_entry]
+    plain = plain_stage(review)
+    return [plain] if plain else [single_stage(review)]
 
 
 def stage_rebind(review, kit=KIT):
@@ -155,6 +401,10 @@ def hosts_prepare(review, bundle, fetch, now, kit=KIT, initialize='all'):
     expected_scope = review['environment'] + ('-host-bootstrap' if selection else '-reference-host-bootstrap')
     if host_review.get('scope') != expected_scope or digest((Path(bundle)/'ssh-key').read_bytes()) != host_review['ssh_key_sha256']:
         raise ValueError('Host review template or SSH key differs')
+    if not selection:
+        # Bind the exact single-config selection into the protected host review.
+        # Nonempty selections are currently rejected until the public lifecycle exists.
+        host_review['public_applications'] = ke.selected_public_applications(review['environment'])
     for key in ('resume_from',):
         host_review.pop(key, None)
     if initialize == 'nginx':
@@ -549,6 +799,26 @@ def stage_execution(bundle, revision, fetch):
     target = Path(bundle)/'proposed-stage.json'
     fetch('proposed-stage.json', target)
     review = decode_json(target.read_bytes()); target.unlink()
+    special = public_entry_stage(review)
+    if special is not None:
+        if review.get('kit_revision') != revision:
+            raise ValueError('Public-entry execution requires this commit\'s planning run')
+        for field, file in (('plan', PLAN_FILES[0]), ('plan_json', PLAN_FILES[1])):
+            fetch(file, Path(bundle)/file)
+            if digest((Path(bundle)/file).read_bytes()) != special[field+'_sha256']:
+                raise ValueError('Public-entry saved plan differs from the planning run')
+        plan = json.loads((Path(bundle)/PLAN_FILES[1]).read_bytes())
+        for row in special['bound_files']:
+            read_bound(row['path'], row['sha256'], private=row['private'])
+        inputs = json.loads(read_bound(special['tfvars_path'], special['tfvars_sha256']))
+        from reference_capacity import validate_public_entry_review
+        validate_public_entry_review(special, plan, inputs, require_approved=False)
+        special['bound_files'] = [r for r in special['bound_files'] if r['path'] not in (BUNDLE+PLAN_FILES[0], BUNDLE+PLAN_FILES[1])] + [
+            {'path': BUNDLE+PLAN_FILES[0], 'sha256': special['plan_sha256'], 'private': True},
+            {'path': BUNDLE+PLAN_FILES[1], 'sha256': special['plan_json_sha256'], 'private': True}]
+        special.update(plan_path=BUNDLE+PLAN_FILES[0], plan_json_path=BUNDLE+PLAN_FILES[1], apply_timeout_seconds=APPLY_TIMEOUT_SECONDS)
+        unapproved(special)
+        return review
     stage = plain_stage(review)
     if stage is None or review.get('kit_revision') != revision:
         raise ValueError('Stage execution requires this commit\'s ordinary stage planning run')
@@ -1236,6 +1506,14 @@ def publish(sha, candidate, run=subprocess.run):
 
 
 def summary(review, sha, source_sha, action, recipe, counts):
+    public_entry = public_entry_stage(review)
+    if public_entry is not None:
+        return {'review_sha256': sha, 'source_review_sha256': source_sha, 'action': action, 'recipe': recipe,
+                'kit_revision': review['kit_revision'], 'stage': 'capacity',
+                'public_entry_action': public_entry['public_entry_action'], 'approved': public_entry['approved'],
+                'capacity_apply_allowed': False, 'has_saved_plan': bool(public_entry.get('plan_path')),
+                'plan_sha256': public_entry.get('plan_sha256'), 'expires_at': review['expires_at'],
+                'objects': counts[0], 'bytes': counts[1]}
     teardown = destroy_stages(review)
     if teardown:
         return {'review_sha256': sha, 'source_review_sha256': source_sha, 'action': action, 'recipe': recipe,
@@ -1263,12 +1541,19 @@ def summary(review, sha, source_sha, action, recipe, counts):
             'expires_at': review['expires_at'], 'objects': counts[0], 'bytes': counts[1]}
 
 
-def prepare(review, recipe, bundle, candidate, revision, now, source_records, fetch_for=None, run=subprocess.run, deployed_lock=None, review_fetch=None):
-    match = re.fullmatch(r'(partner-recover|partner-diagnose|partner-reconcile|plan-execution|phase-plan|services-prepare|services-plan|journey-diagnose|journey-ida-salts|journey-fresh-identity|journey-repair|journey|lifecycle-pause|lifecycle-resume|destroy-prepare|destroy-execution|stage-rebind|stage-execution|hosts-prepare|capacity-reapply|teardown-handoff|cluster-handoff|observation-recover|mosip-complete|esignet-compile|esignet-phase):?([a-z0-9]*)', recipe)
+def prepare(review, recipe, bundle, candidate, revision, now, source_records, fetch_for=None, run=subprocess.run, deployed_lock=None, review_fetch=None, public_entry_key=None):
+    match = re.fullmatch(r'(partner-recover|partner-diagnose|partner-reconcile|plan-execution|phase-plan|services-prepare|services-plan|journey-diagnose|journey-ida-salts|journey-fresh-identity|journey-repair|journey|lifecycle-pause|lifecycle-resume|destroy-prepare|destroy-execution|stage-rebind|stage-execution|hosts-prepare|capacity-reapply|public-entry-smoke-create|public-entry-smoke-cleanup|public-entry-prepare|public-entry-publish|public-entry-unpublish|public-entry-destroy|public-entry-close|teardown-handoff|cluster-handoff|observation-recover|mosip-complete|esignet-compile|esignet-phase):?([a-z0-9]*)', recipe)
     if not match:
         raise ValueError('Unknown review recipe')
     name, detail = match.groups()
-    if name in ('observation-recover', 'mosip-complete'):
+    if name in ('public-entry-smoke-create', 'public-entry-smoke-cleanup'):
+        review = public_entry_prepare(review, name.removeprefix('public-entry-'), bundle, revision)
+    elif name in ('public-entry-prepare', 'public-entry-publish', 'public-entry-unpublish', 'public-entry-destroy', 'public-entry-close'):
+        if name != 'public-entry-unpublish' and not re.fullmatch('[0-9]{1,20}', detail):
+            raise ValueError('Prepare, publish and destroy need the run that holds the retained deployment outputs')
+        review = public_entry_production(review, name.removeprefix('public-entry-'), bundle, revision,
+                                         fetch_for(detail) if detail else None, public_entry_key)
+    elif name in ('observation-recover', 'mosip-complete'):
         def fetch_record(key, target):
             aws(['s3', 'cp', 's3://'+BUCKET+'/'+key, str(target), '--only-show-errors'], run)
             target.chmod(0o600)
@@ -1366,6 +1651,14 @@ def approve(review, authorization, bundle, candidate, revision, now, run=subproc
         teardown[2]['capacity_apply_allowed'] = True
         sha, _ = write_candidate(review, bundle, candidate)
         return review, sha, publish(sha, candidate, run)
+    public_entry = public_entry_stage(review)
+    if public_entry is not None:
+        if (review.get('kit_revision') != revision or public_entry.get('approved') is not False or
+                not public_entry.get('plan_path') or now >= datetime.datetime.fromisoformat(review['expires_at'])):
+            raise ValueError('Only an unexpired, unapproved public-entry plan at this commit can be approved')
+        public_entry.update(approved=True, authorization_id=authorization, capacity_apply_allowed=False)
+        sha, _ = write_candidate(review, bundle, candidate)
+        return review, sha, publish(sha, candidate, run)
     plain = plain_stage(review)
     if plain is not None:
         name = tuple(review['stages'])[0]
@@ -1400,6 +1693,7 @@ def main():
     parser.add_argument('--candidate', type=Path, required=True)
     parser.add_argument('--work', type=Path, required=True)
     parser.add_argument('--environment', required=True)
+    parser.add_argument('--chain-id', default='')
     args = parser.parse_args()
     raw = (args.bundle/'stage.json').read_bytes()
     if digest(raw) != args.review_sha256:
@@ -1437,7 +1731,8 @@ def main():
         seen = {r['path'] for r in records}
         records += [{'path': str(p), 'sha256': digest(p.read_bytes()), 'private': False} for p in sorted(preparation_sources()) if str(p) not in seen]
         review, sha, counts = prepare(review, args.recipe, args.bundle, args.candidate, revision, now, records, fetch_for,
-                                      deployed_lock=deployed_lock, review_fetch=review_fetch)
+                                      deployed_lock=deployed_lock, review_fetch=review_fetch,
+                                      public_entry_key=lambda: chain_ssh_key(args.environment, args.chain_id))
     else:
         review, sha, counts = approve(review, args.recipe, args.bundle, args.candidate, revision, now)
     args.work.mkdir(mode=0o700, parents=True, exist_ok=True)

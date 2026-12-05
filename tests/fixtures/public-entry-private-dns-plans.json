@@ -1,0 +1,3209 @@
+{
+  "publish_plan": {
+    "resource_changes": [
+      {
+        "address": "module.public_entry.aws_lb.entry[0]",
+        "mode": "managed",
+        "type": "aws_lb",
+        "name": "entry",
+        "index": 0,
+        "provider_name": "registry.terraform.io/hashicorp/aws",
+        "change": {
+          "actions": [
+            "no-op"
+          ],
+          "before": {
+            "access_logs": [],
+            "arn": "arn:aws:elasticloadbalancing:ap-south-1:111122223333:loadbalancer/net/example/0123456789abcdef",
+            "arn_suffix": "9l5vhv10",
+            "client_keep_alive": null,
+            "connection_logs": [],
+            "customer_owned_ipv4_pool": null,
+            "desync_mitigation_mode": null,
+            "dns_name": "example.elb.amazonaws.com",
+            "dns_record_client_routing_policy": null,
+            "drop_invalid_header_fields": null,
+            "enable_cross_zone_load_balancing": true,
+            "enable_deletion_protection": false,
+            "enable_http2": null,
+            "enable_tls_version_and_cipher_suite_headers": null,
+            "enable_waf_fail_open": null,
+            "enable_xff_client_port": null,
+            "enable_zonal_shift": null,
+            "enforce_security_group_inbound_rules_on_private_link_traffic": "hyfjubem",
+            "id": "vz4i6xqn",
+            "idle_timeout": null,
+            "internal": false,
+            "ip_address_type": "ipv4",
+            "ipam_pools": [],
+            "load_balancer_type": "network",
+            "name": "sbk-public-d3de798fc7dd",
+            "name_prefix": "xygvgbip",
+            "preserve_host_header": null,
+            "security_groups": [
+              "sg-0123456789abcdef0"
+            ],
+            "subnet_mapping": [],
+            "subnets": [
+              "subnet-0123456789abcdef0",
+              "subnet-1123456789abcdef0"
+            ],
+            "tags": {
+              "KitEnvironment": "example-rdi",
+              "KitProfile": "rdi-reference",
+              "KitSharedBase": "example-base",
+              "ManagedBy": "mosip-sandbox-kit",
+              "Name": "sbk-public-d3de798fc7dd",
+              "created-by-sandbox-kit": "true",
+              "sandbox-kit-environment": "example-rdi-sandbox-kit"
+            },
+            "tags_all": {},
+            "timeouts": null,
+            "vpc_id": "ytb0ivbw",
+            "xff_header_processing_mode": null,
+            "zone_id": "Z1234567890ABC"
+          },
+          "after": {
+            "access_logs": [],
+            "arn": "arn:aws:elasticloadbalancing:ap-south-1:111122223333:loadbalancer/net/example/0123456789abcdef",
+            "arn_suffix": "9l5vhv10",
+            "client_keep_alive": null,
+            "connection_logs": [],
+            "customer_owned_ipv4_pool": null,
+            "desync_mitigation_mode": null,
+            "dns_name": "example.elb.amazonaws.com",
+            "dns_record_client_routing_policy": null,
+            "drop_invalid_header_fields": null,
+            "enable_cross_zone_load_balancing": true,
+            "enable_deletion_protection": false,
+            "enable_http2": null,
+            "enable_tls_version_and_cipher_suite_headers": null,
+            "enable_waf_fail_open": null,
+            "enable_xff_client_port": null,
+            "enable_zonal_shift": null,
+            "enforce_security_group_inbound_rules_on_private_link_traffic": "hyfjubem",
+            "id": "vz4i6xqn",
+            "idle_timeout": null,
+            "internal": false,
+            "ip_address_type": "ipv4",
+            "ipam_pools": [],
+            "load_balancer_type": "network",
+            "name": "sbk-public-d3de798fc7dd",
+            "name_prefix": "xygvgbip",
+            "preserve_host_header": null,
+            "security_groups": [
+              "sg-0123456789abcdef0"
+            ],
+            "subnet_mapping": [],
+            "subnets": [
+              "subnet-0123456789abcdef0",
+              "subnet-1123456789abcdef0"
+            ],
+            "tags": {
+              "KitEnvironment": "example-rdi",
+              "KitProfile": "rdi-reference",
+              "KitSharedBase": "example-base",
+              "ManagedBy": "mosip-sandbox-kit",
+              "Name": "sbk-public-d3de798fc7dd",
+              "created-by-sandbox-kit": "true",
+              "sandbox-kit-environment": "example-rdi-sandbox-kit"
+            },
+            "tags_all": {},
+            "timeouts": null,
+            "vpc_id": "ytb0ivbw",
+            "xff_header_processing_mode": null,
+            "zone_id": "Z1234567890ABC"
+          },
+          "after_unknown": {},
+          "before_sensitive": {
+            "access_logs": [],
+            "connection_logs": [],
+            "ipam_pools": [],
+            "security_groups": [
+              false
+            ],
+            "subnet_mapping": [],
+            "subnets": [
+              false,
+              false
+            ],
+            "tags": {},
+            "tags_all": {}
+          },
+          "after_sensitive": {
+            "access_logs": [],
+            "connection_logs": [],
+            "ipam_pools": [],
+            "security_groups": [
+              false
+            ],
+            "subnet_mapping": [],
+            "subnets": [
+              false,
+              false
+            ],
+            "tags": {},
+            "tags_all": {}
+          }
+        }
+      },
+      {
+        "address": "module.public_entry.aws_lb_listener.https[0]",
+        "mode": "managed",
+        "type": "aws_lb_listener",
+        "name": "https",
+        "index": 0,
+        "provider_name": "registry.terraform.io/hashicorp/aws",
+        "change": {
+          "actions": [
+            "no-op"
+          ],
+          "before": {
+            "alpn_policy": null,
+            "arn": "0lxkp9z7",
+            "certificate_arn": null,
+            "default_action": [
+              {
+                "authenticate_cognito": [],
+                "authenticate_oidc": [],
+                "fixed_response": [],
+                "forward": [],
+                "order": 0,
+                "redirect": [],
+                "target_group_arn": "arn:aws:elasticloadbalancing:ap-south-1:111122223333:targetgroup/example/0123456789abcdef",
+                "type": "forward"
+              }
+            ],
+            "id": "00w7k6hm",
+            "load_balancer_arn": "arn:aws:elasticloadbalancing:ap-south-1:111122223333:loadbalancer/net/example/0123456789abcdef",
+            "mutual_authentication": [],
+            "port": 443,
+            "protocol": "TCP",
+            "routing_http_request_x_amzn_mtls_clientcert_header_name": "3a5dod1t",
+            "routing_http_request_x_amzn_mtls_clientcert_issuer_header_name": "uwmzbnz0",
+            "routing_http_request_x_amzn_mtls_clientcert_leaf_header_name": "1jn4p7vf",
+            "routing_http_request_x_amzn_mtls_clientcert_serial_number_header_name": "un3opco7",
+            "routing_http_request_x_amzn_mtls_clientcert_subject_header_name": "gh898wfg",
+            "routing_http_request_x_amzn_mtls_clientcert_validity_header_name": "2bvsjadp",
+            "routing_http_request_x_amzn_tls_cipher_suite_header_name": "s6sucnm9",
+            "routing_http_request_x_amzn_tls_version_header_name": "n2auilun",
+            "routing_http_response_access_control_allow_credentials_header_value": "cfk81x3j",
+            "routing_http_response_access_control_allow_headers_header_value": "j1xv0bhx",
+            "routing_http_response_access_control_allow_methods_header_value": "r5xk77qf",
+            "routing_http_response_access_control_allow_origin_header_value": "cg8e8xwa",
+            "routing_http_response_access_control_expose_headers_header_value": "u0iiw4lc",
+            "routing_http_response_access_control_max_age_header_value": "d9gdse35",
+            "routing_http_response_content_security_policy_header_value": "ksiffaaq",
+            "routing_http_response_server_enabled": false,
+            "routing_http_response_strict_transport_security_header_value": "6xxhwgft",
+            "routing_http_response_x_content_type_options_header_value": "rth390m0",
+            "routing_http_response_x_frame_options_header_value": "c5urup5o",
+            "ssl_policy": "wpufcuoe",
+            "tags": null,
+            "tags_all": {},
+            "tcp_idle_timeout_seconds": 0,
+            "timeouts": null
+          },
+          "after": {
+            "alpn_policy": null,
+            "arn": "0lxkp9z7",
+            "certificate_arn": null,
+            "default_action": [
+              {
+                "authenticate_cognito": [],
+                "authenticate_oidc": [],
+                "fixed_response": [],
+                "forward": [],
+                "order": 0,
+                "redirect": [],
+                "target_group_arn": "arn:aws:elasticloadbalancing:ap-south-1:111122223333:targetgroup/example/0123456789abcdef",
+                "type": "forward"
+              }
+            ],
+            "id": "00w7k6hm",
+            "load_balancer_arn": "arn:aws:elasticloadbalancing:ap-south-1:111122223333:loadbalancer/net/example/0123456789abcdef",
+            "mutual_authentication": [],
+            "port": 443,
+            "protocol": "TCP",
+            "routing_http_request_x_amzn_mtls_clientcert_header_name": "3a5dod1t",
+            "routing_http_request_x_amzn_mtls_clientcert_issuer_header_name": "uwmzbnz0",
+            "routing_http_request_x_amzn_mtls_clientcert_leaf_header_name": "1jn4p7vf",
+            "routing_http_request_x_amzn_mtls_clientcert_serial_number_header_name": "un3opco7",
+            "routing_http_request_x_amzn_mtls_clientcert_subject_header_name": "gh898wfg",
+            "routing_http_request_x_amzn_mtls_clientcert_validity_header_name": "2bvsjadp",
+            "routing_http_request_x_amzn_tls_cipher_suite_header_name": "s6sucnm9",
+            "routing_http_request_x_amzn_tls_version_header_name": "n2auilun",
+            "routing_http_response_access_control_allow_credentials_header_value": "cfk81x3j",
+            "routing_http_response_access_control_allow_headers_header_value": "j1xv0bhx",
+            "routing_http_response_access_control_allow_methods_header_value": "r5xk77qf",
+            "routing_http_response_access_control_allow_origin_header_value": "cg8e8xwa",
+            "routing_http_response_access_control_expose_headers_header_value": "u0iiw4lc",
+            "routing_http_response_access_control_max_age_header_value": "d9gdse35",
+            "routing_http_response_content_security_policy_header_value": "ksiffaaq",
+            "routing_http_response_server_enabled": false,
+            "routing_http_response_strict_transport_security_header_value": "6xxhwgft",
+            "routing_http_response_x_content_type_options_header_value": "rth390m0",
+            "routing_http_response_x_frame_options_header_value": "c5urup5o",
+            "ssl_policy": "wpufcuoe",
+            "tags": null,
+            "tags_all": {},
+            "tcp_idle_timeout_seconds": 0,
+            "timeouts": null
+          },
+          "after_unknown": {},
+          "before_sensitive": {
+            "default_action": [
+              {
+                "authenticate_cognito": [],
+                "authenticate_oidc": [],
+                "fixed_response": [],
+                "forward": [],
+                "redirect": []
+              }
+            ],
+            "mutual_authentication": [],
+            "tags_all": {}
+          },
+          "after_sensitive": {
+            "default_action": [
+              {
+                "authenticate_cognito": [],
+                "authenticate_oidc": [],
+                "fixed_response": [],
+                "forward": [],
+                "redirect": []
+              }
+            ],
+            "mutual_authentication": [],
+            "tags_all": {}
+          }
+        }
+      },
+      {
+        "address": "module.public_entry.aws_lb_target_group.entry[0]",
+        "mode": "managed",
+        "type": "aws_lb_target_group",
+        "name": "entry",
+        "index": 0,
+        "provider_name": "registry.terraform.io/hashicorp/aws",
+        "change": {
+          "actions": [
+            "no-op"
+          ],
+          "before": {
+            "arn": "arn:aws:elasticloadbalancing:ap-south-1:111122223333:targetgroup/example/0123456789abcdef",
+            "arn_suffix": "eezlonq8",
+            "connection_termination": false,
+            "deregistration_delay": null,
+            "health_check": [
+              {
+                "enabled": true,
+                "healthy_threshold": null,
+                "interval": null,
+                "matcher": "9vq0ur1g",
+                "path": "te9sooh6",
+                "port": "traffic-port",
+                "protocol": "TCP",
+                "timeout": 0,
+                "unhealthy_threshold": null
+              }
+            ],
+            "id": "ku9mss55",
+            "ip_address_type": "q2fayjgo",
+            "lambda_multi_value_headers_enabled": null,
+            "load_balancer_arns": [],
+            "load_balancing_algorithm_type": "9c5wo09a",
+            "load_balancing_anomaly_mitigation": "cziwhvcw",
+            "load_balancing_cross_zone_enabled": "uis226mk",
+            "name": "sbk-public-d3de798fc7dd",
+            "name_prefix": "efqb8gp5",
+            "port": 8443,
+            "preserve_client_ip": "oyk99ygl",
+            "protocol": "TCP",
+            "protocol_version": "jvj36w9l",
+            "proxy_protocol_v2": null,
+            "slow_start": null,
+            "stickiness": [],
+            "tags": {
+              "KitEnvironment": "example-rdi",
+              "KitProfile": "rdi-reference",
+              "KitSharedBase": "example-base",
+              "ManagedBy": "mosip-sandbox-kit",
+              "created-by-sandbox-kit": "true",
+              "sandbox-kit-environment": "example-rdi-sandbox-kit"
+            },
+            "tags_all": {},
+            "target_failover": [],
+            "target_group_health": [],
+            "target_health_state": [],
+            "target_type": "instance",
+            "vpc_id": "vpc-0123456789abcdef0"
+          },
+          "after": {
+            "arn": "arn:aws:elasticloadbalancing:ap-south-1:111122223333:targetgroup/example/0123456789abcdef",
+            "arn_suffix": "eezlonq8",
+            "connection_termination": false,
+            "deregistration_delay": null,
+            "health_check": [
+              {
+                "enabled": true,
+                "healthy_threshold": null,
+                "interval": null,
+                "matcher": "9vq0ur1g",
+                "path": "te9sooh6",
+                "port": "traffic-port",
+                "protocol": "TCP",
+                "timeout": 0,
+                "unhealthy_threshold": null
+              }
+            ],
+            "id": "ku9mss55",
+            "ip_address_type": "q2fayjgo",
+            "lambda_multi_value_headers_enabled": null,
+            "load_balancer_arns": [],
+            "load_balancing_algorithm_type": "9c5wo09a",
+            "load_balancing_anomaly_mitigation": "cziwhvcw",
+            "load_balancing_cross_zone_enabled": "uis226mk",
+            "name": "sbk-public-d3de798fc7dd",
+            "name_prefix": "efqb8gp5",
+            "port": 8443,
+            "preserve_client_ip": "oyk99ygl",
+            "protocol": "TCP",
+            "protocol_version": "jvj36w9l",
+            "proxy_protocol_v2": null,
+            "slow_start": null,
+            "stickiness": [],
+            "tags": {
+              "KitEnvironment": "example-rdi",
+              "KitProfile": "rdi-reference",
+              "KitSharedBase": "example-base",
+              "ManagedBy": "mosip-sandbox-kit",
+              "created-by-sandbox-kit": "true",
+              "sandbox-kit-environment": "example-rdi-sandbox-kit"
+            },
+            "tags_all": {},
+            "target_failover": [],
+            "target_group_health": [],
+            "target_health_state": [],
+            "target_type": "instance",
+            "vpc_id": "vpc-0123456789abcdef0"
+          },
+          "after_unknown": {},
+          "before_sensitive": {
+            "health_check": [
+              {}
+            ],
+            "load_balancer_arns": [],
+            "stickiness": [],
+            "tags": {},
+            "tags_all": {},
+            "target_failover": [],
+            "target_group_health": [],
+            "target_health_state": []
+          },
+          "after_sensitive": {
+            "health_check": [
+              {}
+            ],
+            "load_balancer_arns": [],
+            "stickiness": [],
+            "tags": {},
+            "tags_all": {},
+            "target_failover": [],
+            "target_group_health": [],
+            "target_health_state": []
+          }
+        }
+      },
+      {
+        "address": "module.public_entry.aws_lb_target_group_attachment.support[0]",
+        "mode": "managed",
+        "type": "aws_lb_target_group_attachment",
+        "name": "support",
+        "index": 0,
+        "provider_name": "registry.terraform.io/hashicorp/aws",
+        "change": {
+          "actions": [
+            "no-op"
+          ],
+          "before": {
+            "availability_zone": null,
+            "id": "9wsl835k",
+            "port": 8443,
+            "target_group_arn": "arn:aws:elasticloadbalancing:ap-south-1:111122223333:targetgroup/example/0123456789abcdef",
+            "target_id": "i-0123456789abcdef0"
+          },
+          "after": {
+            "availability_zone": null,
+            "id": "9wsl835k",
+            "port": 8443,
+            "target_group_arn": "arn:aws:elasticloadbalancing:ap-south-1:111122223333:targetgroup/example/0123456789abcdef",
+            "target_id": "i-0123456789abcdef0"
+          },
+          "after_unknown": {},
+          "before_sensitive": {},
+          "after_sensitive": {}
+        }
+      },
+      {
+        "address": "module.public_entry.aws_route53_record.private[\"iam.example-rdi.sandbox.example.org\"]",
+        "mode": "managed",
+        "type": "aws_route53_record",
+        "name": "private",
+        "index": "iam.example-rdi.sandbox.example.org",
+        "provider_name": "registry.terraform.io/hashicorp/aws",
+        "change": {
+          "actions": [
+            "create"
+          ],
+          "before": null,
+          "after": {
+            "alias": [],
+            "cidr_routing_policy": [],
+            "failover_routing_policy": [],
+            "geolocation_routing_policy": [],
+            "geoproximity_routing_policy": [],
+            "health_check_id": null,
+            "latency_routing_policy": [],
+            "multivalue_answer_routing_policy": null,
+            "name": "iam.example-rdi.sandbox.example.org",
+            "records": [
+              "10.0.3.10"
+            ],
+            "set_identifier": null,
+            "timeouts": null,
+            "ttl": 300,
+            "type": "A",
+            "weighted_routing_policy": []
+          },
+          "after_unknown": {
+            "alias": [],
+            "allow_overwrite": true,
+            "cidr_routing_policy": [],
+            "failover_routing_policy": [],
+            "fqdn": true,
+            "geolocation_routing_policy": [],
+            "geoproximity_routing_policy": [],
+            "id": true,
+            "latency_routing_policy": [],
+            "records": [
+              false
+            ],
+            "weighted_routing_policy": [],
+            "zone_id": true
+          },
+          "before_sensitive": false,
+          "after_sensitive": {
+            "alias": [],
+            "cidr_routing_policy": [],
+            "failover_routing_policy": [],
+            "geolocation_routing_policy": [],
+            "geoproximity_routing_policy": [],
+            "latency_routing_policy": [],
+            "records": [
+              false
+            ],
+            "weighted_routing_policy": []
+          }
+        }
+      },
+      {
+        "address": "module.public_entry.aws_route53_record.private[\"register.example-rdi.sandbox.example.org\"]",
+        "mode": "managed",
+        "type": "aws_route53_record",
+        "name": "private",
+        "index": "register.example-rdi.sandbox.example.org",
+        "provider_name": "registry.terraform.io/hashicorp/aws",
+        "change": {
+          "actions": [
+            "create"
+          ],
+          "before": null,
+          "after": {
+            "alias": [],
+            "cidr_routing_policy": [],
+            "failover_routing_policy": [],
+            "geolocation_routing_policy": [],
+            "geoproximity_routing_policy": [],
+            "health_check_id": null,
+            "latency_routing_policy": [],
+            "multivalue_answer_routing_policy": null,
+            "name": "register.example-rdi.sandbox.example.org",
+            "records": [
+              "10.0.3.10"
+            ],
+            "set_identifier": null,
+            "timeouts": null,
+            "ttl": 300,
+            "type": "A",
+            "weighted_routing_policy": []
+          },
+          "after_unknown": {
+            "alias": [],
+            "allow_overwrite": true,
+            "cidr_routing_policy": [],
+            "failover_routing_policy": [],
+            "fqdn": true,
+            "geolocation_routing_policy": [],
+            "geoproximity_routing_policy": [],
+            "id": true,
+            "latency_routing_policy": [],
+            "records": [
+              false
+            ],
+            "weighted_routing_policy": [],
+            "zone_id": true
+          },
+          "before_sensitive": false,
+          "after_sensitive": {
+            "alias": [],
+            "cidr_routing_policy": [],
+            "failover_routing_policy": [],
+            "geolocation_routing_policy": [],
+            "geoproximity_routing_policy": [],
+            "latency_routing_policy": [],
+            "records": [
+              false
+            ],
+            "weighted_routing_policy": []
+          }
+        }
+      },
+      {
+        "address": "module.public_entry.aws_route53_record.public[\"iam.example-rdi.sandbox.example.org\"]",
+        "mode": "managed",
+        "type": "aws_route53_record",
+        "name": "public",
+        "index": "iam.example-rdi.sandbox.example.org",
+        "provider_name": "registry.terraform.io/hashicorp/aws",
+        "change": {
+          "actions": [
+            "create"
+          ],
+          "before": null,
+          "after": {
+            "alias": [
+              {
+                "evaluate_target_health": false,
+                "name": "example.elb.amazonaws.com",
+                "zone_id": "Z1234567890ABC"
+              }
+            ],
+            "cidr_routing_policy": [],
+            "failover_routing_policy": [],
+            "geolocation_routing_policy": [],
+            "geoproximity_routing_policy": [],
+            "health_check_id": null,
+            "latency_routing_policy": [],
+            "multivalue_answer_routing_policy": null,
+            "name": "iam.example-rdi.sandbox.example.org",
+            "records": null,
+            "set_identifier": null,
+            "timeouts": null,
+            "ttl": null,
+            "type": "A",
+            "weighted_routing_policy": [],
+            "zone_id": "Z1234567890ABC"
+          },
+          "after_unknown": {
+            "alias": [
+              {}
+            ],
+            "allow_overwrite": true,
+            "cidr_routing_policy": [],
+            "failover_routing_policy": [],
+            "fqdn": true,
+            "geolocation_routing_policy": [],
+            "geoproximity_routing_policy": [],
+            "id": true,
+            "latency_routing_policy": [],
+            "weighted_routing_policy": []
+          },
+          "before_sensitive": false,
+          "after_sensitive": {
+            "alias": [
+              {}
+            ],
+            "cidr_routing_policy": [],
+            "failover_routing_policy": [],
+            "geolocation_routing_policy": [],
+            "geoproximity_routing_policy": [],
+            "latency_routing_policy": [],
+            "weighted_routing_policy": []
+          }
+        }
+      },
+      {
+        "address": "module.public_entry.aws_route53_record.public[\"register.example-rdi.sandbox.example.org\"]",
+        "mode": "managed",
+        "type": "aws_route53_record",
+        "name": "public",
+        "index": "register.example-rdi.sandbox.example.org",
+        "provider_name": "registry.terraform.io/hashicorp/aws",
+        "change": {
+          "actions": [
+            "create"
+          ],
+          "before": null,
+          "after": {
+            "alias": [
+              {
+                "evaluate_target_health": false,
+                "name": "example.elb.amazonaws.com",
+                "zone_id": "Z1234567890ABC"
+              }
+            ],
+            "cidr_routing_policy": [],
+            "failover_routing_policy": [],
+            "geolocation_routing_policy": [],
+            "geoproximity_routing_policy": [],
+            "health_check_id": null,
+            "latency_routing_policy": [],
+            "multivalue_answer_routing_policy": null,
+            "name": "register.example-rdi.sandbox.example.org",
+            "records": null,
+            "set_identifier": null,
+            "timeouts": null,
+            "ttl": null,
+            "type": "A",
+            "weighted_routing_policy": [],
+            "zone_id": "Z1234567890ABC"
+          },
+          "after_unknown": {
+            "alias": [
+              {}
+            ],
+            "allow_overwrite": true,
+            "cidr_routing_policy": [],
+            "failover_routing_policy": [],
+            "fqdn": true,
+            "geolocation_routing_policy": [],
+            "geoproximity_routing_policy": [],
+            "id": true,
+            "latency_routing_policy": [],
+            "weighted_routing_policy": []
+          },
+          "before_sensitive": false,
+          "after_sensitive": {
+            "alias": [
+              {}
+            ],
+            "cidr_routing_policy": [],
+            "failover_routing_policy": [],
+            "geolocation_routing_policy": [],
+            "geoproximity_routing_policy": [],
+            "latency_routing_policy": [],
+            "weighted_routing_policy": []
+          }
+        }
+      },
+      {
+        "address": "module.public_entry.aws_route53_zone.private[\"iam.example-rdi.sandbox.example.org\"]",
+        "mode": "managed",
+        "type": "aws_route53_zone",
+        "name": "private",
+        "index": "iam.example-rdi.sandbox.example.org",
+        "provider_name": "registry.terraform.io/hashicorp/aws",
+        "change": {
+          "actions": [
+            "create"
+          ],
+          "before": null,
+          "after": {
+            "comment": null,
+            "delegation_set_id": null,
+            "force_destroy": null,
+            "name": "iam.example-rdi.sandbox.example.org",
+            "tags": {
+              "KitEnvironment": "example-rdi",
+              "KitProfile": "rdi-reference",
+              "KitSharedBase": "example-base",
+              "ManagedBy": "mosip-sandbox-kit",
+              "created-by-sandbox-kit": "true",
+              "sandbox-kit-environment": "example-rdi-sandbox-kit"
+            },
+            "timeouts": null,
+            "vpc": [
+              {
+                "vpc_id": "vpc-0123456789abcdef0"
+              }
+            ]
+          },
+          "after_unknown": {
+            "arn": true,
+            "id": true,
+            "name_servers": true,
+            "primary_name_server": true,
+            "tags": {},
+            "tags_all": true,
+            "vpc": [
+              {
+                "vpc_region": true
+              }
+            ],
+            "zone_id": true
+          },
+          "before_sensitive": false,
+          "after_sensitive": {
+            "name_servers": [],
+            "tags": {},
+            "tags_all": {},
+            "vpc": [
+              {}
+            ]
+          }
+        }
+      },
+      {
+        "address": "module.public_entry.aws_route53_zone.private[\"register.example-rdi.sandbox.example.org\"]",
+        "mode": "managed",
+        "type": "aws_route53_zone",
+        "name": "private",
+        "index": "register.example-rdi.sandbox.example.org",
+        "provider_name": "registry.terraform.io/hashicorp/aws",
+        "change": {
+          "actions": [
+            "create"
+          ],
+          "before": null,
+          "after": {
+            "comment": null,
+            "delegation_set_id": null,
+            "force_destroy": null,
+            "name": "register.example-rdi.sandbox.example.org",
+            "tags": {
+              "KitEnvironment": "example-rdi",
+              "KitProfile": "rdi-reference",
+              "KitSharedBase": "example-base",
+              "ManagedBy": "mosip-sandbox-kit",
+              "created-by-sandbox-kit": "true",
+              "sandbox-kit-environment": "example-rdi-sandbox-kit"
+            },
+            "timeouts": null,
+            "vpc": [
+              {
+                "vpc_id": "vpc-0123456789abcdef0"
+              }
+            ]
+          },
+          "after_unknown": {
+            "arn": true,
+            "id": true,
+            "name_servers": true,
+            "primary_name_server": true,
+            "tags": {},
+            "tags_all": true,
+            "vpc": [
+              {
+                "vpc_region": true
+              }
+            ],
+            "zone_id": true
+          },
+          "before_sensitive": false,
+          "after_sensitive": {
+            "name_servers": [],
+            "tags": {},
+            "tags_all": {},
+            "vpc": [
+              {}
+            ]
+          }
+        }
+      },
+      {
+        "address": "module.public_entry.aws_security_group.entry[0]",
+        "mode": "managed",
+        "type": "aws_security_group",
+        "name": "entry",
+        "index": 0,
+        "provider_name": "registry.terraform.io/hashicorp/aws",
+        "change": {
+          "actions": [
+            "no-op"
+          ],
+          "before": {
+            "arn": "5b3uujyw",
+            "description": "Public HTTPS only for the reviewed environment entry point",
+            "egress": [],
+            "id": "sg-0123456789abcdef0",
+            "ingress": [],
+            "name": "sbk-public-d3de798fc7dd-entry",
+            "name_prefix": "2jvdt0d0",
+            "owner_id": "ttayfnad",
+            "revoke_rules_on_delete": null,
+            "tags": {
+              "KitEnvironment": "example-rdi",
+              "KitProfile": "rdi-reference",
+              "KitSharedBase": "example-base",
+              "ManagedBy": "mosip-sandbox-kit",
+              "Name": "sbk-public-d3de798fc7dd-entry",
+              "created-by-sandbox-kit": "true",
+              "sandbox-kit-environment": "example-rdi-sandbox-kit"
+            },
+            "tags_all": {},
+            "timeouts": null,
+            "vpc_id": "vpc-0123456789abcdef0"
+          },
+          "after": {
+            "arn": "5b3uujyw",
+            "description": "Public HTTPS only for the reviewed environment entry point",
+            "egress": [],
+            "id": "sg-0123456789abcdef0",
+            "ingress": [],
+            "name": "sbk-public-d3de798fc7dd-entry",
+            "name_prefix": "2jvdt0d0",
+            "owner_id": "ttayfnad",
+            "revoke_rules_on_delete": null,
+            "tags": {
+              "KitEnvironment": "example-rdi",
+              "KitProfile": "rdi-reference",
+              "KitSharedBase": "example-base",
+              "ManagedBy": "mosip-sandbox-kit",
+              "Name": "sbk-public-d3de798fc7dd-entry",
+              "created-by-sandbox-kit": "true",
+              "sandbox-kit-environment": "example-rdi-sandbox-kit"
+            },
+            "tags_all": {},
+            "timeouts": null,
+            "vpc_id": "vpc-0123456789abcdef0"
+          },
+          "after_unknown": {},
+          "before_sensitive": {
+            "egress": [],
+            "ingress": [],
+            "tags": {},
+            "tags_all": {}
+          },
+          "after_sensitive": {
+            "egress": [],
+            "ingress": [],
+            "tags": {},
+            "tags_all": {}
+          }
+        }
+      },
+      {
+        "address": "module.public_entry.aws_security_group.target[0]",
+        "mode": "managed",
+        "type": "aws_security_group",
+        "name": "target",
+        "index": 0,
+        "provider_name": "registry.terraform.io/hashicorp/aws",
+        "change": {
+          "actions": [
+            "no-op"
+          ],
+          "before": {
+            "arn": "upjrubpr",
+            "description": "Attach only to Main support; accepts the isolated entry listener",
+            "egress": [],
+            "id": "sg-0123456789abcdef0",
+            "ingress": [],
+            "name": "sbk-public-d3de798fc7dd-target",
+            "name_prefix": "owd16cbi",
+            "owner_id": "bcb0ksbt",
+            "revoke_rules_on_delete": null,
+            "tags": {
+              "KitEnvironment": "example-rdi",
+              "KitProfile": "rdi-reference",
+              "KitSharedBase": "example-base",
+              "ManagedBy": "mosip-sandbox-kit",
+              "Name": "sbk-public-d3de798fc7dd-target",
+              "created-by-sandbox-kit": "true",
+              "sandbox-kit-environment": "example-rdi-sandbox-kit"
+            },
+            "tags_all": {},
+            "timeouts": null,
+            "vpc_id": "vpc-0123456789abcdef0"
+          },
+          "after": {
+            "arn": "upjrubpr",
+            "description": "Attach only to Main support; accepts the isolated entry listener",
+            "egress": [],
+            "id": "sg-0123456789abcdef0",
+            "ingress": [],
+            "name": "sbk-public-d3de798fc7dd-target",
+            "name_prefix": "owd16cbi",
+            "owner_id": "bcb0ksbt",
+            "revoke_rules_on_delete": null,
+            "tags": {
+              "KitEnvironment": "example-rdi",
+              "KitProfile": "rdi-reference",
+              "KitSharedBase": "example-base",
+              "ManagedBy": "mosip-sandbox-kit",
+              "Name": "sbk-public-d3de798fc7dd-target",
+              "created-by-sandbox-kit": "true",
+              "sandbox-kit-environment": "example-rdi-sandbox-kit"
+            },
+            "tags_all": {},
+            "timeouts": null,
+            "vpc_id": "vpc-0123456789abcdef0"
+          },
+          "after_unknown": {},
+          "before_sensitive": {
+            "egress": [],
+            "ingress": [],
+            "tags": {},
+            "tags_all": {}
+          },
+          "after_sensitive": {
+            "egress": [],
+            "ingress": [],
+            "tags": {},
+            "tags_all": {}
+          }
+        }
+      },
+      {
+        "address": "module.public_entry.aws_vpc_security_group_egress_rule.entry_to_support[0]",
+        "mode": "managed",
+        "type": "aws_vpc_security_group_egress_rule",
+        "name": "entry_to_support",
+        "index": 0,
+        "provider_name": "registry.terraform.io/hashicorp/aws",
+        "change": {
+          "actions": [
+            "no-op"
+          ],
+          "before": {
+            "arn": "sc1kamad",
+            "cidr_ipv4": "10.0.3.10/32",
+            "cidr_ipv6": null,
+            "description": null,
+            "from_port": 8443,
+            "id": "givrl3ms",
+            "ip_protocol": "tcp",
+            "prefix_list_id": null,
+            "referenced_security_group_id": null,
+            "security_group_id": "sg-0123456789abcdef0",
+            "security_group_rule_id": "lzp64wxj",
+            "tags": {
+              "KitEnvironment": "example-rdi",
+              "KitProfile": "rdi-reference",
+              "KitSharedBase": "example-base",
+              "ManagedBy": "mosip-sandbox-kit",
+              "created-by-sandbox-kit": "true",
+              "sandbox-kit-environment": "example-rdi-sandbox-kit"
+            },
+            "tags_all": {},
+            "to_port": 8443
+          },
+          "after": {
+            "arn": "sc1kamad",
+            "cidr_ipv4": "10.0.3.10/32",
+            "cidr_ipv6": null,
+            "description": null,
+            "from_port": 8443,
+            "id": "givrl3ms",
+            "ip_protocol": "tcp",
+            "prefix_list_id": null,
+            "referenced_security_group_id": null,
+            "security_group_id": "sg-0123456789abcdef0",
+            "security_group_rule_id": "lzp64wxj",
+            "tags": {
+              "KitEnvironment": "example-rdi",
+              "KitProfile": "rdi-reference",
+              "KitSharedBase": "example-base",
+              "ManagedBy": "mosip-sandbox-kit",
+              "created-by-sandbox-kit": "true",
+              "sandbox-kit-environment": "example-rdi-sandbox-kit"
+            },
+            "tags_all": {},
+            "to_port": 8443
+          },
+          "after_unknown": {},
+          "before_sensitive": {
+            "tags": {},
+            "tags_all": {}
+          },
+          "after_sensitive": {
+            "tags": {},
+            "tags_all": {}
+          }
+        }
+      },
+      {
+        "address": "module.public_entry.aws_vpc_security_group_ingress_rule.entry_https[0]",
+        "mode": "managed",
+        "type": "aws_vpc_security_group_ingress_rule",
+        "name": "entry_https",
+        "index": 0,
+        "provider_name": "registry.terraform.io/hashicorp/aws",
+        "change": {
+          "actions": [
+            "create"
+          ],
+          "before": null,
+          "after": {
+            "cidr_ipv4": "0.0.0.0/0",
+            "cidr_ipv6": null,
+            "description": null,
+            "from_port": 443,
+            "ip_protocol": "tcp",
+            "prefix_list_id": null,
+            "referenced_security_group_id": null,
+            "security_group_id": "sg-0123456789abcdef0",
+            "tags": {
+              "KitEnvironment": "example-rdi",
+              "KitProfile": "rdi-reference",
+              "KitSharedBase": "example-base",
+              "ManagedBy": "mosip-sandbox-kit",
+              "created-by-sandbox-kit": "true",
+              "sandbox-kit-environment": "example-rdi-sandbox-kit"
+            },
+            "to_port": 443
+          },
+          "after_unknown": {
+            "arn": true,
+            "id": true,
+            "security_group_rule_id": true,
+            "tags": {},
+            "tags_all": true
+          },
+          "before_sensitive": false,
+          "after_sensitive": {
+            "tags": {},
+            "tags_all": {}
+          }
+        }
+      },
+      {
+        "address": "module.public_entry.aws_vpc_security_group_ingress_rule.support_from_entry[0]",
+        "mode": "managed",
+        "type": "aws_vpc_security_group_ingress_rule",
+        "name": "support_from_entry",
+        "index": 0,
+        "provider_name": "registry.terraform.io/hashicorp/aws",
+        "change": {
+          "actions": [
+            "no-op"
+          ],
+          "before": {
+            "arn": "7l2z6c6a",
+            "cidr_ipv4": null,
+            "cidr_ipv6": null,
+            "description": null,
+            "from_port": 8443,
+            "id": "hlczgepz",
+            "ip_protocol": "tcp",
+            "prefix_list_id": null,
+            "referenced_security_group_id": "sg-0123456789abcdef0",
+            "security_group_id": "sg-0123456789abcdef0",
+            "security_group_rule_id": "1vtxid2b",
+            "tags": {
+              "KitEnvironment": "example-rdi",
+              "KitProfile": "rdi-reference",
+              "KitSharedBase": "example-base",
+              "ManagedBy": "mosip-sandbox-kit",
+              "created-by-sandbox-kit": "true",
+              "sandbox-kit-environment": "example-rdi-sandbox-kit"
+            },
+            "tags_all": {},
+            "to_port": 8443
+          },
+          "after": {
+            "arn": "7l2z6c6a",
+            "cidr_ipv4": null,
+            "cidr_ipv6": null,
+            "description": null,
+            "from_port": 8443,
+            "id": "hlczgepz",
+            "ip_protocol": "tcp",
+            "prefix_list_id": null,
+            "referenced_security_group_id": "sg-0123456789abcdef0",
+            "security_group_id": "sg-0123456789abcdef0",
+            "security_group_rule_id": "1vtxid2b",
+            "tags": {
+              "KitEnvironment": "example-rdi",
+              "KitProfile": "rdi-reference",
+              "KitSharedBase": "example-base",
+              "ManagedBy": "mosip-sandbox-kit",
+              "created-by-sandbox-kit": "true",
+              "sandbox-kit-environment": "example-rdi-sandbox-kit"
+            },
+            "tags_all": {},
+            "to_port": 8443
+          },
+          "after_unknown": {},
+          "before_sensitive": {
+            "tags": {},
+            "tags_all": {}
+          },
+          "after_sensitive": {
+            "tags": {},
+            "tags_all": {}
+          }
+        }
+      },
+      {
+        "address": "module.public_entry.terraform_data.scope[0]",
+        "mode": "managed",
+        "type": "terraform_data",
+        "name": "scope",
+        "index": 0,
+        "provider_name": "terraform.io/builtin/terraform",
+        "change": {
+          "actions": [
+            "no-op"
+          ],
+          "before": {
+            "id": "bf77272f-3777-7220-36d3-05d9e3d46d6d",
+            "input": "example-rdi.sandbox.example.org",
+            "output": "example-rdi.sandbox.example.org",
+            "store": null,
+            "triggers_replace": null
+          },
+          "after": {
+            "id": "bf77272f-3777-7220-36d3-05d9e3d46d6d",
+            "input": "example-rdi.sandbox.example.org",
+            "output": "example-rdi.sandbox.example.org",
+            "store": null,
+            "triggers_replace": null
+          },
+          "after_unknown": {},
+          "before_sensitive": {},
+          "after_sensitive": {}
+        }
+      },
+      {
+        "address": "module.public_entry.terraform_data.target_scope[0]",
+        "mode": "managed",
+        "type": "terraform_data",
+        "name": "target_scope",
+        "index": 0,
+        "provider_name": "terraform.io/builtin/terraform",
+        "change": {
+          "actions": [
+            "no-op"
+          ],
+          "before": {
+            "id": "d8137074-2dce-2448-0327-3871a58aa538",
+            "input": "i-0123456789abcdef0",
+            "output": "i-0123456789abcdef0",
+            "store": null,
+            "triggers_replace": null
+          },
+          "after": {
+            "id": "d8137074-2dce-2448-0327-3871a58aa538",
+            "input": "i-0123456789abcdef0",
+            "output": "i-0123456789abcdef0",
+            "store": null,
+            "triggers_replace": null
+          },
+          "after_unknown": {},
+          "before_sensitive": {},
+          "after_sensitive": {}
+        }
+      }
+    ]
+  },
+  "unpublish_plan": {
+    "resource_changes": [
+      {
+        "address": "module.public_entry.aws_lb.entry[0]",
+        "mode": "managed",
+        "type": "aws_lb",
+        "name": "entry",
+        "index": 0,
+        "provider_name": "registry.terraform.io/hashicorp/aws",
+        "change": {
+          "actions": [
+            "no-op"
+          ],
+          "before": {
+            "access_logs": [],
+            "arn": "arn:aws:elasticloadbalancing:ap-south-1:111122223333:loadbalancer/net/example/0123456789abcdef",
+            "arn_suffix": "9l5vhv10",
+            "client_keep_alive": null,
+            "connection_logs": [],
+            "customer_owned_ipv4_pool": null,
+            "desync_mitigation_mode": null,
+            "dns_name": "example.elb.amazonaws.com",
+            "dns_record_client_routing_policy": null,
+            "drop_invalid_header_fields": null,
+            "enable_cross_zone_load_balancing": true,
+            "enable_deletion_protection": false,
+            "enable_http2": null,
+            "enable_tls_version_and_cipher_suite_headers": null,
+            "enable_waf_fail_open": null,
+            "enable_xff_client_port": null,
+            "enable_zonal_shift": null,
+            "enforce_security_group_inbound_rules_on_private_link_traffic": "hyfjubem",
+            "id": "vz4i6xqn",
+            "idle_timeout": null,
+            "internal": false,
+            "ip_address_type": "ipv4",
+            "ipam_pools": [],
+            "load_balancer_type": "network",
+            "name": "sbk-public-d3de798fc7dd",
+            "name_prefix": "xygvgbip",
+            "preserve_host_header": null,
+            "security_groups": [
+              "sg-0123456789abcdef0"
+            ],
+            "subnet_mapping": [],
+            "subnets": [
+              "subnet-0123456789abcdef0",
+              "subnet-1123456789abcdef0"
+            ],
+            "tags": {
+              "KitEnvironment": "example-rdi",
+              "KitProfile": "rdi-reference",
+              "KitSharedBase": "example-base",
+              "ManagedBy": "mosip-sandbox-kit",
+              "Name": "sbk-public-d3de798fc7dd",
+              "created-by-sandbox-kit": "true",
+              "sandbox-kit-environment": "example-rdi-sandbox-kit"
+            },
+            "tags_all": {},
+            "timeouts": null,
+            "vpc_id": "ytb0ivbw",
+            "xff_header_processing_mode": null,
+            "zone_id": "Z1234567890ABC"
+          },
+          "after": {
+            "access_logs": [],
+            "arn": "arn:aws:elasticloadbalancing:ap-south-1:111122223333:loadbalancer/net/example/0123456789abcdef",
+            "arn_suffix": "9l5vhv10",
+            "client_keep_alive": null,
+            "connection_logs": [],
+            "customer_owned_ipv4_pool": null,
+            "desync_mitigation_mode": null,
+            "dns_name": "example.elb.amazonaws.com",
+            "dns_record_client_routing_policy": null,
+            "drop_invalid_header_fields": null,
+            "enable_cross_zone_load_balancing": true,
+            "enable_deletion_protection": false,
+            "enable_http2": null,
+            "enable_tls_version_and_cipher_suite_headers": null,
+            "enable_waf_fail_open": null,
+            "enable_xff_client_port": null,
+            "enable_zonal_shift": null,
+            "enforce_security_group_inbound_rules_on_private_link_traffic": "hyfjubem",
+            "id": "vz4i6xqn",
+            "idle_timeout": null,
+            "internal": false,
+            "ip_address_type": "ipv4",
+            "ipam_pools": [],
+            "load_balancer_type": "network",
+            "name": "sbk-public-d3de798fc7dd",
+            "name_prefix": "xygvgbip",
+            "preserve_host_header": null,
+            "security_groups": [
+              "sg-0123456789abcdef0"
+            ],
+            "subnet_mapping": [],
+            "subnets": [
+              "subnet-0123456789abcdef0",
+              "subnet-1123456789abcdef0"
+            ],
+            "tags": {
+              "KitEnvironment": "example-rdi",
+              "KitProfile": "rdi-reference",
+              "KitSharedBase": "example-base",
+              "ManagedBy": "mosip-sandbox-kit",
+              "Name": "sbk-public-d3de798fc7dd",
+              "created-by-sandbox-kit": "true",
+              "sandbox-kit-environment": "example-rdi-sandbox-kit"
+            },
+            "tags_all": {},
+            "timeouts": null,
+            "vpc_id": "ytb0ivbw",
+            "xff_header_processing_mode": null,
+            "zone_id": "Z1234567890ABC"
+          },
+          "after_unknown": {},
+          "before_sensitive": {
+            "access_logs": [],
+            "connection_logs": [],
+            "ipam_pools": [],
+            "security_groups": [
+              false
+            ],
+            "subnet_mapping": [],
+            "subnets": [
+              false,
+              false
+            ],
+            "tags": {},
+            "tags_all": {}
+          },
+          "after_sensitive": {
+            "access_logs": [],
+            "connection_logs": [],
+            "ipam_pools": [],
+            "security_groups": [
+              false
+            ],
+            "subnet_mapping": [],
+            "subnets": [
+              false,
+              false
+            ],
+            "tags": {},
+            "tags_all": {}
+          }
+        }
+      },
+      {
+        "address": "module.public_entry.aws_lb_listener.https[0]",
+        "mode": "managed",
+        "type": "aws_lb_listener",
+        "name": "https",
+        "index": 0,
+        "provider_name": "registry.terraform.io/hashicorp/aws",
+        "change": {
+          "actions": [
+            "no-op"
+          ],
+          "before": {
+            "alpn_policy": null,
+            "arn": "0lxkp9z7",
+            "certificate_arn": null,
+            "default_action": [
+              {
+                "authenticate_cognito": [],
+                "authenticate_oidc": [],
+                "fixed_response": [],
+                "forward": [],
+                "order": 0,
+                "redirect": [],
+                "target_group_arn": "arn:aws:elasticloadbalancing:ap-south-1:111122223333:targetgroup/example/0123456789abcdef",
+                "type": "forward"
+              }
+            ],
+            "id": "00w7k6hm",
+            "load_balancer_arn": "arn:aws:elasticloadbalancing:ap-south-1:111122223333:loadbalancer/net/example/0123456789abcdef",
+            "mutual_authentication": [],
+            "port": 443,
+            "protocol": "TCP",
+            "routing_http_request_x_amzn_mtls_clientcert_header_name": "3a5dod1t",
+            "routing_http_request_x_amzn_mtls_clientcert_issuer_header_name": "uwmzbnz0",
+            "routing_http_request_x_amzn_mtls_clientcert_leaf_header_name": "1jn4p7vf",
+            "routing_http_request_x_amzn_mtls_clientcert_serial_number_header_name": "un3opco7",
+            "routing_http_request_x_amzn_mtls_clientcert_subject_header_name": "gh898wfg",
+            "routing_http_request_x_amzn_mtls_clientcert_validity_header_name": "2bvsjadp",
+            "routing_http_request_x_amzn_tls_cipher_suite_header_name": "s6sucnm9",
+            "routing_http_request_x_amzn_tls_version_header_name": "n2auilun",
+            "routing_http_response_access_control_allow_credentials_header_value": "cfk81x3j",
+            "routing_http_response_access_control_allow_headers_header_value": "j1xv0bhx",
+            "routing_http_response_access_control_allow_methods_header_value": "r5xk77qf",
+            "routing_http_response_access_control_allow_origin_header_value": "cg8e8xwa",
+            "routing_http_response_access_control_expose_headers_header_value": "u0iiw4lc",
+            "routing_http_response_access_control_max_age_header_value": "d9gdse35",
+            "routing_http_response_content_security_policy_header_value": "ksiffaaq",
+            "routing_http_response_server_enabled": false,
+            "routing_http_response_strict_transport_security_header_value": "6xxhwgft",
+            "routing_http_response_x_content_type_options_header_value": "rth390m0",
+            "routing_http_response_x_frame_options_header_value": "c5urup5o",
+            "ssl_policy": "wpufcuoe",
+            "tags": null,
+            "tags_all": {},
+            "tcp_idle_timeout_seconds": 0,
+            "timeouts": null
+          },
+          "after": {
+            "alpn_policy": null,
+            "arn": "0lxkp9z7",
+            "certificate_arn": null,
+            "default_action": [
+              {
+                "authenticate_cognito": [],
+                "authenticate_oidc": [],
+                "fixed_response": [],
+                "forward": [],
+                "order": 0,
+                "redirect": [],
+                "target_group_arn": "arn:aws:elasticloadbalancing:ap-south-1:111122223333:targetgroup/example/0123456789abcdef",
+                "type": "forward"
+              }
+            ],
+            "id": "00w7k6hm",
+            "load_balancer_arn": "arn:aws:elasticloadbalancing:ap-south-1:111122223333:loadbalancer/net/example/0123456789abcdef",
+            "mutual_authentication": [],
+            "port": 443,
+            "protocol": "TCP",
+            "routing_http_request_x_amzn_mtls_clientcert_header_name": "3a5dod1t",
+            "routing_http_request_x_amzn_mtls_clientcert_issuer_header_name": "uwmzbnz0",
+            "routing_http_request_x_amzn_mtls_clientcert_leaf_header_name": "1jn4p7vf",
+            "routing_http_request_x_amzn_mtls_clientcert_serial_number_header_name": "un3opco7",
+            "routing_http_request_x_amzn_mtls_clientcert_subject_header_name": "gh898wfg",
+            "routing_http_request_x_amzn_mtls_clientcert_validity_header_name": "2bvsjadp",
+            "routing_http_request_x_amzn_tls_cipher_suite_header_name": "s6sucnm9",
+            "routing_http_request_x_amzn_tls_version_header_name": "n2auilun",
+            "routing_http_response_access_control_allow_credentials_header_value": "cfk81x3j",
+            "routing_http_response_access_control_allow_headers_header_value": "j1xv0bhx",
+            "routing_http_response_access_control_allow_methods_header_value": "r5xk77qf",
+            "routing_http_response_access_control_allow_origin_header_value": "cg8e8xwa",
+            "routing_http_response_access_control_expose_headers_header_value": "u0iiw4lc",
+            "routing_http_response_access_control_max_age_header_value": "d9gdse35",
+            "routing_http_response_content_security_policy_header_value": "ksiffaaq",
+            "routing_http_response_server_enabled": false,
+            "routing_http_response_strict_transport_security_header_value": "6xxhwgft",
+            "routing_http_response_x_content_type_options_header_value": "rth390m0",
+            "routing_http_response_x_frame_options_header_value": "c5urup5o",
+            "ssl_policy": "wpufcuoe",
+            "tags": null,
+            "tags_all": {},
+            "tcp_idle_timeout_seconds": 0,
+            "timeouts": null
+          },
+          "after_unknown": {},
+          "before_sensitive": {
+            "default_action": [
+              {
+                "authenticate_cognito": [],
+                "authenticate_oidc": [],
+                "fixed_response": [],
+                "forward": [],
+                "redirect": []
+              }
+            ],
+            "mutual_authentication": [],
+            "tags_all": {}
+          },
+          "after_sensitive": {
+            "default_action": [
+              {
+                "authenticate_cognito": [],
+                "authenticate_oidc": [],
+                "fixed_response": [],
+                "forward": [],
+                "redirect": []
+              }
+            ],
+            "mutual_authentication": [],
+            "tags_all": {}
+          }
+        }
+      },
+      {
+        "address": "module.public_entry.aws_lb_target_group.entry[0]",
+        "mode": "managed",
+        "type": "aws_lb_target_group",
+        "name": "entry",
+        "index": 0,
+        "provider_name": "registry.terraform.io/hashicorp/aws",
+        "change": {
+          "actions": [
+            "no-op"
+          ],
+          "before": {
+            "arn": "arn:aws:elasticloadbalancing:ap-south-1:111122223333:targetgroup/example/0123456789abcdef",
+            "arn_suffix": "eezlonq8",
+            "connection_termination": false,
+            "deregistration_delay": null,
+            "health_check": [
+              {
+                "enabled": true,
+                "healthy_threshold": null,
+                "interval": null,
+                "matcher": "9vq0ur1g",
+                "path": "te9sooh6",
+                "port": "traffic-port",
+                "protocol": "TCP",
+                "timeout": 0,
+                "unhealthy_threshold": null
+              }
+            ],
+            "id": "ku9mss55",
+            "ip_address_type": "q2fayjgo",
+            "lambda_multi_value_headers_enabled": null,
+            "load_balancer_arns": [],
+            "load_balancing_algorithm_type": "9c5wo09a",
+            "load_balancing_anomaly_mitigation": "cziwhvcw",
+            "load_balancing_cross_zone_enabled": "uis226mk",
+            "name": "sbk-public-d3de798fc7dd",
+            "name_prefix": "efqb8gp5",
+            "port": 8443,
+            "preserve_client_ip": "oyk99ygl",
+            "protocol": "TCP",
+            "protocol_version": "jvj36w9l",
+            "proxy_protocol_v2": null,
+            "slow_start": null,
+            "stickiness": [],
+            "tags": {
+              "KitEnvironment": "example-rdi",
+              "KitProfile": "rdi-reference",
+              "KitSharedBase": "example-base",
+              "ManagedBy": "mosip-sandbox-kit",
+              "created-by-sandbox-kit": "true",
+              "sandbox-kit-environment": "example-rdi-sandbox-kit"
+            },
+            "tags_all": {},
+            "target_failover": [],
+            "target_group_health": [],
+            "target_health_state": [],
+            "target_type": "instance",
+            "vpc_id": "vpc-0123456789abcdef0"
+          },
+          "after": {
+            "arn": "arn:aws:elasticloadbalancing:ap-south-1:111122223333:targetgroup/example/0123456789abcdef",
+            "arn_suffix": "eezlonq8",
+            "connection_termination": false,
+            "deregistration_delay": null,
+            "health_check": [
+              {
+                "enabled": true,
+                "healthy_threshold": null,
+                "interval": null,
+                "matcher": "9vq0ur1g",
+                "path": "te9sooh6",
+                "port": "traffic-port",
+                "protocol": "TCP",
+                "timeout": 0,
+                "unhealthy_threshold": null
+              }
+            ],
+            "id": "ku9mss55",
+            "ip_address_type": "q2fayjgo",
+            "lambda_multi_value_headers_enabled": null,
+            "load_balancer_arns": [],
+            "load_balancing_algorithm_type": "9c5wo09a",
+            "load_balancing_anomaly_mitigation": "cziwhvcw",
+            "load_balancing_cross_zone_enabled": "uis226mk",
+            "name": "sbk-public-d3de798fc7dd",
+            "name_prefix": "efqb8gp5",
+            "port": 8443,
+            "preserve_client_ip": "oyk99ygl",
+            "protocol": "TCP",
+            "protocol_version": "jvj36w9l",
+            "proxy_protocol_v2": null,
+            "slow_start": null,
+            "stickiness": [],
+            "tags": {
+              "KitEnvironment": "example-rdi",
+              "KitProfile": "rdi-reference",
+              "KitSharedBase": "example-base",
+              "ManagedBy": "mosip-sandbox-kit",
+              "created-by-sandbox-kit": "true",
+              "sandbox-kit-environment": "example-rdi-sandbox-kit"
+            },
+            "tags_all": {},
+            "target_failover": [],
+            "target_group_health": [],
+            "target_health_state": [],
+            "target_type": "instance",
+            "vpc_id": "vpc-0123456789abcdef0"
+          },
+          "after_unknown": {},
+          "before_sensitive": {
+            "health_check": [
+              {}
+            ],
+            "load_balancer_arns": [],
+            "stickiness": [],
+            "tags": {},
+            "tags_all": {},
+            "target_failover": [],
+            "target_group_health": [],
+            "target_health_state": []
+          },
+          "after_sensitive": {
+            "health_check": [
+              {}
+            ],
+            "load_balancer_arns": [],
+            "stickiness": [],
+            "tags": {},
+            "tags_all": {},
+            "target_failover": [],
+            "target_group_health": [],
+            "target_health_state": []
+          }
+        }
+      },
+      {
+        "address": "module.public_entry.aws_lb_target_group_attachment.support[0]",
+        "mode": "managed",
+        "type": "aws_lb_target_group_attachment",
+        "name": "support",
+        "index": 0,
+        "provider_name": "registry.terraform.io/hashicorp/aws",
+        "change": {
+          "actions": [
+            "no-op"
+          ],
+          "before": {
+            "availability_zone": null,
+            "id": "9wsl835k",
+            "port": 8443,
+            "target_group_arn": "arn:aws:elasticloadbalancing:ap-south-1:111122223333:targetgroup/example/0123456789abcdef",
+            "target_id": "i-0123456789abcdef0"
+          },
+          "after": {
+            "availability_zone": null,
+            "id": "9wsl835k",
+            "port": 8443,
+            "target_group_arn": "arn:aws:elasticloadbalancing:ap-south-1:111122223333:targetgroup/example/0123456789abcdef",
+            "target_id": "i-0123456789abcdef0"
+          },
+          "after_unknown": {},
+          "before_sensitive": {},
+          "after_sensitive": {}
+        }
+      },
+      {
+        "address": "module.public_entry.aws_route53_record.private[\"iam.example-rdi.sandbox.example.org\"]",
+        "mode": "managed",
+        "type": "aws_route53_record",
+        "name": "private",
+        "index": "iam.example-rdi.sandbox.example.org",
+        "provider_name": "registry.terraform.io/hashicorp/aws",
+        "change": {
+          "actions": [
+            "delete"
+          ],
+          "before": {
+            "alias": [],
+            "allow_overwrite": false,
+            "cidr_routing_policy": [],
+            "failover_routing_policy": [],
+            "fqdn": "wlouz26d",
+            "geolocation_routing_policy": [],
+            "geoproximity_routing_policy": [],
+            "health_check_id": null,
+            "id": "wqnmyf2m",
+            "latency_routing_policy": [],
+            "multivalue_answer_routing_policy": null,
+            "name": "iam.example-rdi.sandbox.example.org",
+            "records": [
+              "10.0.3.10"
+            ],
+            "set_identifier": null,
+            "timeouts": null,
+            "ttl": 300,
+            "type": "A",
+            "weighted_routing_policy": [],
+            "zone_id": "tspci0kv"
+          },
+          "after": null,
+          "after_unknown": {},
+          "before_sensitive": {
+            "alias": [],
+            "cidr_routing_policy": [],
+            "failover_routing_policy": [],
+            "geolocation_routing_policy": [],
+            "geoproximity_routing_policy": [],
+            "latency_routing_policy": [],
+            "records": [
+              false
+            ],
+            "weighted_routing_policy": []
+          },
+          "after_sensitive": false
+        },
+        "action_reason": "delete_because_each_key"
+      },
+      {
+        "address": "module.public_entry.aws_route53_record.private[\"register.example-rdi.sandbox.example.org\"]",
+        "mode": "managed",
+        "type": "aws_route53_record",
+        "name": "private",
+        "index": "register.example-rdi.sandbox.example.org",
+        "provider_name": "registry.terraform.io/hashicorp/aws",
+        "change": {
+          "actions": [
+            "delete"
+          ],
+          "before": {
+            "alias": [],
+            "allow_overwrite": false,
+            "cidr_routing_policy": [],
+            "failover_routing_policy": [],
+            "fqdn": "rg7hdyh7",
+            "geolocation_routing_policy": [],
+            "geoproximity_routing_policy": [],
+            "health_check_id": null,
+            "id": "27mlgiz4",
+            "latency_routing_policy": [],
+            "multivalue_answer_routing_policy": null,
+            "name": "register.example-rdi.sandbox.example.org",
+            "records": [
+              "10.0.3.10"
+            ],
+            "set_identifier": null,
+            "timeouts": null,
+            "ttl": 300,
+            "type": "A",
+            "weighted_routing_policy": [],
+            "zone_id": "ikb485up"
+          },
+          "after": null,
+          "after_unknown": {},
+          "before_sensitive": {
+            "alias": [],
+            "cidr_routing_policy": [],
+            "failover_routing_policy": [],
+            "geolocation_routing_policy": [],
+            "geoproximity_routing_policy": [],
+            "latency_routing_policy": [],
+            "records": [
+              false
+            ],
+            "weighted_routing_policy": []
+          },
+          "after_sensitive": false
+        },
+        "action_reason": "delete_because_each_key"
+      },
+      {
+        "address": "module.public_entry.aws_route53_record.public[\"iam.example-rdi.sandbox.example.org\"]",
+        "mode": "managed",
+        "type": "aws_route53_record",
+        "name": "public",
+        "index": "iam.example-rdi.sandbox.example.org",
+        "provider_name": "registry.terraform.io/hashicorp/aws",
+        "change": {
+          "actions": [
+            "delete"
+          ],
+          "before": {
+            "alias": [
+              {
+                "evaluate_target_health": false,
+                "name": "example.elb.amazonaws.com",
+                "zone_id": "Z1234567890ABC"
+              }
+            ],
+            "allow_overwrite": false,
+            "cidr_routing_policy": [],
+            "failover_routing_policy": [],
+            "fqdn": "4m6ogni7",
+            "geolocation_routing_policy": [],
+            "geoproximity_routing_policy": [],
+            "health_check_id": null,
+            "id": "hll4zims",
+            "latency_routing_policy": [],
+            "multivalue_answer_routing_policy": null,
+            "name": "iam.example-rdi.sandbox.example.org",
+            "records": null,
+            "set_identifier": null,
+            "timeouts": null,
+            "ttl": null,
+            "type": "A",
+            "weighted_routing_policy": [],
+            "zone_id": "Z1234567890ABC"
+          },
+          "after": null,
+          "after_unknown": {},
+          "before_sensitive": {
+            "alias": [
+              {}
+            ],
+            "cidr_routing_policy": [],
+            "failover_routing_policy": [],
+            "geolocation_routing_policy": [],
+            "geoproximity_routing_policy": [],
+            "latency_routing_policy": [],
+            "weighted_routing_policy": []
+          },
+          "after_sensitive": false
+        },
+        "action_reason": "delete_because_each_key"
+      },
+      {
+        "address": "module.public_entry.aws_route53_record.public[\"register.example-rdi.sandbox.example.org\"]",
+        "mode": "managed",
+        "type": "aws_route53_record",
+        "name": "public",
+        "index": "register.example-rdi.sandbox.example.org",
+        "provider_name": "registry.terraform.io/hashicorp/aws",
+        "change": {
+          "actions": [
+            "delete"
+          ],
+          "before": {
+            "alias": [
+              {
+                "evaluate_target_health": false,
+                "name": "example.elb.amazonaws.com",
+                "zone_id": "Z1234567890ABC"
+              }
+            ],
+            "allow_overwrite": false,
+            "cidr_routing_policy": [],
+            "failover_routing_policy": [],
+            "fqdn": "y4qvrtyw",
+            "geolocation_routing_policy": [],
+            "geoproximity_routing_policy": [],
+            "health_check_id": null,
+            "id": "rog2q6pm",
+            "latency_routing_policy": [],
+            "multivalue_answer_routing_policy": null,
+            "name": "register.example-rdi.sandbox.example.org",
+            "records": null,
+            "set_identifier": null,
+            "timeouts": null,
+            "ttl": null,
+            "type": "A",
+            "weighted_routing_policy": [],
+            "zone_id": "Z1234567890ABC"
+          },
+          "after": null,
+          "after_unknown": {},
+          "before_sensitive": {
+            "alias": [
+              {}
+            ],
+            "cidr_routing_policy": [],
+            "failover_routing_policy": [],
+            "geolocation_routing_policy": [],
+            "geoproximity_routing_policy": [],
+            "latency_routing_policy": [],
+            "weighted_routing_policy": []
+          },
+          "after_sensitive": false
+        },
+        "action_reason": "delete_because_each_key"
+      },
+      {
+        "address": "module.public_entry.aws_route53_zone.private[\"iam.example-rdi.sandbox.example.org\"]",
+        "mode": "managed",
+        "type": "aws_route53_zone",
+        "name": "private",
+        "index": "iam.example-rdi.sandbox.example.org",
+        "provider_name": "registry.terraform.io/hashicorp/aws",
+        "change": {
+          "actions": [
+            "delete"
+          ],
+          "before": {
+            "arn": "b1f3cwi1",
+            "comment": null,
+            "delegation_set_id": null,
+            "force_destroy": null,
+            "id": "tspci0kv",
+            "name": "iam.example-rdi.sandbox.example.org",
+            "name_servers": [],
+            "primary_name_server": "v5kp81sc",
+            "tags": {
+              "KitEnvironment": "example-rdi",
+              "KitProfile": "rdi-reference",
+              "KitSharedBase": "example-base",
+              "ManagedBy": "mosip-sandbox-kit",
+              "created-by-sandbox-kit": "true",
+              "sandbox-kit-environment": "example-rdi-sandbox-kit"
+            },
+            "tags_all": {},
+            "timeouts": null,
+            "vpc": [
+              {
+                "vpc_id": "vpc-0123456789abcdef0",
+                "vpc_region": "6ide7nzq"
+              }
+            ],
+            "zone_id": "27a2nsms"
+          },
+          "after": null,
+          "after_unknown": {},
+          "before_sensitive": {
+            "name_servers": [],
+            "tags": {},
+            "tags_all": {},
+            "vpc": [
+              {}
+            ]
+          },
+          "after_sensitive": false
+        },
+        "action_reason": "delete_because_each_key"
+      },
+      {
+        "address": "module.public_entry.aws_route53_zone.private[\"register.example-rdi.sandbox.example.org\"]",
+        "mode": "managed",
+        "type": "aws_route53_zone",
+        "name": "private",
+        "index": "register.example-rdi.sandbox.example.org",
+        "provider_name": "registry.terraform.io/hashicorp/aws",
+        "change": {
+          "actions": [
+            "delete"
+          ],
+          "before": {
+            "arn": "vrp6f7hi",
+            "comment": null,
+            "delegation_set_id": null,
+            "force_destroy": null,
+            "id": "ikb485up",
+            "name": "register.example-rdi.sandbox.example.org",
+            "name_servers": [],
+            "primary_name_server": "u0rp57j6",
+            "tags": {
+              "KitEnvironment": "example-rdi",
+              "KitProfile": "rdi-reference",
+              "KitSharedBase": "example-base",
+              "ManagedBy": "mosip-sandbox-kit",
+              "created-by-sandbox-kit": "true",
+              "sandbox-kit-environment": "example-rdi-sandbox-kit"
+            },
+            "tags_all": {},
+            "timeouts": null,
+            "vpc": [
+              {
+                "vpc_id": "vpc-0123456789abcdef0",
+                "vpc_region": "f4wc829r"
+              }
+            ],
+            "zone_id": "r68nh0dr"
+          },
+          "after": null,
+          "after_unknown": {},
+          "before_sensitive": {
+            "name_servers": [],
+            "tags": {},
+            "tags_all": {},
+            "vpc": [
+              {}
+            ]
+          },
+          "after_sensitive": false
+        },
+        "action_reason": "delete_because_each_key"
+      },
+      {
+        "address": "module.public_entry.aws_security_group.entry[0]",
+        "mode": "managed",
+        "type": "aws_security_group",
+        "name": "entry",
+        "index": 0,
+        "provider_name": "registry.terraform.io/hashicorp/aws",
+        "change": {
+          "actions": [
+            "no-op"
+          ],
+          "before": {
+            "arn": "5b3uujyw",
+            "description": "Public HTTPS only for the reviewed environment entry point",
+            "egress": [],
+            "id": "sg-0123456789abcdef0",
+            "ingress": [],
+            "name": "sbk-public-d3de798fc7dd-entry",
+            "name_prefix": "2jvdt0d0",
+            "owner_id": "ttayfnad",
+            "revoke_rules_on_delete": null,
+            "tags": {
+              "KitEnvironment": "example-rdi",
+              "KitProfile": "rdi-reference",
+              "KitSharedBase": "example-base",
+              "ManagedBy": "mosip-sandbox-kit",
+              "Name": "sbk-public-d3de798fc7dd-entry",
+              "created-by-sandbox-kit": "true",
+              "sandbox-kit-environment": "example-rdi-sandbox-kit"
+            },
+            "tags_all": {},
+            "timeouts": null,
+            "vpc_id": "vpc-0123456789abcdef0"
+          },
+          "after": {
+            "arn": "5b3uujyw",
+            "description": "Public HTTPS only for the reviewed environment entry point",
+            "egress": [],
+            "id": "sg-0123456789abcdef0",
+            "ingress": [],
+            "name": "sbk-public-d3de798fc7dd-entry",
+            "name_prefix": "2jvdt0d0",
+            "owner_id": "ttayfnad",
+            "revoke_rules_on_delete": null,
+            "tags": {
+              "KitEnvironment": "example-rdi",
+              "KitProfile": "rdi-reference",
+              "KitSharedBase": "example-base",
+              "ManagedBy": "mosip-sandbox-kit",
+              "Name": "sbk-public-d3de798fc7dd-entry",
+              "created-by-sandbox-kit": "true",
+              "sandbox-kit-environment": "example-rdi-sandbox-kit"
+            },
+            "tags_all": {},
+            "timeouts": null,
+            "vpc_id": "vpc-0123456789abcdef0"
+          },
+          "after_unknown": {},
+          "before_sensitive": {
+            "egress": [],
+            "ingress": [],
+            "tags": {},
+            "tags_all": {}
+          },
+          "after_sensitive": {
+            "egress": [],
+            "ingress": [],
+            "tags": {},
+            "tags_all": {}
+          }
+        }
+      },
+      {
+        "address": "module.public_entry.aws_security_group.target[0]",
+        "mode": "managed",
+        "type": "aws_security_group",
+        "name": "target",
+        "index": 0,
+        "provider_name": "registry.terraform.io/hashicorp/aws",
+        "change": {
+          "actions": [
+            "no-op"
+          ],
+          "before": {
+            "arn": "upjrubpr",
+            "description": "Attach only to Main support; accepts the isolated entry listener",
+            "egress": [],
+            "id": "sg-0123456789abcdef0",
+            "ingress": [],
+            "name": "sbk-public-d3de798fc7dd-target",
+            "name_prefix": "owd16cbi",
+            "owner_id": "bcb0ksbt",
+            "revoke_rules_on_delete": null,
+            "tags": {
+              "KitEnvironment": "example-rdi",
+              "KitProfile": "rdi-reference",
+              "KitSharedBase": "example-base",
+              "ManagedBy": "mosip-sandbox-kit",
+              "Name": "sbk-public-d3de798fc7dd-target",
+              "created-by-sandbox-kit": "true",
+              "sandbox-kit-environment": "example-rdi-sandbox-kit"
+            },
+            "tags_all": {},
+            "timeouts": null,
+            "vpc_id": "vpc-0123456789abcdef0"
+          },
+          "after": {
+            "arn": "upjrubpr",
+            "description": "Attach only to Main support; accepts the isolated entry listener",
+            "egress": [],
+            "id": "sg-0123456789abcdef0",
+            "ingress": [],
+            "name": "sbk-public-d3de798fc7dd-target",
+            "name_prefix": "owd16cbi",
+            "owner_id": "bcb0ksbt",
+            "revoke_rules_on_delete": null,
+            "tags": {
+              "KitEnvironment": "example-rdi",
+              "KitProfile": "rdi-reference",
+              "KitSharedBase": "example-base",
+              "ManagedBy": "mosip-sandbox-kit",
+              "Name": "sbk-public-d3de798fc7dd-target",
+              "created-by-sandbox-kit": "true",
+              "sandbox-kit-environment": "example-rdi-sandbox-kit"
+            },
+            "tags_all": {},
+            "timeouts": null,
+            "vpc_id": "vpc-0123456789abcdef0"
+          },
+          "after_unknown": {},
+          "before_sensitive": {
+            "egress": [],
+            "ingress": [],
+            "tags": {},
+            "tags_all": {}
+          },
+          "after_sensitive": {
+            "egress": [],
+            "ingress": [],
+            "tags": {},
+            "tags_all": {}
+          }
+        }
+      },
+      {
+        "address": "module.public_entry.aws_vpc_security_group_egress_rule.entry_to_support[0]",
+        "mode": "managed",
+        "type": "aws_vpc_security_group_egress_rule",
+        "name": "entry_to_support",
+        "index": 0,
+        "provider_name": "registry.terraform.io/hashicorp/aws",
+        "change": {
+          "actions": [
+            "no-op"
+          ],
+          "before": {
+            "arn": "sc1kamad",
+            "cidr_ipv4": "10.0.3.10/32",
+            "cidr_ipv6": null,
+            "description": null,
+            "from_port": 8443,
+            "id": "givrl3ms",
+            "ip_protocol": "tcp",
+            "prefix_list_id": null,
+            "referenced_security_group_id": null,
+            "security_group_id": "sg-0123456789abcdef0",
+            "security_group_rule_id": "lzp64wxj",
+            "tags": {
+              "KitEnvironment": "example-rdi",
+              "KitProfile": "rdi-reference",
+              "KitSharedBase": "example-base",
+              "ManagedBy": "mosip-sandbox-kit",
+              "created-by-sandbox-kit": "true",
+              "sandbox-kit-environment": "example-rdi-sandbox-kit"
+            },
+            "tags_all": {},
+            "to_port": 8443
+          },
+          "after": {
+            "arn": "sc1kamad",
+            "cidr_ipv4": "10.0.3.10/32",
+            "cidr_ipv6": null,
+            "description": null,
+            "from_port": 8443,
+            "id": "givrl3ms",
+            "ip_protocol": "tcp",
+            "prefix_list_id": null,
+            "referenced_security_group_id": null,
+            "security_group_id": "sg-0123456789abcdef0",
+            "security_group_rule_id": "lzp64wxj",
+            "tags": {
+              "KitEnvironment": "example-rdi",
+              "KitProfile": "rdi-reference",
+              "KitSharedBase": "example-base",
+              "ManagedBy": "mosip-sandbox-kit",
+              "created-by-sandbox-kit": "true",
+              "sandbox-kit-environment": "example-rdi-sandbox-kit"
+            },
+            "tags_all": {},
+            "to_port": 8443
+          },
+          "after_unknown": {},
+          "before_sensitive": {
+            "tags": {},
+            "tags_all": {}
+          },
+          "after_sensitive": {
+            "tags": {},
+            "tags_all": {}
+          }
+        }
+      },
+      {
+        "address": "module.public_entry.aws_vpc_security_group_ingress_rule.entry_https[0]",
+        "mode": "managed",
+        "type": "aws_vpc_security_group_ingress_rule",
+        "name": "entry_https",
+        "index": 0,
+        "provider_name": "registry.terraform.io/hashicorp/aws",
+        "change": {
+          "actions": [
+            "delete"
+          ],
+          "before": {
+            "arn": "n59eql1m",
+            "cidr_ipv4": "0.0.0.0/0",
+            "cidr_ipv6": null,
+            "description": null,
+            "from_port": 443,
+            "id": "9rxhrsuc",
+            "ip_protocol": "tcp",
+            "prefix_list_id": null,
+            "referenced_security_group_id": null,
+            "security_group_id": "sg-0123456789abcdef0",
+            "security_group_rule_id": "pl0c6ydt",
+            "tags": {
+              "KitEnvironment": "example-rdi",
+              "KitProfile": "rdi-reference",
+              "KitSharedBase": "example-base",
+              "ManagedBy": "mosip-sandbox-kit",
+              "created-by-sandbox-kit": "true",
+              "sandbox-kit-environment": "example-rdi-sandbox-kit"
+            },
+            "tags_all": {},
+            "to_port": 443
+          },
+          "after": null,
+          "after_unknown": {},
+          "before_sensitive": {
+            "tags": {},
+            "tags_all": {}
+          },
+          "after_sensitive": false
+        },
+        "action_reason": "delete_because_count_index"
+      },
+      {
+        "address": "module.public_entry.aws_vpc_security_group_ingress_rule.support_from_entry[0]",
+        "mode": "managed",
+        "type": "aws_vpc_security_group_ingress_rule",
+        "name": "support_from_entry",
+        "index": 0,
+        "provider_name": "registry.terraform.io/hashicorp/aws",
+        "change": {
+          "actions": [
+            "no-op"
+          ],
+          "before": {
+            "arn": "7l2z6c6a",
+            "cidr_ipv4": null,
+            "cidr_ipv6": null,
+            "description": null,
+            "from_port": 8443,
+            "id": "hlczgepz",
+            "ip_protocol": "tcp",
+            "prefix_list_id": null,
+            "referenced_security_group_id": "sg-0123456789abcdef0",
+            "security_group_id": "sg-0123456789abcdef0",
+            "security_group_rule_id": "1vtxid2b",
+            "tags": {
+              "KitEnvironment": "example-rdi",
+              "KitProfile": "rdi-reference",
+              "KitSharedBase": "example-base",
+              "ManagedBy": "mosip-sandbox-kit",
+              "created-by-sandbox-kit": "true",
+              "sandbox-kit-environment": "example-rdi-sandbox-kit"
+            },
+            "tags_all": {},
+            "to_port": 8443
+          },
+          "after": {
+            "arn": "7l2z6c6a",
+            "cidr_ipv4": null,
+            "cidr_ipv6": null,
+            "description": null,
+            "from_port": 8443,
+            "id": "hlczgepz",
+            "ip_protocol": "tcp",
+            "prefix_list_id": null,
+            "referenced_security_group_id": "sg-0123456789abcdef0",
+            "security_group_id": "sg-0123456789abcdef0",
+            "security_group_rule_id": "1vtxid2b",
+            "tags": {
+              "KitEnvironment": "example-rdi",
+              "KitProfile": "rdi-reference",
+              "KitSharedBase": "example-base",
+              "ManagedBy": "mosip-sandbox-kit",
+              "created-by-sandbox-kit": "true",
+              "sandbox-kit-environment": "example-rdi-sandbox-kit"
+            },
+            "tags_all": {},
+            "to_port": 8443
+          },
+          "after_unknown": {},
+          "before_sensitive": {
+            "tags": {},
+            "tags_all": {}
+          },
+          "after_sensitive": {
+            "tags": {},
+            "tags_all": {}
+          }
+        }
+      },
+      {
+        "address": "module.public_entry.terraform_data.scope[0]",
+        "mode": "managed",
+        "type": "terraform_data",
+        "name": "scope",
+        "index": 0,
+        "provider_name": "terraform.io/builtin/terraform",
+        "change": {
+          "actions": [
+            "no-op"
+          ],
+          "before": {
+            "id": "bf77272f-3777-7220-36d3-05d9e3d46d6d",
+            "input": "example-rdi.sandbox.example.org",
+            "output": "example-rdi.sandbox.example.org",
+            "store": null,
+            "triggers_replace": null
+          },
+          "after": {
+            "id": "bf77272f-3777-7220-36d3-05d9e3d46d6d",
+            "input": "example-rdi.sandbox.example.org",
+            "output": "example-rdi.sandbox.example.org",
+            "store": null,
+            "triggers_replace": null
+          },
+          "after_unknown": {},
+          "before_sensitive": {},
+          "after_sensitive": {}
+        }
+      },
+      {
+        "address": "module.public_entry.terraform_data.target_scope[0]",
+        "mode": "managed",
+        "type": "terraform_data",
+        "name": "target_scope",
+        "index": 0,
+        "provider_name": "terraform.io/builtin/terraform",
+        "change": {
+          "actions": [
+            "no-op"
+          ],
+          "before": {
+            "id": "d8137074-2dce-2448-0327-3871a58aa538",
+            "input": "i-0123456789abcdef0",
+            "output": "i-0123456789abcdef0",
+            "store": null,
+            "triggers_replace": null
+          },
+          "after": {
+            "id": "d8137074-2dce-2448-0327-3871a58aa538",
+            "input": "i-0123456789abcdef0",
+            "output": "i-0123456789abcdef0",
+            "store": null,
+            "triggers_replace": null
+          },
+          "after_unknown": {},
+          "before_sensitive": {},
+          "after_sensitive": {}
+        }
+      }
+    ]
+  },
+  "destroy_plan": {
+    "resource_changes": [
+      {
+        "address": "module.public_entry.aws_lb.entry[0]",
+        "mode": "managed",
+        "type": "aws_lb",
+        "name": "entry",
+        "index": 0,
+        "provider_name": "registry.terraform.io/hashicorp/aws",
+        "change": {
+          "actions": [
+            "delete"
+          ],
+          "before": {
+            "access_logs": [],
+            "arn": "arn:aws:elasticloadbalancing:ap-south-1:111122223333:loadbalancer/net/example/0123456789abcdef",
+            "arn_suffix": "9l5vhv10",
+            "client_keep_alive": null,
+            "connection_logs": [],
+            "customer_owned_ipv4_pool": null,
+            "desync_mitigation_mode": null,
+            "dns_name": "example.elb.amazonaws.com",
+            "dns_record_client_routing_policy": null,
+            "drop_invalid_header_fields": null,
+            "enable_cross_zone_load_balancing": true,
+            "enable_deletion_protection": false,
+            "enable_http2": null,
+            "enable_tls_version_and_cipher_suite_headers": null,
+            "enable_waf_fail_open": null,
+            "enable_xff_client_port": null,
+            "enable_zonal_shift": null,
+            "enforce_security_group_inbound_rules_on_private_link_traffic": "hyfjubem",
+            "id": "vz4i6xqn",
+            "idle_timeout": null,
+            "internal": false,
+            "ip_address_type": "ipv4",
+            "ipam_pools": [],
+            "load_balancer_type": "network",
+            "name": "sbk-public-d3de798fc7dd",
+            "name_prefix": "xygvgbip",
+            "preserve_host_header": null,
+            "security_groups": [
+              "sg-0123456789abcdef0"
+            ],
+            "subnet_mapping": [],
+            "subnets": [
+              "subnet-0123456789abcdef0",
+              "subnet-1123456789abcdef0"
+            ],
+            "tags": {
+              "KitEnvironment": "example-rdi",
+              "KitProfile": "rdi-reference",
+              "KitSharedBase": "example-base",
+              "ManagedBy": "mosip-sandbox-kit",
+              "Name": "sbk-public-d3de798fc7dd",
+              "created-by-sandbox-kit": "true",
+              "sandbox-kit-environment": "example-rdi-sandbox-kit"
+            },
+            "tags_all": {},
+            "timeouts": null,
+            "vpc_id": "ytb0ivbw",
+            "xff_header_processing_mode": null,
+            "zone_id": "Z1234567890ABC"
+          },
+          "after": null,
+          "after_unknown": {},
+          "before_sensitive": {
+            "access_logs": [],
+            "connection_logs": [],
+            "ipam_pools": [],
+            "security_groups": [
+              false
+            ],
+            "subnet_mapping": [],
+            "subnets": [
+              false,
+              false
+            ],
+            "tags": {},
+            "tags_all": {}
+          },
+          "after_sensitive": false
+        },
+        "action_reason": "delete_because_count_index"
+      },
+      {
+        "address": "module.public_entry.aws_lb_listener.https[0]",
+        "mode": "managed",
+        "type": "aws_lb_listener",
+        "name": "https",
+        "index": 0,
+        "provider_name": "registry.terraform.io/hashicorp/aws",
+        "change": {
+          "actions": [
+            "delete"
+          ],
+          "before": {
+            "alpn_policy": null,
+            "arn": "0lxkp9z7",
+            "certificate_arn": null,
+            "default_action": [
+              {
+                "authenticate_cognito": [],
+                "authenticate_oidc": [],
+                "fixed_response": [],
+                "forward": [],
+                "order": 0,
+                "redirect": [],
+                "target_group_arn": "arn:aws:elasticloadbalancing:ap-south-1:111122223333:targetgroup/example/0123456789abcdef",
+                "type": "forward"
+              }
+            ],
+            "id": "00w7k6hm",
+            "load_balancer_arn": "arn:aws:elasticloadbalancing:ap-south-1:111122223333:loadbalancer/net/example/0123456789abcdef",
+            "mutual_authentication": [],
+            "port": 443,
+            "protocol": "TCP",
+            "routing_http_request_x_amzn_mtls_clientcert_header_name": "3a5dod1t",
+            "routing_http_request_x_amzn_mtls_clientcert_issuer_header_name": "uwmzbnz0",
+            "routing_http_request_x_amzn_mtls_clientcert_leaf_header_name": "1jn4p7vf",
+            "routing_http_request_x_amzn_mtls_clientcert_serial_number_header_name": "un3opco7",
+            "routing_http_request_x_amzn_mtls_clientcert_subject_header_name": "gh898wfg",
+            "routing_http_request_x_amzn_mtls_clientcert_validity_header_name": "2bvsjadp",
+            "routing_http_request_x_amzn_tls_cipher_suite_header_name": "s6sucnm9",
+            "routing_http_request_x_amzn_tls_version_header_name": "n2auilun",
+            "routing_http_response_access_control_allow_credentials_header_value": "cfk81x3j",
+            "routing_http_response_access_control_allow_headers_header_value": "j1xv0bhx",
+            "routing_http_response_access_control_allow_methods_header_value": "r5xk77qf",
+            "routing_http_response_access_control_allow_origin_header_value": "cg8e8xwa",
+            "routing_http_response_access_control_expose_headers_header_value": "u0iiw4lc",
+            "routing_http_response_access_control_max_age_header_value": "d9gdse35",
+            "routing_http_response_content_security_policy_header_value": "ksiffaaq",
+            "routing_http_response_server_enabled": false,
+            "routing_http_response_strict_transport_security_header_value": "6xxhwgft",
+            "routing_http_response_x_content_type_options_header_value": "rth390m0",
+            "routing_http_response_x_frame_options_header_value": "c5urup5o",
+            "ssl_policy": "wpufcuoe",
+            "tags": null,
+            "tags_all": {},
+            "tcp_idle_timeout_seconds": 0,
+            "timeouts": null
+          },
+          "after": null,
+          "after_unknown": {},
+          "before_sensitive": {
+            "default_action": [
+              {
+                "authenticate_cognito": [],
+                "authenticate_oidc": [],
+                "fixed_response": [],
+                "forward": [],
+                "redirect": []
+              }
+            ],
+            "mutual_authentication": [],
+            "tags_all": {}
+          },
+          "after_sensitive": false
+        },
+        "action_reason": "delete_because_count_index"
+      },
+      {
+        "address": "module.public_entry.aws_lb_target_group.entry[0]",
+        "mode": "managed",
+        "type": "aws_lb_target_group",
+        "name": "entry",
+        "index": 0,
+        "provider_name": "registry.terraform.io/hashicorp/aws",
+        "change": {
+          "actions": [
+            "delete"
+          ],
+          "before": {
+            "arn": "arn:aws:elasticloadbalancing:ap-south-1:111122223333:targetgroup/example/0123456789abcdef",
+            "arn_suffix": "eezlonq8",
+            "connection_termination": false,
+            "deregistration_delay": null,
+            "health_check": [
+              {
+                "enabled": true,
+                "healthy_threshold": null,
+                "interval": null,
+                "matcher": "9vq0ur1g",
+                "path": "te9sooh6",
+                "port": "traffic-port",
+                "protocol": "TCP",
+                "timeout": 0,
+                "unhealthy_threshold": null
+              }
+            ],
+            "id": "ku9mss55",
+            "ip_address_type": "q2fayjgo",
+            "lambda_multi_value_headers_enabled": null,
+            "load_balancer_arns": [],
+            "load_balancing_algorithm_type": "9c5wo09a",
+            "load_balancing_anomaly_mitigation": "cziwhvcw",
+            "load_balancing_cross_zone_enabled": "uis226mk",
+            "name": "sbk-public-d3de798fc7dd",
+            "name_prefix": "efqb8gp5",
+            "port": 8443,
+            "preserve_client_ip": "oyk99ygl",
+            "protocol": "TCP",
+            "protocol_version": "jvj36w9l",
+            "proxy_protocol_v2": null,
+            "slow_start": null,
+            "stickiness": [],
+            "tags": {
+              "KitEnvironment": "example-rdi",
+              "KitProfile": "rdi-reference",
+              "KitSharedBase": "example-base",
+              "ManagedBy": "mosip-sandbox-kit",
+              "created-by-sandbox-kit": "true",
+              "sandbox-kit-environment": "example-rdi-sandbox-kit"
+            },
+            "tags_all": {},
+            "target_failover": [],
+            "target_group_health": [],
+            "target_health_state": [],
+            "target_type": "instance",
+            "vpc_id": "vpc-0123456789abcdef0"
+          },
+          "after": null,
+          "after_unknown": {},
+          "before_sensitive": {
+            "health_check": [
+              {}
+            ],
+            "load_balancer_arns": [],
+            "stickiness": [],
+            "tags": {},
+            "tags_all": {},
+            "target_failover": [],
+            "target_group_health": [],
+            "target_health_state": []
+          },
+          "after_sensitive": false
+        },
+        "action_reason": "delete_because_count_index"
+      },
+      {
+        "address": "module.public_entry.aws_lb_target_group_attachment.support[0]",
+        "mode": "managed",
+        "type": "aws_lb_target_group_attachment",
+        "name": "support",
+        "index": 0,
+        "provider_name": "registry.terraform.io/hashicorp/aws",
+        "change": {
+          "actions": [
+            "delete"
+          ],
+          "before": {
+            "availability_zone": null,
+            "id": "9wsl835k",
+            "port": 8443,
+            "target_group_arn": "arn:aws:elasticloadbalancing:ap-south-1:111122223333:targetgroup/example/0123456789abcdef",
+            "target_id": "i-0123456789abcdef0"
+          },
+          "after": null,
+          "after_unknown": {},
+          "before_sensitive": {},
+          "after_sensitive": false
+        },
+        "action_reason": "delete_because_count_index"
+      },
+      {
+        "address": "module.public_entry.aws_route53_record.private[\"iam.example-rdi.sandbox.example.org\"]",
+        "mode": "managed",
+        "type": "aws_route53_record",
+        "name": "private",
+        "index": "iam.example-rdi.sandbox.example.org",
+        "provider_name": "registry.terraform.io/hashicorp/aws",
+        "change": {
+          "actions": [
+            "delete"
+          ],
+          "before": {
+            "alias": [],
+            "allow_overwrite": false,
+            "cidr_routing_policy": [],
+            "failover_routing_policy": [],
+            "fqdn": "wlouz26d",
+            "geolocation_routing_policy": [],
+            "geoproximity_routing_policy": [],
+            "health_check_id": null,
+            "id": "wqnmyf2m",
+            "latency_routing_policy": [],
+            "multivalue_answer_routing_policy": null,
+            "name": "iam.example-rdi.sandbox.example.org",
+            "records": [
+              "10.0.3.10"
+            ],
+            "set_identifier": null,
+            "timeouts": null,
+            "ttl": 300,
+            "type": "A",
+            "weighted_routing_policy": [],
+            "zone_id": "tspci0kv"
+          },
+          "after": null,
+          "after_unknown": {},
+          "before_sensitive": {
+            "alias": [],
+            "cidr_routing_policy": [],
+            "failover_routing_policy": [],
+            "geolocation_routing_policy": [],
+            "geoproximity_routing_policy": [],
+            "latency_routing_policy": [],
+            "records": [
+              false
+            ],
+            "weighted_routing_policy": []
+          },
+          "after_sensitive": false
+        },
+        "action_reason": "delete_because_each_key"
+      },
+      {
+        "address": "module.public_entry.aws_route53_record.private[\"register.example-rdi.sandbox.example.org\"]",
+        "mode": "managed",
+        "type": "aws_route53_record",
+        "name": "private",
+        "index": "register.example-rdi.sandbox.example.org",
+        "provider_name": "registry.terraform.io/hashicorp/aws",
+        "change": {
+          "actions": [
+            "delete"
+          ],
+          "before": {
+            "alias": [],
+            "allow_overwrite": false,
+            "cidr_routing_policy": [],
+            "failover_routing_policy": [],
+            "fqdn": "rg7hdyh7",
+            "geolocation_routing_policy": [],
+            "geoproximity_routing_policy": [],
+            "health_check_id": null,
+            "id": "27mlgiz4",
+            "latency_routing_policy": [],
+            "multivalue_answer_routing_policy": null,
+            "name": "register.example-rdi.sandbox.example.org",
+            "records": [
+              "10.0.3.10"
+            ],
+            "set_identifier": null,
+            "timeouts": null,
+            "ttl": 300,
+            "type": "A",
+            "weighted_routing_policy": [],
+            "zone_id": "ikb485up"
+          },
+          "after": null,
+          "after_unknown": {},
+          "before_sensitive": {
+            "alias": [],
+            "cidr_routing_policy": [],
+            "failover_routing_policy": [],
+            "geolocation_routing_policy": [],
+            "geoproximity_routing_policy": [],
+            "latency_routing_policy": [],
+            "records": [
+              false
+            ],
+            "weighted_routing_policy": []
+          },
+          "after_sensitive": false
+        },
+        "action_reason": "delete_because_each_key"
+      },
+      {
+        "address": "module.public_entry.aws_route53_record.public[\"iam.example-rdi.sandbox.example.org\"]",
+        "mode": "managed",
+        "type": "aws_route53_record",
+        "name": "public",
+        "index": "iam.example-rdi.sandbox.example.org",
+        "provider_name": "registry.terraform.io/hashicorp/aws",
+        "change": {
+          "actions": [
+            "delete"
+          ],
+          "before": {
+            "alias": [
+              {
+                "evaluate_target_health": false,
+                "name": "example.elb.amazonaws.com",
+                "zone_id": "Z1234567890ABC"
+              }
+            ],
+            "allow_overwrite": false,
+            "cidr_routing_policy": [],
+            "failover_routing_policy": [],
+            "fqdn": "4m6ogni7",
+            "geolocation_routing_policy": [],
+            "geoproximity_routing_policy": [],
+            "health_check_id": null,
+            "id": "hll4zims",
+            "latency_routing_policy": [],
+            "multivalue_answer_routing_policy": null,
+            "name": "iam.example-rdi.sandbox.example.org",
+            "records": null,
+            "set_identifier": null,
+            "timeouts": null,
+            "ttl": null,
+            "type": "A",
+            "weighted_routing_policy": [],
+            "zone_id": "Z1234567890ABC"
+          },
+          "after": null,
+          "after_unknown": {},
+          "before_sensitive": {
+            "alias": [
+              {}
+            ],
+            "cidr_routing_policy": [],
+            "failover_routing_policy": [],
+            "geolocation_routing_policy": [],
+            "geoproximity_routing_policy": [],
+            "latency_routing_policy": [],
+            "weighted_routing_policy": []
+          },
+          "after_sensitive": false
+        },
+        "action_reason": "delete_because_each_key"
+      },
+      {
+        "address": "module.public_entry.aws_route53_record.public[\"register.example-rdi.sandbox.example.org\"]",
+        "mode": "managed",
+        "type": "aws_route53_record",
+        "name": "public",
+        "index": "register.example-rdi.sandbox.example.org",
+        "provider_name": "registry.terraform.io/hashicorp/aws",
+        "change": {
+          "actions": [
+            "delete"
+          ],
+          "before": {
+            "alias": [
+              {
+                "evaluate_target_health": false,
+                "name": "example.elb.amazonaws.com",
+                "zone_id": "Z1234567890ABC"
+              }
+            ],
+            "allow_overwrite": false,
+            "cidr_routing_policy": [],
+            "failover_routing_policy": [],
+            "fqdn": "y4qvrtyw",
+            "geolocation_routing_policy": [],
+            "geoproximity_routing_policy": [],
+            "health_check_id": null,
+            "id": "rog2q6pm",
+            "latency_routing_policy": [],
+            "multivalue_answer_routing_policy": null,
+            "name": "register.example-rdi.sandbox.example.org",
+            "records": null,
+            "set_identifier": null,
+            "timeouts": null,
+            "ttl": null,
+            "type": "A",
+            "weighted_routing_policy": [],
+            "zone_id": "Z1234567890ABC"
+          },
+          "after": null,
+          "after_unknown": {},
+          "before_sensitive": {
+            "alias": [
+              {}
+            ],
+            "cidr_routing_policy": [],
+            "failover_routing_policy": [],
+            "geolocation_routing_policy": [],
+            "geoproximity_routing_policy": [],
+            "latency_routing_policy": [],
+            "weighted_routing_policy": []
+          },
+          "after_sensitive": false
+        },
+        "action_reason": "delete_because_each_key"
+      },
+      {
+        "address": "module.public_entry.aws_route53_zone.private[\"iam.example-rdi.sandbox.example.org\"]",
+        "mode": "managed",
+        "type": "aws_route53_zone",
+        "name": "private",
+        "index": "iam.example-rdi.sandbox.example.org",
+        "provider_name": "registry.terraform.io/hashicorp/aws",
+        "change": {
+          "actions": [
+            "delete"
+          ],
+          "before": {
+            "arn": "b1f3cwi1",
+            "comment": null,
+            "delegation_set_id": null,
+            "force_destroy": null,
+            "id": "tspci0kv",
+            "name": "iam.example-rdi.sandbox.example.org",
+            "name_servers": [],
+            "primary_name_server": "v5kp81sc",
+            "tags": {
+              "KitEnvironment": "example-rdi",
+              "KitProfile": "rdi-reference",
+              "KitSharedBase": "example-base",
+              "ManagedBy": "mosip-sandbox-kit",
+              "created-by-sandbox-kit": "true",
+              "sandbox-kit-environment": "example-rdi-sandbox-kit"
+            },
+            "tags_all": {},
+            "timeouts": null,
+            "vpc": [
+              {
+                "vpc_id": "vpc-0123456789abcdef0",
+                "vpc_region": "6ide7nzq"
+              }
+            ],
+            "zone_id": "27a2nsms"
+          },
+          "after": null,
+          "after_unknown": {},
+          "before_sensitive": {
+            "name_servers": [],
+            "tags": {},
+            "tags_all": {},
+            "vpc": [
+              {}
+            ]
+          },
+          "after_sensitive": false
+        },
+        "action_reason": "delete_because_each_key"
+      },
+      {
+        "address": "module.public_entry.aws_route53_zone.private[\"register.example-rdi.sandbox.example.org\"]",
+        "mode": "managed",
+        "type": "aws_route53_zone",
+        "name": "private",
+        "index": "register.example-rdi.sandbox.example.org",
+        "provider_name": "registry.terraform.io/hashicorp/aws",
+        "change": {
+          "actions": [
+            "delete"
+          ],
+          "before": {
+            "arn": "vrp6f7hi",
+            "comment": null,
+            "delegation_set_id": null,
+            "force_destroy": null,
+            "id": "ikb485up",
+            "name": "register.example-rdi.sandbox.example.org",
+            "name_servers": [],
+            "primary_name_server": "u0rp57j6",
+            "tags": {
+              "KitEnvironment": "example-rdi",
+              "KitProfile": "rdi-reference",
+              "KitSharedBase": "example-base",
+              "ManagedBy": "mosip-sandbox-kit",
+              "created-by-sandbox-kit": "true",
+              "sandbox-kit-environment": "example-rdi-sandbox-kit"
+            },
+            "tags_all": {},
+            "timeouts": null,
+            "vpc": [
+              {
+                "vpc_id": "vpc-0123456789abcdef0",
+                "vpc_region": "f4wc829r"
+              }
+            ],
+            "zone_id": "r68nh0dr"
+          },
+          "after": null,
+          "after_unknown": {},
+          "before_sensitive": {
+            "name_servers": [],
+            "tags": {},
+            "tags_all": {},
+            "vpc": [
+              {}
+            ]
+          },
+          "after_sensitive": false
+        },
+        "action_reason": "delete_because_each_key"
+      },
+      {
+        "address": "module.public_entry.aws_security_group.entry[0]",
+        "mode": "managed",
+        "type": "aws_security_group",
+        "name": "entry",
+        "index": 0,
+        "provider_name": "registry.terraform.io/hashicorp/aws",
+        "change": {
+          "actions": [
+            "delete"
+          ],
+          "before": {
+            "arn": "5b3uujyw",
+            "description": "Public HTTPS only for the reviewed environment entry point",
+            "egress": [],
+            "id": "sg-0123456789abcdef0",
+            "ingress": [],
+            "name": "sbk-public-d3de798fc7dd-entry",
+            "name_prefix": "2jvdt0d0",
+            "owner_id": "ttayfnad",
+            "revoke_rules_on_delete": null,
+            "tags": {
+              "KitEnvironment": "example-rdi",
+              "KitProfile": "rdi-reference",
+              "KitSharedBase": "example-base",
+              "ManagedBy": "mosip-sandbox-kit",
+              "Name": "sbk-public-d3de798fc7dd-entry",
+              "created-by-sandbox-kit": "true",
+              "sandbox-kit-environment": "example-rdi-sandbox-kit"
+            },
+            "tags_all": {},
+            "timeouts": null,
+            "vpc_id": "vpc-0123456789abcdef0"
+          },
+          "after": null,
+          "after_unknown": {},
+          "before_sensitive": {
+            "egress": [],
+            "ingress": [],
+            "tags": {},
+            "tags_all": {}
+          },
+          "after_sensitive": false
+        },
+        "action_reason": "delete_because_count_index"
+      },
+      {
+        "address": "module.public_entry.aws_security_group.target[0]",
+        "mode": "managed",
+        "type": "aws_security_group",
+        "name": "target",
+        "index": 0,
+        "provider_name": "registry.terraform.io/hashicorp/aws",
+        "change": {
+          "actions": [
+            "delete"
+          ],
+          "before": {
+            "arn": "upjrubpr",
+            "description": "Attach only to Main support; accepts the isolated entry listener",
+            "egress": [],
+            "id": "sg-0123456789abcdef0",
+            "ingress": [],
+            "name": "sbk-public-d3de798fc7dd-target",
+            "name_prefix": "owd16cbi",
+            "owner_id": "bcb0ksbt",
+            "revoke_rules_on_delete": null,
+            "tags": {
+              "KitEnvironment": "example-rdi",
+              "KitProfile": "rdi-reference",
+              "KitSharedBase": "example-base",
+              "ManagedBy": "mosip-sandbox-kit",
+              "Name": "sbk-public-d3de798fc7dd-target",
+              "created-by-sandbox-kit": "true",
+              "sandbox-kit-environment": "example-rdi-sandbox-kit"
+            },
+            "tags_all": {},
+            "timeouts": null,
+            "vpc_id": "vpc-0123456789abcdef0"
+          },
+          "after": null,
+          "after_unknown": {},
+          "before_sensitive": {
+            "egress": [],
+            "ingress": [],
+            "tags": {},
+            "tags_all": {}
+          },
+          "after_sensitive": false
+        },
+        "action_reason": "delete_because_count_index"
+      },
+      {
+        "address": "module.public_entry.aws_vpc_security_group_egress_rule.entry_to_support[0]",
+        "mode": "managed",
+        "type": "aws_vpc_security_group_egress_rule",
+        "name": "entry_to_support",
+        "index": 0,
+        "provider_name": "registry.terraform.io/hashicorp/aws",
+        "change": {
+          "actions": [
+            "delete"
+          ],
+          "before": {
+            "arn": "sc1kamad",
+            "cidr_ipv4": "10.0.3.10/32",
+            "cidr_ipv6": null,
+            "description": null,
+            "from_port": 8443,
+            "id": "givrl3ms",
+            "ip_protocol": "tcp",
+            "prefix_list_id": null,
+            "referenced_security_group_id": null,
+            "security_group_id": "sg-0123456789abcdef0",
+            "security_group_rule_id": "lzp64wxj",
+            "tags": {
+              "KitEnvironment": "example-rdi",
+              "KitProfile": "rdi-reference",
+              "KitSharedBase": "example-base",
+              "ManagedBy": "mosip-sandbox-kit",
+              "created-by-sandbox-kit": "true",
+              "sandbox-kit-environment": "example-rdi-sandbox-kit"
+            },
+            "tags_all": {},
+            "to_port": 8443
+          },
+          "after": null,
+          "after_unknown": {},
+          "before_sensitive": {
+            "tags": {},
+            "tags_all": {}
+          },
+          "after_sensitive": false
+        },
+        "action_reason": "delete_because_count_index"
+      },
+      {
+        "address": "module.public_entry.aws_vpc_security_group_ingress_rule.entry_https[0]",
+        "mode": "managed",
+        "type": "aws_vpc_security_group_ingress_rule",
+        "name": "entry_https",
+        "index": 0,
+        "provider_name": "registry.terraform.io/hashicorp/aws",
+        "change": {
+          "actions": [
+            "delete"
+          ],
+          "before": {
+            "arn": "n59eql1m",
+            "cidr_ipv4": "0.0.0.0/0",
+            "cidr_ipv6": null,
+            "description": null,
+            "from_port": 443,
+            "id": "9rxhrsuc",
+            "ip_protocol": "tcp",
+            "prefix_list_id": null,
+            "referenced_security_group_id": null,
+            "security_group_id": "sg-0123456789abcdef0",
+            "security_group_rule_id": "pl0c6ydt",
+            "tags": {
+              "KitEnvironment": "example-rdi",
+              "KitProfile": "rdi-reference",
+              "KitSharedBase": "example-base",
+              "ManagedBy": "mosip-sandbox-kit",
+              "created-by-sandbox-kit": "true",
+              "sandbox-kit-environment": "example-rdi-sandbox-kit"
+            },
+            "tags_all": {},
+            "to_port": 443
+          },
+          "after": null,
+          "after_unknown": {},
+          "before_sensitive": {
+            "tags": {},
+            "tags_all": {}
+          },
+          "after_sensitive": false
+        },
+        "action_reason": "delete_because_count_index"
+      },
+      {
+        "address": "module.public_entry.aws_vpc_security_group_ingress_rule.support_from_entry[0]",
+        "mode": "managed",
+        "type": "aws_vpc_security_group_ingress_rule",
+        "name": "support_from_entry",
+        "index": 0,
+        "provider_name": "registry.terraform.io/hashicorp/aws",
+        "change": {
+          "actions": [
+            "delete"
+          ],
+          "before": {
+            "arn": "7l2z6c6a",
+            "cidr_ipv4": null,
+            "cidr_ipv6": null,
+            "description": null,
+            "from_port": 8443,
+            "id": "hlczgepz",
+            "ip_protocol": "tcp",
+            "prefix_list_id": null,
+            "referenced_security_group_id": "sg-0123456789abcdef0",
+            "security_group_id": "sg-0123456789abcdef0",
+            "security_group_rule_id": "1vtxid2b",
+            "tags": {
+              "KitEnvironment": "example-rdi",
+              "KitProfile": "rdi-reference",
+              "KitSharedBase": "example-base",
+              "ManagedBy": "mosip-sandbox-kit",
+              "created-by-sandbox-kit": "true",
+              "sandbox-kit-environment": "example-rdi-sandbox-kit"
+            },
+            "tags_all": {},
+            "to_port": 8443
+          },
+          "after": null,
+          "after_unknown": {},
+          "before_sensitive": {
+            "tags": {},
+            "tags_all": {}
+          },
+          "after_sensitive": false
+        },
+        "action_reason": "delete_because_count_index"
+      },
+      {
+        "address": "module.public_entry.terraform_data.scope[0]",
+        "mode": "managed",
+        "type": "terraform_data",
+        "name": "scope",
+        "index": 0,
+        "provider_name": "terraform.io/builtin/terraform",
+        "change": {
+          "actions": [
+            "delete"
+          ],
+          "before": {
+            "id": "bf77272f-3777-7220-36d3-05d9e3d46d6d",
+            "input": "example-rdi.sandbox.example.org",
+            "output": "example-rdi.sandbox.example.org",
+            "store": null,
+            "triggers_replace": null
+          },
+          "after": null,
+          "after_unknown": {},
+          "before_sensitive": {},
+          "after_sensitive": false
+        },
+        "action_reason": "delete_because_count_index"
+      },
+      {
+        "address": "module.public_entry.terraform_data.target_scope[0]",
+        "mode": "managed",
+        "type": "terraform_data",
+        "name": "target_scope",
+        "index": 0,
+        "provider_name": "terraform.io/builtin/terraform",
+        "change": {
+          "actions": [
+            "delete"
+          ],
+          "before": {
+            "id": "d8137074-2dce-2448-0327-3871a58aa538",
+            "input": "i-0123456789abcdef0",
+            "output": "i-0123456789abcdef0",
+            "store": null,
+            "triggers_replace": null
+          },
+          "after": null,
+          "after_unknown": {},
+          "before_sensitive": {},
+          "after_sensitive": false
+        },
+        "action_reason": "delete_because_count_index"
+      }
+    ]
+  }
+}

@@ -132,6 +132,18 @@ class GateTests(unittest.TestCase):
             self.gate(stage='capacity', action='pause', review_sha256=REVIEW,
                       plan_sha256=PLAN, review_issued_at=NOW)
 
+    def test_later_public_entry_cleanup_uses_the_operation_scope(self):
+        record = copy.deepcopy(self.record)
+        record['id'] = 'chain-2'
+        record['stages'] = {'public-entry': ['cleanup', 'plan']}
+        record['completion_mode'] = 'retain'
+        Chain.stages = {'public-entry': [['planned']]}
+        result = self.gate(stage='public-entry', action='cleanup', record=record, operation='chain-2',
+                           review_sha256=REVIEW, plan_sha256=PLAN, review_issued_at=NOW)
+        self.assertTrue(result['claimed'])
+        self.refused('scope', stage='public-entry', action='deploy', record=record, operation='chain-2',
+                     review_sha256=REVIEW, plan_sha256=PLAN, review_issued_at=NOW)
+
     def test_small_vpn_journey_has_its_own_single_use_scope(self):
         Chain.stages = {'vpn-journey': [['planned']]}
         claims = Claims()
@@ -248,7 +260,7 @@ class WorkflowWiringTests(unittest.TestCase):
         line = next(l for l in text.splitlines() if 'contains(fromJSON(' in l and 'inputs.action' in l)
         gated = set(__import__('re').findall(r'"([a-z-]+)"', line))
         mutating = {'deploy', 'reapply', 'recover', 'cleanup', 'pause', 'resume', 'destroy',
-                    'prepare-esignet', 'approve-review'}
+                    'prepare-esignet'}
         self.assertEqual(gated, mutating)
         self.assertIn('chain_gate.py', text)
         self.assertIn('has no authorized chain meaning', text)
@@ -256,7 +268,78 @@ class WorkflowWiringTests(unittest.TestCase):
         self.assertIn("'chain_gate.py'", chain)
         self.assertIn("'chain_plan_evidence.py'", chain)
         self.assertIn("'chain_journey_evidence.py'", chain)
+        self.assertIn("'smoke-public-entry'", chain)
+        self.assertIn("'public-entry-smoke'", chain)
 
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class PublicEntryGate(unittest.TestCase):
+    """A deployed RDI chain's authorization lists the public-entry stage (plan, deploy, cleanup); the gate must carry the entry through
+    prepare, publish and removal as repeatable attempts, and allow only the cleanup to run at a later fixed commit."""
+    NEWER = 'd' * 40
+    APPLIED = ['planned', 'authorized', 'applying', 'applied', 'verified']
+
+    def setUp(self):
+        Chain.transitions, Chain.stages = [], {}
+        self.config = ke.load()
+        self.env = ke.reference()['id']
+        self.actions = {'repository': self.config['github']['repository'], 'ref': 'refs/heads/' + self.config['github']['branch'],
+                        'sha': SHA, 'actor': 'operator', 'triggering_actor': 'operator'}
+        self.record = self.authorization('rehearsal-and-teardown')
+        self.mutation = dict(review_sha256=REVIEW, plan_sha256=PLAN, review_issued_at=NOW)
+
+    def authorization(self, scope):
+        return dispatch.build_authorization(
+            environment=self.env, lifecycle_scope=scope, actor='operator', repository=self.config['github']['repository'],
+            ref='refs/heads/' + self.config['github']['branch'], commit=SHA, run_id='1',
+            config_bytes=(KIT / 'sandbox-kit.config.json').read_bytes(), lock_digests=dispatch._lock_digests(KIT),
+            profile=ke.environment(self.env, self.config)['profile'], capabilities=dispatch._capabilities(self.env, self.config), now=NOW,
+            public_applications=('register-id', 'iam'))
+
+    def gate(self, stage='public-entry', action='plan', record=None, actions=None, **kw):
+        return chain_gate.authorize(self.env, 'chain-1', stage, action, actions=actions or self.actions, now=NOW, config=self.config,
+                                    store=Store(record or self.record), state_factory=Chain, ownership=Owner(), claims=Claims(), **kw)
+
+    def refused(self, phase, **kw):
+        with self.assertRaises(chain_gate.GateRefused) as caught:
+            self.gate(**kw)
+        self.assertEqual(str(caught.exception), phase)
+
+    def newer(self):
+        return dict(self.actions, sha=self.NEWER)
+
+    def test_the_deploy_authorization_lists_the_three_public_entry_actions(self):
+        self.assertEqual(self.record['stages']['public-entry'], ['cleanup', 'deploy', 'plan'])
+
+    def test_prepare_publish_and_removal_are_three_repeatable_attempts(self):
+        # prepare and publish both run as `deploy`, removal as `cleanup`; each new attempt may follow an applied and verified one
+        for attempts, expected in (([], 1), ([self.APPLIED], 2), ([self.APPLIED, self.APPLIED], 3)):
+            with self.subTest(attempts=len(attempts)):
+                Chain.stages = {'public-entry': copy.deepcopy(attempts)}
+                self.assertEqual(self.gate(action='plan')['attempt'], expected)
+        Chain.stages = {'public-entry': [self.APPLIED, self.APPLIED, ['planned']]}
+        result = self.gate(action='cleanup', **self.mutation)
+        self.assertEqual((result['attempt'], result['claimed']), (3, True))
+
+    def test_a_new_plan_is_refused_while_the_previous_attempt_is_still_open(self):
+        Chain.stages = {'public-entry': [['planned', 'authorized', 'applying']]}
+        self.refused('attempt_in_progress', action='plan')
+
+    def test_only_a_cleanup_may_run_at_a_later_fixed_commit_and_only_after_an_apply(self):
+        Chain.stages = {'public-entry': [['planned', 'authorized', 'applying', 'failed'], ['planned']]}
+        self.assertEqual(self.gate(action='cleanup', actions=self.newer(), **self.mutation)['attempt'], 2)
+        Chain.stages = {'public-entry': [['planned', 'failed'], ['planned']]}   # nothing was ever applied before the cleanup
+        with self.assertRaises(chain_gate.GateRefused):
+            self.gate(action='cleanup', actions=self.newer(), **self.mutation)
+        Chain.stages = {'public-entry': [self.APPLIED, ['planned']]}
+        with self.assertRaises(chain_gate.GateRefused):
+            self.gate(action='deploy', actions=self.newer(), **self.mutation)  # creating needs the authorized commit
+
+    def test_the_same_allowance_covers_the_smoke_chain_it_replaced(self):
+        smoke = self.authorization('public-entry-smoke')
+        self.assertEqual(smoke['stages'], {'public-entry': ['cleanup', 'deploy', 'plan']})
+        Chain.stages = {'public-entry': [['planned', 'authorized', 'applying', 'applied'], ['planned']]}
+        self.assertEqual(self.gate(action='cleanup', record=smoke, actions=self.newer(), **self.mutation)['attempt'], 2)

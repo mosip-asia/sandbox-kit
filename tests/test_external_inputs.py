@@ -11,6 +11,10 @@ import unittest
 
 KIT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(KIT/'scripts/implementation'))
+import kit_environments as ke
+
+REFERENCE = ke.reference()['id']
+DOMAIN = ke.reference()['domain']
 from build_external_inputs import compile_external
 from build_external_bootstrap import CAPTCHA_KEYS,SOURCE
 from collect_upstream_charts import yaml

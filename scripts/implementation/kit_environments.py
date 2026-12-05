@@ -32,10 +32,45 @@ LABEL = re.compile(r'^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$')
 TLS_MODES = {'provided'}
 # Fixed product host prefixes under the environment domain.
 HOSTS = ('api', 'api-internal', 'iam', 'esignet', 'postgres', 'minio')
-ENV_KEYS = {'profile', 'size', 'status', 'tls', 'esignet', 'mosip_captcha', 'dns_suffix', 'dns_records', 'optional_groups', 'tags'}
+ENV_KEYS = {'profile', 'size', 'status', 'tls', 'esignet', 'mosip_captcha', 'dns_suffix', 'dns_records', 'optional_groups', 'tags', 'public_access'}
 DNS_KEYS = {'dns_suffix', 'hosted_zone_id'}
 TOP_KEYS = {'schema_version', 'note', 'allow_sensitive_debug_logs', 'dns', 'aws', 'github', 'compute', 'access', 'network', 'shared_base', 'capacity', 'environments'}
 RESERVED_TAGS = {'KitEnvironment', 'KitSharedBase', 'KitProfile', 'ManagedBy', 'created-by-sandbox-kit', 'sandbox-kit-environment'}
+PUBLIC_APPLICATIONS = frozenset({'register-id', 'iam'})
+
+
+def public_access_problems(env_id, env, zone):
+    """Validate the closed selection independently of deployment readiness."""
+    access = env.get('public_access', {'applications': []})
+    if not isinstance(access, dict) or set(access) != {'applications'}:
+        return ['%s: public_access needs only an applications list' % env_id]
+    applications = access['applications']
+    if (not isinstance(applications, list) or any(not isinstance(item, str) for item in applications) or
+            len(set(applications)) != len(applications) or set(applications) - PUBLIC_APPLICATIONS):
+        return ['%s: public_access applications must be distinct; only register-id and iam are allowed' % env_id]
+    if not applications:
+        return []
+    problems = []
+    if set(applications) != PUBLIC_APPLICATIONS:
+        problems.append('%s: public access must select register-id and iam together for sign-in' % env_id)
+    if env.get('profile') != 'rdi-reference':
+        problems.append('%s: public access is currently restricted to the RDI profile' % env_id)
+    if env.get('dns_records') is not True or not zone:
+        problems.append('%s: public access needs managed DNS and a hosted zone' % env_id)
+    return problems
+
+
+def selected_public_applications(env_id, config=None):
+    """Return the validated fixed public-app allowlist selection."""
+    config = config if config is not None else load()
+    if env_id not in config.get('environments', {}):
+        raise ValueError('Environment is not declared')
+    env = config['environments'][env_id]
+    problems = public_access_problems(env_id, env, config.get('dns', {}).get('hosted_zone_id'))
+    if problems:
+        raise ValueError('; '.join(problems))
+    selected = set(env.get('public_access', {}).get('applications', []))
+    return [application for application in ('register-id', 'iam') if application in selected]
 
 
 # Settings a fork may omit. A default never carries an identity: account, region, repository,
@@ -264,6 +299,7 @@ def check(config, only_environment=None):
             problems.append('%s: profile %s has no size %s' % (env_id, env['profile'], env['size']))
         if 'dns_records' in env and (type(env['dns_records']) is not bool or (env['dns_records'] and not config.get('dns', {}).get('hosted_zone_id'))):
             problems.append('%s: dns_records is a boolean and needs dns.hosted_zone_id when true' % env_id)
+        problems.extend(public_access_problems(env_id, env, config.get('dns', {}).get('hosted_zone_id')))
         if env['tls'].get('mode') not in TLS_MODES:
             problems.append('%s: tls.mode must be one of %s' % (env_id, sorted(TLS_MODES)))
         if type(env['esignet'].get('captcha')) is not bool or set(env['esignet']) != {'captcha'}:
@@ -327,6 +363,7 @@ def environment(env_id, config=None):
     env = config['environments'][env_id]
     domain = env_id + '.' + env.get('dns_suffix', config['dns']['dns_suffix'])
     return {'id': env_id, 'profile': env['profile'], 'size': env['size'], 'domain': domain,
+            'public_applications': list(env.get('public_access', {}).get('applications', [])),
             'hosts': {prefix: prefix + '.' + domain for prefix in HOSTS},
             'tls': {'mode': env['tls']['mode'], 'names': ['*.' + domain], 'terminates_at': 'support host NGINX'},
             'esignet': dict(env['esignet']), 'mosip_captcha': bool(env.get('mosip_captcha', False)), 'optional_groups': dict(env.get('optional_groups', {})), 'tags': dict(env.get('tags', {})),

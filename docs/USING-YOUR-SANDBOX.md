@@ -95,7 +95,47 @@ Use the current chain ID from `status`. Each credential file contains the site a
 
 Addresses follow `https://<name>.<deployment-id>.<dns_suffix>`, plus any path. Find the deployment ID in `sandbox-kit.config.json` and the site addresses in the deploy run summary. "Intended in" means configured for that profile.
 
-**Every site needs your VPN connection** ([VPN details](#2-vpn-details)), including the ones residents use. The site names resolve in public DNS to private addresses. Personal VPN access reaches the web sites on HTTPS only; database and message broker ports stay closed.
+### Public access selection
+
+VPN-only is the default. Omit `public_access` or use `"public_access": {"applications": []}`.
+The only allowed entries are `register-id` and `iam`, selected together with
+`"public_access": {"applications": ["register-id", "iam"]}`. These stand for
+the register site and the IAM browser sign-in routes on the deployment domain.
+The IAM admin console and other operator routes stay VPN-only. Preflight rejects
+unknown applications, duplicate entries and partial selections before provisioning.
+
+For private access to the public app names while connected to VPN, use the
+hosts-file entries printed by the personal VPN workflow. The VPN routes HTTPS
+to Main support, but does not route DNS queries to a VPC resolver. This client
+override supports only `register` and `iam`; the IAM admin console and other
+operator routes remain VPN-only. Without those entries, a device resolves the
+two names to the public listener when they are published, even while connected
+to VPN, and cannot use the private IAM admin routes there. Add the entries on
+each device, including devices whose peer was registered before publication.
+When Main support changes, register or replace the peer and update the entries
+with the new address.
+
+**Note**: While the entry is published, the Kit creates private hosted zones for `register.<domain>` 
+and `iam.<domain>` that resolve to the private Main support address within the VPC. 
+This ensures that VPC-internal services will always resolve these names to the 
+private address, preventing conflicts with the public listener.
+
+When public access is selected, `deploy` publishes the two names after the verified
+deployment is kept. `publish-public-entry` publishes again (and installs register-id
+if it is missing); `unpublish-public-entry` removes the public entry and keeps the
+deployment. Both use the `rdi-reference` profile. `pause` and `destroy` remove the public
+entry, and **`resume` publishes it again**. If publishing fails, the entry is
+removed, the deployment is kept and the run fails; fix the cause and run
+`publish-public-entry`. Do not queue other orchestrator or application runs while
+`deploy` or `publish-public-entry` is running: the application step refuses to run
+alongside them, and the entry is then not published.
+
+While the entry is published, anyone who can push to the register-id image
+repository decides what code can be deployed behind the public address. Other
+names under the deployment domain resolve in public DNS to private addresses
+through the environment wildcard; those sites are not reachable from outside.
+
+By default, sites require your VPN connection ([VPN details](#2-vpn-details)). If public access is explicitly enabled, only the `register-id` and `iam` browser URLs are intended for use outside VPN; all other sites remain private. Sites not published publicly resolve through the configured environment DNS to private addresses. Personal VPN access reaches the web sites on HTTPS only; database and message broker ports stay closed.
 
 | Site | Address (name, path) | Purpose | Intended in | Who | Username | Password | How to obtain |
 |---|---|---|---|---|---|---|---|

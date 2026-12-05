@@ -9,8 +9,9 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'scripts/operations'))
 sys.path.insert(0, str(ROOT / 'scripts/implementation'))
 import guard_check as gc
+import kit_environments as ke
 
-ENV = 'sandboxkit'
+ENV = ke.reference()['id']
 
 
 def runner(present=(), fail=(), truncated=(), extra=()):
@@ -32,7 +33,7 @@ class GuardCheck(unittest.TestCase):
 
     def test_the_keys_are_the_guard_and_the_three_layer_locks(self):
         keys = self.keys()
-        self.assertEqual(keys['guard'], 'guards/environments/sandboxkit.lock')
+        self.assertEqual(keys['guard'], 'guards/environments/' + ENV + '.lock')
         self.assertEqual(sorted(k for k in keys if k.startswith('lock:')), ['lock:machines', 'lock:mosip', 'lock:platform'])
         self.assertTrue(all(v.endswith('/terraform.tfstate.tflock') for k, v in keys.items() if k != 'guard'))
 

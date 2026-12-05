@@ -13,6 +13,8 @@ sys.path.insert(0, str(KIT / 'scripts/operations'))
 sys.path.insert(0, str(KIT / 'scripts/implementation'))
 from orchestrator_preflight import AwsCliClient, managed_type_summary, report, run_checks, wireguard_config, CheckFailure
 import kit_environments as ke
+
+REFERENCE = ke.reference()['id']
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import operator_stub
 import orchestrator_preflight as preflight
@@ -63,7 +65,7 @@ class PreflightTests(unittest.TestCase):
             run_id='12345', config_bytes=config_path.read_bytes(),
             lock_digests=chain_authorization_dispatch._lock_digests(KIT),
             profile=registered['profile'],
-            capabilities=chain_authorization_dispatch._capabilities(env, config), now=now)
+            capabilities=chain_authorization_dispatch._capabilities(env, config), public_applications=registered['public_applications'], now=now)
         actions = {'repository': config['github']['repository'], 'ref': 'refs/heads/main',
                    'sha': 'a' * 40, 'actor': 'operator', 'triggering_actor': 'operator'}
 
@@ -94,7 +96,7 @@ class PreflightTests(unittest.TestCase):
             run_id='12345', config_bytes=(KIT / 'sandbox-kit.config.json').read_bytes(),
             lock_digests=chain_authorization_dispatch._lock_digests(KIT),
             profile=registered['profile'],
-            capabilities=chain_authorization_dispatch._capabilities(env, config), now=now)
+            capabilities=chain_authorization_dispatch._capabilities(env, config), public_applications=registered['public_applications'], now=now)
         actions = {'repository': config['github']['repository'], 'ref': 'refs/heads/main',
                    'sha': 'a' * 40, 'actor': 'operator', 'triggering_actor': 'operator'}
         account = config['aws']['account_id']
@@ -200,8 +202,8 @@ class PreflightTests(unittest.TestCase):
                 wireguard_config(bad)
 
     def test_repository_inputs_run_without_aws_and_report_multiple_failures(self):
-        path, config = variant('sandboxkit', esignet={'captcha': True})
-        env = 'sandboxkit'
+        path, config = variant(REFERENCE, esignet={'captcha': True})
+        env = REFERENCE
         actions = {'repository': config['github']['repository'], 'ref': 'wrong'}
         secrets = {'KIT_WIREGUARD_CONFIG': 'secret-invalid', 'ESIGNET_CAPTCHA_SITE_KEY': 'secret-site'}
         result = report(env, config_path=path, actions=actions, secrets=secrets)
@@ -215,46 +217,46 @@ class PreflightTests(unittest.TestCase):
         self.assertNotIn('secret-site', json.dumps(result))
 
     def test_captcha_required_and_optional_pair(self):
-        path, config = variant('sandboxkit', esignet={'captcha': True})
+        path, config = variant(REFERENCE, esignet={'captcha': True})
         actions = {'repository': config['github']['repository'], 'ref': 'refs/heads/' + config['github'].get('branch', 'main')}
         values = {'KIT_WIREGUARD_CONFIG': WG, 'ESIGNET_CAPTCHA_SITE_KEY': 'site-key', 'ESIGNET_CAPTCHA_SECRET_KEY': 'secret-key'}
-        result = report('sandboxkit', config_path=path, actions=actions, secrets=values, aws=unavailable_aws)
+        result = report(REFERENCE, config_path=path, actions=actions, secrets=values, aws=unavailable_aws)
         for name in ('KIT_WIREGUARD_CONFIG', 'ESIGNET_CAPTCHA_SITE_KEY', 'ESIGNET_CAPTCHA_SECRET_KEY', 'captcha_pair'):
             self.assertEqual(result['checks'][name]['status'], 'passed')
         self.assertFalse(result['passed'])
-        result = report('sandboxkit', actions=actions, secrets={'KIT_WIREGUARD_CONFIG': WG}, aws=unavailable_aws)    # the shipped file: eSignet CAPTCHA off
+        result = report(REFERENCE, actions=actions, secrets={'KIT_WIREGUARD_CONFIG': WG}, aws=unavailable_aws)    # the shipped file: eSignet CAPTCHA off
         self.assertEqual(result['checks']['captcha_pair']['status'], 'passed')
         self.assertEqual(result['checks']['ESIGNET_CAPTCHA_SECRET_KEY']['status'], 'passed')
-        result = report('sandboxkit', config_path=path, actions=actions, secrets={'KIT_WIREGUARD_CONFIG': WG}, aws=unavailable_aws)
+        result = report(REFERENCE, config_path=path, actions=actions, secrets={'KIT_WIREGUARD_CONFIG': WG}, aws=unavailable_aws)
         self.assertEqual(result['checks']['ESIGNET_CAPTCHA_SITE_KEY']['status'], 'failed')
         self.assertEqual(result['checks']['ESIGNET_CAPTCHA_SECRET_KEY']['status'], 'failed')
 
     def test_mosip_captcha_is_off_by_default_so_no_key_is_needed_and_none_is_read(self):
         config = json.loads((KIT / 'sandbox-kit.config.json').read_text())
-        raw = config['environments']['sandboxkit']
+        raw = config['environments'][REFERENCE]
         self.assertEqual((raw['mosip_captcha'], raw['optional_groups'], raw['esignet']), (False, {'esignet': False}, {'captcha': False}))
         actions = {'repository': config['github']['repository'], 'ref': 'refs/heads/' + config['github'].get('branch', 'main')}
         names = ('MOSIP_CAPTCHA_SITE_KEY', 'MOSIP_CAPTCHA_SECRET_KEY', 'ESIGNET_CAPTCHA_SITE_KEY', 'ESIGNET_CAPTCHA_SECRET_KEY', 'captcha_pair')
-        result = report('sandboxkit', actions=actions, secrets={'KIT_WIREGUARD_CONFIG': WG}, aws=unavailable_aws)
+        result = report(REFERENCE, actions=actions, secrets={'KIT_WIREGUARD_CONFIG': WG}, aws=unavailable_aws)
         self.assertEqual([result['checks'][n]['status'] for n in names], ['passed'] * 5)
         self.assertNotIn('MOSIP_CAPTCHA', json.dumps(result.get('missing_inputs', [])))
         given = {'KIT_WIREGUARD_CONFIG': WG, 'MOSIP_CAPTCHA_SITE_KEY': 'site-value', 'MOSIP_CAPTCHA_SECRET_KEY': 'secret-value'}
-        result = report('sandboxkit', actions=actions, secrets=given, aws=unavailable_aws)       # a supplied key is neither required nor echoed
+        result = report(REFERENCE, actions=actions, secrets=given, aws=unavailable_aws)       # a supplied key is neither required nor echoed
         self.assertNotIn('secret-value', json.dumps(result))
 
     def test_mosip_captcha_on_is_refused_by_name_until_the_owner_pair_is_supplied(self):
-        path, config = variant('sandboxkit', mosip_captcha=True)
+        path, config = variant(REFERENCE, mosip_captcha=True)
         actions = {'repository': config['github']['repository'], 'ref': 'refs/heads/' + config['github'].get('branch', 'main')}
         names = ('MOSIP_CAPTCHA_SITE_KEY', 'MOSIP_CAPTCHA_SECRET_KEY')
-        result = report('sandboxkit', config_path=path, actions=actions, secrets={'KIT_WIREGUARD_CONFIG': WG}, aws=unavailable_aws)
+        result = report(REFERENCE, config_path=path, actions=actions, secrets={'KIT_WIREGUARD_CONFIG': WG}, aws=unavailable_aws)
         self.assertEqual([result['checks'][n]['status'] for n in names], ['failed', 'failed'])
         self.assertEqual({m['name'] for m in result['missing_inputs']} & set(names), set(names))
         given = {'KIT_WIREGUARD_CONFIG': WG, 'MOSIP_CAPTCHA_SITE_KEY': 'site-value', 'MOSIP_CAPTCHA_SECRET_KEY': 'secret-value'}
-        result = report('sandboxkit', config_path=path, actions=actions, secrets=given, aws=unavailable_aws)
+        result = report(REFERENCE, config_path=path, actions=actions, secrets=given, aws=unavailable_aws)
         self.assertEqual([result['checks'][n]['status'] for n in names], ['passed', 'passed'])
         self.assertNotIn('secret-value', json.dumps(result))
         given['MOSIP_CAPTCHA_SECRET_KEY'] = ' padded '
-        result = report('sandboxkit', config_path=path, actions=actions, secrets=given, aws=unavailable_aws)
+        result = report(REFERENCE, config_path=path, actions=actions, secrets=given, aws=unavailable_aws)
         self.assertEqual(result['checks']['MOSIP_CAPTCHA_SECRET_KEY']['status'], 'failed')
         self.assertEqual(result['checks']['MOSIP_CAPTCHA_SITE_KEY']['status'], 'passed')
 
@@ -265,7 +267,7 @@ class PreflightTests(unittest.TestCase):
         config['environments']['hackathon-small']['mosip_captcha'] = 'yes'
         self.assertTrue(any('mosip_captcha is a boolean' in p for p in ke.check(config)))
         config = json.loads((KIT / 'sandbox-kit.config.json').read_text())
-        config['environments']['sandboxkit']['optional_groups'] = {'esignet': True}
+        config['environments'][REFERENCE]['optional_groups'] = {'esignet': True}
         self.assertTrue(any('optional_groups' in p for p in ke.check(config)))            # the reference chain never runs eSignet
 
     def test_esignet_opt_in_requires_captcha_pair_for_hackathon(self):

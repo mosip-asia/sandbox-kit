@@ -18,6 +18,7 @@ import operator_stub
 import chain_authorization_dispatch as dispatch
 import kit_environments as ke
 
+RDI = ke.reference()['id']
 
 NOW = dt.datetime(2026, 11, 16, 12, 0, tzinfo=dt.timezone.utc)
 
@@ -31,10 +32,30 @@ def build(env, lifecycle):
         repository=config['github']['repository'], ref='refs/heads/main',
         commit='c' * 40, run_id='123456789', config_bytes=b'{}',
         lock_digests=locks, profile=registered['profile'],
-        capabilities=dispatch._capabilities(env, config), now=NOW)
+        capabilities=dispatch._capabilities(env, config), now=NOW,
+        public_applications=registered['public_applications'])
 
 
 class ChainAuthorizationDispatchTests(unittest.TestCase):
+    def test_smoke_authorization_only_grants_public_entry_stages(self):
+        smoke = build(RDI, dispatch.SMOKE_SCOPE)
+        self.assertEqual(smoke['stages'], {'public-entry': ['cleanup', 'deploy', 'plan']})
+        self.assertEqual(smoke['environments'][RDI]['capabilities'], [])
+        with self.assertRaisesRegex(ValueError, 'opted-in RDI'):
+            build('hackathon-small', dispatch.SMOKE_SCOPE)
+
+    def test_public_entry_scope_is_authorized_only_for_the_two_registered_apps(self):
+        exact = dispatch._profile_stages({'completion_mode': 'retain',
+                                          'public_applications': ['register-id', 'iam']}, 'rdi-reference')
+        self.assertEqual(exact['public-entry'], ['cleanup', 'deploy', 'plan'])
+        for applications in ([], ['register-id'], ['register-id', 'iam', 'admin']):
+            stages = dispatch._profile_stages({'completion_mode': 'retain',
+                                               'public_applications': applications}, 'rdi-reference')
+            self.assertNotIn('public-entry', stages)
+        reversed_apps = dispatch._profile_stages({'completion_mode': 'retain',
+                                                  'public_applications': ['iam', 'register-id']}, 'rdi-reference')
+        self.assertEqual(reversed_apps['public-entry'], ['cleanup', 'deploy', 'plan'])
+
     def test_browser_dispatch_persists_only_after_authenticated_actor_check(self):
         config = ke.load()
         actor_id = operator_stub.OPERATOR
@@ -63,15 +84,15 @@ class ChainAuthorizationDispatchTests(unittest.TestCase):
                                          environment_vars=values, now=NOW)
                 first = dict(recorded)
                 # The reference profile is wired into the browser flow: its dispatch is authenticated and persisted like any other.
-                reference = dispatch.persist('sandboxkit', 'deploy-and-verify', environment_vars=values, now=NOW)
-                self.assertEqual(recorded['authorization']['environments'].keys(), {'sandboxkit'})
-                self.assertEqual(recorded['authorization']['environments']['sandboxkit']['profile'], 'rdi-reference')
+                reference = dispatch.persist(RDI, 'deploy-and-verify', environment_vars=values, now=NOW)
+                self.assertEqual(recorded['authorization']['environments'].keys(), {RDI})
+                self.assertEqual(recorded['authorization']['environments'][RDI]['profile'], 'rdi-reference')
                 self.assertEqual(reference['authorization_id'], 'chain-123456789')
                 # A profile that is ever listed as unsupported is still refused before anything is stored or any AWS call.
                 recorded.clear()
                 with patch.object(dispatch, 'BROWSER_FLOW_UNSUPPORTED', {'rdi-reference': 'not wired'}):
                     with self.assertRaises(dispatch.DispatchFailure) as refused:
-                        dispatch.persist('sandboxkit', 'deploy-and-verify', environment_vars=values, now=NOW)
+                        dispatch.persist(RDI, 'deploy-and-verify', environment_vars=values, now=NOW)
                 self.assertIn('profile_not_supported_by_browser_flow', str(refused.exception))
                 self.assertEqual(recorded, {})
                 recorded.update(first)
@@ -82,11 +103,13 @@ class ChainAuthorizationDispatchTests(unittest.TestCase):
         self.assertEqual(recorded['authorization']['completion_mode'], 'retain')
 
     def test_retain_scope_matches_profile_sequence_and_has_journey(self):
-        auth = build('sandboxkit', 'deploy-and-verify')
+        auth = build(RDI, 'deploy-and-verify')
         self.assertEqual(auth['completion_mode'], 'retain')
-        self.assertEqual(set(auth['environments']), {'sandboxkit'})
+        self.assertEqual(set(auth['environments']), {RDI})
         self.assertEqual(set(auth['stages']),
-                         {'capacity', 'hosts', 'observation', 'rancher', 'platform', 'mosip', 'verify', 'vpn-journey'})
+                         {'capacity', 'public-entry', 'hosts', 'observation', 'rancher', 'platform', 'mosip', 'verify', 'vpn-journey'})
+        self.assertEqual(auth['stages']['public-entry'], ['cleanup', 'deploy', 'plan'])
+        self.assertEqual(auth['environments'][RDI]['profile'], 'rdi-reference')
         self.assertIn('journey', auth['stages']['verify'])
         self.assertNotIn('teardown', auth['stages'])
         request = {key: value for key, value in auth.items()
@@ -97,7 +120,7 @@ class ChainAuthorizationDispatchTests(unittest.TestCase):
         chain_authorization.validate(auth, request, context, NOW)
 
     def test_rancher_may_be_planned_but_still_has_no_other_new_action_and_selection_is_unchanged(self):
-        reference = build('sandboxkit', 'deploy-and-verify')
+        reference = build(RDI, 'deploy-and-verify')
         self.assertEqual(reference['stages']['rancher'], ['deploy', 'plan', 'recover'])
         self.assertEqual(reference['stages']['observation'], ['deploy', 'plan', 'recover'])
         selection = build('hackathon-small', 'deploy-and-verify')
@@ -128,7 +151,7 @@ class ChainAuthorizationDispatchTests(unittest.TestCase):
         self.assertEqual(auth['stages']['esignet-journey'], ['journey'])
 
     def test_expiry_and_source_digests_are_bound(self):
-        auth = build('sandboxkit', 'deploy-and-verify')
+        auth = build(RDI, 'deploy-and-verify')
         self.assertEqual(auth['expires_at'], '2026-11-19T12:00:00Z')
         self.assertEqual(auth['config_sha256'], hashlib.sha256(b'{}').hexdigest())
         self.assertEqual(auth['lock_sha256'], {'upstream_lock': 'a' * 64,
@@ -137,14 +160,15 @@ class ChainAuthorizationDispatchTests(unittest.TestCase):
     def test_persisted_record_must_match_run_config_and_lifecycle_scope(self):
         config = ke.load()
         config_path = KIT / 'sandbox-kit.config.json'
-        env = 'sandboxkit'
+        env = RDI
         registered = ke.environment(env, config)
         auth = dispatch.build_authorization(
             environment=env, lifecycle_scope='deploy-and-verify', actor='operator',
             repository=config['github']['repository'], ref='refs/heads/main', commit='c' * 40,
             run_id='123456789', config_bytes=config_path.read_bytes(),
             lock_digests=dispatch._lock_digests(KIT), profile=registered['profile'],
-            capabilities=dispatch._capabilities(env, config), now=NOW)
+            capabilities=dispatch._capabilities(env, config),
+            public_applications=registered['public_applications'], now=NOW)
         actions = {'repository': config['github']['repository'], 'ref': 'refs/heads/main',
                    'sha': 'c' * 40, 'actor': 'operator', 'triggering_actor': 'operator'}
         self.assertTrue(dispatch.validate_current_scope(
@@ -162,7 +186,7 @@ class ChainAuthorizationDispatchTests(unittest.TestCase):
                 run_id='123456789', config=config, config_path=config_path, now=NOW)
 
     def test_invalid_scope_and_run_identity_are_refused(self):
-        base = dict(environment='sandboxkit', actor='operator', repository='org/repo',
+        base = dict(environment=RDI, actor='operator', repository='org/repo',
                     ref='refs/heads/main', commit='c' * 40, config_bytes=b'{}',
                     lock_digests={'upstream_lock': 'a' * 64}, profile='rdi-reference',
                     capabilities=[], now=NOW)
@@ -176,7 +200,7 @@ class ChainAuthorizationDispatchTests(unittest.TestCase):
         class S3:
             def get_bucket_encryption(self, **kwargs):
                 return {'ServerSideEncryptionConfiguration': {'Rules': [{'ApplyServerSideEncryptionByDefault': {
-                    'KMSMasterKeyID': 'arn:aws:kms:ap-south-1:%s:key/abc' % ke.operation_scope('sandboxkit', ke.load())['account']}}]}}
+                    'KMSMasterKeyID': 'arn:aws:kms:ap-south-1:%s:key/abc' % ke.operation_scope(RDI, ke.load())['account']}}]}}
 
         def fake_read(*args, region):
             seen.append(region)
@@ -189,7 +213,7 @@ class ChainAuthorizationDispatchTests(unittest.TestCase):
         config = ke.load()
         with patch.object(dispatch.protected_store_verifier, 'verify', verify), \
                 patch.object(dispatch, 'aws_read', fake_read):
-            store = dispatch.authorization_store('sandboxkit', config, s3=S3())
+            store = dispatch.authorization_store(RDI, config, s3=S3())
             self.assertTrue(store.storage_protection_verifier())
         self.assertEqual(seen, [config['aws']['region']])
 
@@ -223,13 +247,13 @@ class TemporaryHandoffLineageGuard(unittest.TestCase):
                 return failure.phase, created
 
     def test_a_normal_reference_dispatch_is_refused_while_the_entry_exists(self):
-        self.assertEqual(self.persist('sandboxkit'), ('temporary_handoff_lineage_present', []))
+        self.assertEqual(self.persist(RDI), ('temporary_handoff_lineage_present', []))
 
     def test_the_development_continuation_may_run_with_it(self):
-        self.assertEqual(self.persist('sandboxkit', {'KIT_DEV_RECOVERY_LIMIT': '15'}), ('persisted', ['chain-123456789']))
+        self.assertEqual(self.persist(RDI, {'KIT_DEV_RECOVERY_LIMIT': '15'}), ('persisted', ['chain-123456789']))
 
     def test_a_normal_dispatch_is_allowed_once_the_entry_is_gone(self):
-        self.assertEqual(self.persist('sandboxkit', lineage=()), ('persisted', ['chain-123456789']))
+        self.assertEqual(self.persist(RDI, lineage=()), ('persisted', ['chain-123456789']))
 
     def test_hackathon_is_not_blocked_by_an_entry_that_is_inert_for_it(self):
         self.assertEqual(self.persist('hackathon-small'), ('persisted', ['chain-123456789']))

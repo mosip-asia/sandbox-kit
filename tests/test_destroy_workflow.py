@@ -40,9 +40,9 @@ class Graph(unittest.TestCase):
         self.assertEqual({job for job, result in results.items() if result != 'skipped'}, set(JOBS) | {'resolve_profile'})
 
     def test_the_interrupted_chain_teardown_uses_the_same_jobs_after_its_own_checkpoint(self):
-        results = self.run_graph(operation='teardown-interrupted-chain', teardown='', release='')
-        self.assertEqual({job for job, result in results.items() if result != 'skipped'}, {'resume_checkpoint', 'resume_verify', 'resolve_profile'} | set(JOBS) - {'destroy_check'})
-        failed = self.run_graph(operation='teardown-interrupted-chain', teardown='', release='', fail='end_teardown_apply')
+        results = self.run_graph(operation='teardown-interrupted-chain')
+        self.assertEqual({job for job, result in results.items() if result != 'skipped'}, {'resume_checkpoint', 'resume_verify', 'resolve_profile'} | set(JOBS))
+        failed = self.run_graph(operation='teardown-interrupted-chain', fail='end_teardown_apply')
         self.assertEqual((failed['end_inventory'], failed['end_release']), ('success', 'skipped'))
 
     def test_other_operations_reach_no_teardown_of_an_existing_chain(self):
@@ -115,7 +115,7 @@ class Graph(unittest.TestCase):
 
     def test_operations_on_an_existing_deployment_take_turns_and_no_other_run_waits(self):
         group = self.workflow['concurrency']['group']
-        self.assertEqual(group, "${{ contains(fromJSON('[\"destroy\",\"teardown-interrupted-chain\",\"pause\",\"resume\",\"verify\"]'), inputs.operation) && format('sandbox-kit-deployment-{0}', github.repository) || format('sandbox-kit-run-{0}', github.run_id) }}")
+        self.assertEqual(group, "${{ contains(fromJSON('[\"destroy\",\"teardown-interrupted-chain\",\"pause\",\"resume\",\"verify\",\"publish-public-entry\",\"unpublish-public-entry\"]'), inputs.operation) && format('sandbox-kit-deployment-{0}', github.repository) || format('sandbox-kit-run-{0}', github.run_id) }}")
         self.assertIs(self.workflow['concurrency']['cancel-in-progress'], False)
 
     def test_no_generated_workflow_carries_a_destroy_or_shared_teardown_job(self):

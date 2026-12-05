@@ -9,6 +9,9 @@ from unittest.mock import patch
 KIT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(KIT/'scripts/operations'))
 from rancher_integration import reconcile_import, HOST
+import kit_environments as ke
+
+REFERENCE = ke.reference()['id']
 
 
 class Response:
@@ -21,7 +24,7 @@ class HTTP:
     def __init__(self, manifest, active=True): self.manifest = manifest; self.active = active
     def get(self, url, **kwargs):
         if '/v3/import/' in url: return Response(self.manifest)
-        return Response({'id':'c-fixture','name':'sandboxkit','state':'active' if self.active else 'pending'})
+        return Response({'id':'c-fixture','name':REFERENCE,'state':'active' if self.active else 'pending'})
 
 
 class RancherImport(unittest.TestCase):
@@ -30,7 +33,7 @@ class RancherImport(unittest.TestCase):
                     'spec':{'template':{'metadata':{},'spec':{'containers':[{'name':'agent','image':'docker.io/rancher/rancher-agent:v2.8.3'}]}}}}]
         digest = 'sha256:'+'1'*64
         lock = {'reference_image_manifests':[{'image':'docker.io/rancher/rancher-agent:v2.8.3','registry':'docker.io','repository':'rancher/rancher-agent','status':'manifest_resolved','linux_amd64_digest':digest}], 'foundation_vendor_image_manifests':[]}
-        registration = {'cluster_id':'c-fixture','cluster_name':'sandboxkit','import_url':HOST+'/v3/import/fixture.yaml','manifest_sha256':hashlib.sha256(json.dumps(objects).encode()).hexdigest()}
+        registration = {'cluster_id':'c-fixture','cluster_name':REFERENCE,'import_url':HOST+'/v3/import/fixture.yaml','manifest_sha256':hashlib.sha256(json.dumps(objects).encode()).hexdigest()}
         return objects, lock, registration
 
     def test_initial_import_pins_images_then_requires_rollout_and_active_cluster(self):

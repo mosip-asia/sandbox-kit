@@ -1,13 +1,41 @@
 """Selection host templates stay bound to the one-node, one-support layout."""
 from pathlib import Path
+import hashlib
+import json
 import sys
+import tempfile
 import unittest
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts/operations'))
 from profile_host import nginx_configuration, rke2_configuration
+import profile_host
 
 
 class ProfileHost(unittest.TestCase):
+    def test_public_route_helper_must_match_reviewed_digest(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            manifest = root / 'source-manifest.json'
+            manifest.write_bytes(b'test templates')
+            lock = root / 'lock.json'
+            lock.write_text(json.dumps({'reference_host_bootstrap': {'source_manifest_sha256': hashlib.sha256(manifest.read_bytes()).hexdigest()}}))
+            config = root / 'config.json'
+            config.write_text(json.dumps({'public_applications': ['register-id']}))
+            args = ['profile_host.py', '--kind', 'nginx', '--configuration', str(config), '--lock', str(lock),
+                    '--lock-sha256', hashlib.sha256(lock.read_bytes()).hexdigest(),
+                    '--helper-sha256', profile_host.sha(profile_host.__file__),
+                    '--reference-helper-sha256', profile_host.sha(profile_host.reference_host.__file__), '--source-directory', str(root)]
+            with patch.object(sys, 'argv', args), patch.object(profile_host, 'nginx_configuration'), patch.object(profile_host.reference_host, 'SOURCE'):
+                with self.assertRaisesRegex(ValueError, 'Public route helper differs'):
+                    profile_host.main()
+            with patch.object(sys, 'argv', args + ['--public-routes-sha256', '0' * 64]), patch.object(profile_host, 'nginx_configuration'), patch.object(profile_host.reference_host, 'SOURCE'):
+                with self.assertRaisesRegex(ValueError, 'Public route helper differs'):
+                    profile_host.main()
+            routes = Path(profile_host.reference_host.__file__).with_name('public_access_routes.py')
+            with patch.object(sys, 'argv', args + ['--public-routes-sha256', profile_host.sha(routes)]), patch.object(profile_host, 'nginx_configuration'), patch.object(profile_host.reference_host, 'SOURCE'):
+                profile_host.main()
+
     def test_pinned_templates_use_only_selected_environment(self):
         node = {'account': '999900001111', 'region': 'ap-south-1', 'instance_id': 'i-' + '1'*17,
                 'private_ip': '10.30.1.1', 'environment': 'hackathon-small', 'cluster': 'main',

@@ -14,6 +14,8 @@ run-name: Orchestrator | ${{ inputs.operation }} | ${{ inputs.profile }}
           - verify
           - pause
           - resume
+          - publish-public-entry
+          - unpublish-public-entry
           - destroy
       profile:
         description: Select the deployment profile.
@@ -35,7 +37,7 @@ permissions:
 # The operations that act on an existing deployment take turns. Every other run has its own group, so a duplicate `start` is not queued behind the first: it runs and is
 # refused by ownership, as before. Ownership, the environment guard, conditional state writes, single-use claims and destroy's live-run check protect mutation.
 concurrency:
-  group: ${{ contains(fromJSON('["destroy","teardown-interrupted-chain","pause","resume","verify"]'), inputs.operation) && format('sandbox-kit-deployment-{0}', github.repository) || format('sandbox-kit-run-{0}', github.run_id) }}
+  group: ${{ contains(fromJSON('["destroy","teardown-interrupted-chain","pause","resume","verify","publish-public-entry","unpublish-public-entry"]'), inputs.operation) && format('sandbox-kit-deployment-{0}', github.repository) || format('sandbox-kit-run-{0}', github.run_id) }}
   cancel-in-progress: false
 
 jobs:
@@ -106,6 +108,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 scripts/operations/deployment_lifecycle.py status --environment "$KIT_ENVIRONMENT"
+      - name: Read the public entry state (published, closed, absent or partial)
+        if: always() && steps.scope.outcome == 'success'
+        continue-on-error: true
+        run: |
+          python3 -m pip install --quiet 'boto3==1.35.99'
+          python3 scripts/operations/public_entry_status.py
   cancel:
     needs: [resolve_profile]
     if: (inputs.operation == 'cancel') && needs.resolve_profile.result == 'success'
@@ -227,6 +235,7 @@ jobs:
       authorization_id: ${{ steps.authorize.outputs.authorization_id }}
       esignet_enabled: ${{ steps.capability.outputs.esignet_enabled }}
       reference: ${{ steps.capability.outputs.reference }}
+      public_entry_enabled: ${{ steps.capability.outputs.public_entry_enabled }}
     env:
       KIT_ENVIRONMENT: ${{ needs.resolve_profile.outputs.environment }}
       KIT_LIFECYCLE_SCOPE: ${{ 'rehearsal-and-teardown' }}
@@ -286,6 +295,9 @@ jobs:
           with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as output:
               output.write('esignet_enabled=' + str(enabled).lower() + '\n')
               output.write('reference=' + str(env['profile'] == 'rdi-reference').lower() + '\n')
+              # The two-application selection is the only one the public entry supports (registered config, checked again by the chain).
+              public = env['profile'] == 'rdi-reference' and set(ke.selected_public_applications(os.environ['KIT_ENVIRONMENT'], config)) == {'register-id', 'iam'}
+              output.write('public_entry_enabled=' + str(public).lower() + '\n')
           PY
       - name: Mark the run summary when sensitive debug logging is enabled
         run: python3 scripts/operations/debug_logging_notice.py
@@ -997,6 +1009,85 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
           if [[ "$KIT_JOURNEY" != success ]]; then echo "::warning title=Retained, not fully verified::The browser journey did not pass; the environment is still running."; fi
 
+  register_app:
+    # RDI only: installs the pinned register-id when it is absent, so no follow-up run is needed and a chosen image is never replaced.
+    if: ${{ !cancelled() && inputs.operation == 'deploy' && inputs.profile == 'rdi-reference' && needs.keep_deployment.result == 'success' && needs.resolve_profile.result == 'success' }}
+    needs: [start, keep_deployment, resolve_profile]
+    uses: ./.github/workflows/sandbox-kit-app-update.yml
+    with:
+      operation: deploy
+      environment: ${{ needs.resolve_profile.outputs.environment }}
+      chain_id: ${{ needs.start.outputs.chain_id }}
+      if_absent: true
+    secrets: inherit
+
+  public_entry_publish:
+    # `deploy` only, after the verified deployment was kept. Nothing in the teardown path depends on this job, so its failure can never
+    # start a teardown: if a publish attempt fails, the chain itself removes the whole entry and the verified deployment stays. Run
+    # `publish-public-entry` to retry, or `unpublish-public-entry` to remove it by hand.
+    if: ${{ (!cancelled() && inputs.operation == 'deploy' && needs.keep_deployment.result == 'success' && needs.register_app.result == 'success' && needs.authorize_start.outputs.public_entry_enabled == 'true') && needs.resolve_profile.result == 'success' }}
+    needs: [authorize_start, start, capacity_review, hosts_review, keep_deployment, register_app, resolve_profile]
+    uses: ./.github/workflows/sandbox-kit-reference-stages.yml
+    with:
+      environment: ${{ needs.resolve_profile.outputs.environment }}
+      action: chain
+      stage: public-entry
+      execute: true
+      review_sha256: ${{ needs.capacity_review.outputs.review_sha256 }}
+      recipe: public-entry-publish
+      final_action: publish-public-entry
+      authorization: ${{ needs.start.outputs.chain_id }}
+      chain_id: ${{ needs.start.outputs.chain_id }}
+      capacity_attempt: ${{ needs.capacity_review.outputs.attempt }}
+      hosts_attempt: ${{ needs.hosts_review.outputs.attempt }}
+    secrets: inherit
+
+  public_entry_public_probe:
+    if: ${{ !cancelled() && needs.public_entry_publish.result == 'success' && needs.resolve_profile.result == 'success' }}
+    needs: [public_entry_publish, resolve_profile]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      KIT_ENVIRONMENT: ${{ needs.resolve_profile.outputs.environment }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: ./.github/actions/verify-authorized-actor
+      - name: Install WireGuard inspection tools
+        run: sudo apt-get update -qq && sudo apt-get install -y wireguard-tools
+      - name: Probe the public entry without connecting the VPN
+        run: python3 scripts/operations/public_entry_probe.py
+
+  public_entry_private_probe:
+    if: ${{ !cancelled() && needs.public_entry_public_probe.result == 'success' && needs.resolve_profile.result == 'success' }}
+    needs: [start, mosip_final, public_entry_public_probe, resolve_profile]
+    uses: ./.github/workflows/sandbox-kit-chain-small-vpn-journey.yml
+    with:
+      environment: ${{ needs.resolve_profile.outputs.environment }}
+      chain_id: ${{ needs.start.outputs.chain_id }}
+      review_sha256: ${{ needs.mosip_final.outputs.review_sha256 }}
+      public_entry_probe: true
+    secrets: inherit
+
+  public_entry_probe_cleanup:
+    if: ${{ always() && (needs.public_entry_public_probe.result == 'failure' || needs.public_entry_public_probe.result == 'cancelled' || needs.public_entry_private_probe.result == 'failure' || needs.public_entry_private_probe.result == 'cancelled') && needs.resolve_profile.result == 'success' }}
+    needs: [start, capacity_review, public_entry_public_probe, public_entry_private_probe, resolve_profile]
+    uses: ./.github/workflows/sandbox-kit-reference-stages.yml
+    with:
+      environment: ${{ needs.resolve_profile.outputs.environment }}
+      action: chain
+      stage: public-entry
+      execute: true
+      review_sha256: ${{ needs.capacity_review.outputs.review_sha256 }}
+      recipe: public-entry-remove
+      final_action: remove-public-entry
+      authorization: ${{ needs.start.outputs.chain_id }}
+      chain_id: ${{ needs.start.outputs.chain_id }}
+      capacity_attempt: ${{ needs.capacity_review.outputs.attempt }}
+    secrets: inherit
+
   teardown_review:
     if: (always() && needs.capacity_plan.result == 'success' && needs.start.result == 'success' && needs.keep_deployment.result != 'success' && (inputs.operation != 'deploy' || github.run_attempt == '1')) && needs.resolve_profile.result == 'success'
     needs: [start, capacity_review, capacity_plan, capacity_apply, hosts_review, hosts_deploy, hosts_inspect, net_diag_hosts, obs_review, obs_plan, obs_apply, ranch_review, ranch_plan, ranch_apply, net_diag_platform, net_diag_mosip, routing_diag, platform_review, platform_plan, platform_apply, mosip_review, mosip_plan, mosip_apply, mosip_review_r1, mosip_plan_r1, mosip_apply_r1, mosip_review_r2, mosip_plan_r2, mosip_apply_r2, mosip_review_r3, mosip_plan_r3, mosip_apply_r3, mosip_review_r4, mosip_plan_r4, mosip_apply_r4, mosip_final, verify, pause_review, pause_plan, pause_apply, resume_review, resume_plan, resume_apply, vpn_journey, keep_deployment, resolve_profile]
@@ -1060,7 +1151,7 @@ jobs:
     # recorded in its summary. It builds the sanitized chain evidence record from the needs context, the jobs API and the
     # protected store (scripts/operations/chain_evidence.py): the detail goes to the protected store, only a bounded summary here.
     if: (always() && needs.start.result == 'success') && needs.resolve_profile.result == 'success'
-    needs: [start, artifact_prepare, capacity_review, capacity_plan, capacity_apply, hosts_review, hosts_deploy, hosts_inspect, net_diag_hosts, obs_review, obs_plan, obs_apply, ranch_review, ranch_plan, ranch_apply, net_diag_platform, net_diag_mosip, routing_diag, platform_review, platform_plan, platform_apply, mosip_review, mosip_plan, mosip_apply, mosip_review_r1, mosip_plan_r1, mosip_apply_r1, mosip_review_r2, mosip_plan_r2, mosip_apply_r2, mosip_review_r3, mosip_plan_r3, mosip_apply_r3, mosip_review_r4, mosip_plan_r4, mosip_apply_r4, mosip_final, verify, pause_review, pause_plan, pause_apply, resume_review, resume_plan, resume_apply, vpn_journey, teardown_review, teardown_plan, teardown_apply, inventory, abandon, resolve_profile]
+    needs: [start, artifact_prepare, tls_prepare, capacity_review, capacity_plan, capacity_apply, hosts_review, hosts_deploy, hosts_inspect, net_diag_hosts, obs_review, obs_plan, obs_apply, ranch_review, ranch_plan, ranch_apply, net_diag_platform, net_diag_mosip, routing_diag, platform_review, platform_plan, platform_apply, mosip_review, mosip_plan, mosip_apply, mosip_review_r1, mosip_plan_r1, mosip_apply_r1, mosip_review_r2, mosip_plan_r2, mosip_apply_r2, mosip_review_r3, mosip_plan_r3, mosip_apply_r3, mosip_review_r4, mosip_plan_r4, mosip_apply_r4, mosip_final, verify, pause_review, pause_plan, pause_apply, resume_review, resume_plan, resume_apply, vpn_journey, register_app, public_entry_publish, public_entry_public_probe, public_entry_private_probe, public_entry_probe_cleanup, teardown_review, teardown_plan, teardown_apply, inventory, abandon, resolve_profile]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     continue-on-error: true
@@ -1204,9 +1295,27 @@ jobs:
     secrets: inherit
 
   # The one teardown of an existing chain, for both operations that end one: `teardown-interrupted-chain` (after its checkpoint) and `destroy` (after its check).
+  end_public_entry_remove:
+    if: ${{ always() && (inputs.operation != 'destroy' || !cancelled()) && (inputs.operation == 'destroy' || inputs.operation == 'teardown-interrupted-chain') && needs.destroy_check.result == 'success' && needs.destroy_check.outputs.teardown == 'true' && needs.destroy_check.outputs.public_entry_enabled == 'true' && needs.resolve_profile.result == 'success' }}
+    needs: [destroy_check, resolve_profile]
+    uses: ./.github/workflows/sandbox-kit-reference-stages.yml
+    with:
+      environment: ${{ needs.resolve_profile.outputs.environment }}
+      action: chain
+      stage: public-entry
+      execute: true
+      review_sha256: ${{ needs.destroy_check.outputs.bundle_sha256 }}
+      recipe: public-entry-remove
+      final_action: remove-public-entry
+      authorization: ${{ needs.destroy_check.outputs.chain_id }}
+      chain_id: ${{ needs.destroy_check.outputs.chain_id }}
+      capacity_attempt: ${{ needs.destroy_check.outputs.capacity_attempt }}
+      operation_authorization_id: ${{ needs.destroy_check.outputs.authorization_id }}
+    secrets: inherit
+
   end_teardown_review:
-    if: (always() && (inputs.operation != 'destroy' || !cancelled()) && ((inputs.operation == 'teardown-interrupted-chain' && needs.resume_checkpoint.result == 'success') || (inputs.operation == 'destroy' && needs.destroy_check.result == 'success' && needs.destroy_check.outputs.teardown == 'true'))) && needs.resolve_profile.result == 'success'
-    needs: [resume_checkpoint, resume_verify, destroy_check, resolve_profile]
+    if: ${{ always() && (inputs.operation != 'destroy' || !cancelled()) && (inputs.operation == 'destroy' || inputs.operation == 'teardown-interrupted-chain') && needs.destroy_check.result == 'success' && needs.destroy_check.outputs.teardown == 'true' && (inputs.operation != 'teardown-interrupted-chain' || needs.resume_checkpoint.result == 'success') && (needs.destroy_check.outputs.public_entry_enabled != 'true' || needs.end_public_entry_remove.result == 'success') && needs.resolve_profile.result == 'success' }}
+    needs: [resume_checkpoint, resume_verify, destroy_check, end_public_entry_remove, resolve_profile]
     uses: ./.github/workflows/sandbox-kit-chain-teardown-review.yml
     with:
       environment: ${{ needs.resolve_profile.outputs.environment }}
@@ -1259,8 +1368,8 @@ jobs:
 
   # Destroy the repository's one deployment: any authorized operator, at any time, under this run's own teardown-only authorization (deployment_lifecycle).
   destroy_check:
-    needs: [resolve_profile]
-    if: (inputs.operation == 'destroy') && needs.resolve_profile.result == 'success'
+    needs: [resume_checkpoint, resolve_profile]
+    if: ${{ always() && (inputs.operation != 'destroy' || !cancelled()) && needs.resolve_profile.result == 'success' && (inputs.operation == 'destroy' || (inputs.operation == 'teardown-interrupted-chain' && needs.resume_checkpoint.result == 'success')) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
@@ -1271,6 +1380,8 @@ jobs:
       chain_id: ${{ steps.check.outputs.chain_id }}
       authorization_id: ${{ steps.check.outputs.authorization_id }}
       bundle_sha256: ${{ steps.check.outputs.bundle_sha256 }}
+      capacity_attempt: ${{ steps.check.outputs.capacity_attempt }}
+      public_entry_enabled: ${{ steps.check.outputs.public_entry_enabled }}
       teardown: ${{ steps.check.outputs.teardown }}
       release: ${{ steps.check.outputs.release }}
     env:
@@ -1312,12 +1423,18 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 scripts/operations/deployment_lifecycle.py destroy-check --environment "$KIT_ENVIRONMENT" --confirm "$KIT_CONFIRM"
+      - name: Bind interrupted teardown to the checked chain
+        if: inputs.operation == 'teardown-interrupted-chain'
+        env:
+          CHECKED_CHAIN: ${{ steps.check.outputs.chain_id }}
+          REQUESTED_CHAIN: ${{ '' }}
+        run: test -n "$CHECKED_CHAIN" && test "$CHECKED_CHAIN" = "$REQUESTED_CHAIN"
 
   # pause, resume and verify of the existing deployment, in the existing lifecycle review, plan, apply and verification workflows (deployment_lifecycle.operation_check).
   # None of these jobs can tear anything down.
   op_check:
     needs: [resolve_profile]
-    if: (inputs.operation == 'pause' || inputs.operation == 'resume' || inputs.operation == 'verify') && needs.resolve_profile.result == 'success'
+    if: (inputs.operation == 'pause' || inputs.operation == 'resume' || inputs.operation == 'verify' || inputs.operation == 'publish-public-entry' || inputs.operation == 'unpublish-public-entry') && needs.resolve_profile.result == 'success'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
@@ -1330,6 +1447,10 @@ jobs:
       mosip_attempt: ${{ steps.check.outputs.mosip_attempt }}
       mosip_review_sha256: ${{ steps.check.outputs.mosip_review_sha256 }}
       mosip_bundle_sha256: ${{ steps.check.outputs.mosip_bundle_sha256 }}
+      capacity_review_sha256: ${{ steps.check.outputs.capacity_review_sha256 }}
+      capacity_attempt: ${{ steps.check.outputs.capacity_attempt }}
+      hosts_attempt: ${{ steps.check.outputs.hosts_attempt }}
+      public_entry_enabled: ${{ steps.check.outputs.public_entry_enabled }}
     env:
       KIT_ENVIRONMENT: ${{ needs.resolve_profile.outputs.environment }}
       KIT_OPERATION_NAME: ${{ inputs.operation }}
@@ -1370,9 +1491,27 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: python3 scripts/operations/deployment_lifecycle.py operation-check --environment "$KIT_ENVIRONMENT" --operation "$KIT_OPERATION_NAME"
 
-  op_review:
-    if: (inputs.operation == 'pause' || inputs.operation == 'resume') && needs.resolve_profile.result == 'success'
+  op_public_entry_remove:
+    if: ${{ (inputs.operation == 'pause' || inputs.operation == 'unpublish-public-entry') && needs.op_check.result == 'success' && needs.op_check.outputs.public_entry_enabled == 'true' && needs.resolve_profile.result == 'success' }}
     needs: [op_check, resolve_profile]
+    uses: ./.github/workflows/sandbox-kit-reference-stages.yml
+    with:
+      environment: ${{ needs.resolve_profile.outputs.environment }}
+      action: chain
+      stage: public-entry
+      execute: true
+      review_sha256: ${{ needs.op_check.outputs.capacity_review_sha256 }}
+      recipe: public-entry-remove
+      final_action: remove-public-entry
+      authorization: ${{ needs.op_check.outputs.chain_id }}
+      chain_id: ${{ needs.op_check.outputs.chain_id }}
+      capacity_attempt: ${{ needs.op_check.outputs.capacity_attempt }}
+      operation_authorization_id: ${{ needs.op_check.outputs.authorization_id }}
+    secrets: inherit
+
+  op_review:
+    if: ${{ always() && !cancelled() && needs.op_check.result == 'success' && needs.resolve_profile.result == 'success' && (inputs.operation == 'resume' || (inputs.operation == 'pause' && (needs.op_check.outputs.public_entry_enabled != 'true' || needs.op_public_entry_remove.result == 'success'))) }}
+    needs: [op_check, op_public_entry_remove, resolve_profile]
     uses: ./.github/workflows/sandbox-kit-chain-capacity-lifecycle-review.yml
     with:
       environment: ${{ needs.resolve_profile.outputs.environment }}
@@ -1381,7 +1520,7 @@ jobs:
       operation_authorization_id: ${{ needs.op_check.outputs.authorization_id }}
 
   op_plan:
-    if: needs.resolve_profile.result == 'success'
+    if: ${{ always() && !cancelled() && needs.op_review.result == 'success' && needs.resolve_profile.result == 'success' }}
     needs: [op_check, op_review, resolve_profile]
     uses: ./.github/workflows/sandbox-kit-chain-capacity-plan.yml
     with:
@@ -1392,7 +1531,7 @@ jobs:
       mode: ${{ inputs.operation }}
 
   op_apply:
-    if: needs.resolve_profile.result == 'success'
+    if: ${{ always() && !cancelled() && needs.op_plan.result == 'success' && needs.resolve_profile.result == 'success' }}
     needs: [op_check, op_review, op_plan, resolve_profile]
     uses: ./.github/workflows/sandbox-kit-chain-capacity-apply.yml
     with:
@@ -1426,5 +1565,84 @@ jobs:
       environment: ${{ needs.resolve_profile.outputs.environment }}
       chain_id: ${{ needs.op_check.outputs.chain_id }}
       review_sha256: ${{ needs.op_check.outputs.mosip_review_sha256 }}
+      operation_authorization_id: ${{ needs.op_check.outputs.authorization_id }}
+    secrets: inherit
+
+  op_register_app:
+    # RDI only: installs the pinned register-id when it is absent, so no follow-up run is needed and a chosen image is never replaced.
+    if: ${{ !cancelled() && inputs.operation == 'publish-public-entry' && needs.op_check.result == 'success' && needs.op_check.outputs.public_entry_enabled == 'true' && needs.resolve_profile.result == 'success' }}
+    needs: [op_check, resolve_profile]
+    uses: ./.github/workflows/sandbox-kit-app-update.yml
+    with:
+      operation: deploy
+      environment: ${{ needs.resolve_profile.outputs.environment }}
+      chain_id: ${{ needs.op_check.outputs.chain_id }}
+      if_absent: true
+    secrets: inherit
+
+  op_public_entry_publish:
+    if: ${{ always() && !cancelled() && needs.op_check.result == 'success' && ((inputs.operation == 'publish-public-entry' && needs.op_register_app.result == 'success') || (inputs.operation == 'resume' && needs.op_verify.result == 'success')) && needs.op_check.outputs.public_entry_enabled == 'true' && needs.resolve_profile.result == 'success' }}
+    needs: [op_check, op_verify, op_register_app, resolve_profile]
+    uses: ./.github/workflows/sandbox-kit-reference-stages.yml
+    with:
+      environment: ${{ needs.resolve_profile.outputs.environment }}
+      action: chain
+      stage: public-entry
+      execute: true
+      review_sha256: ${{ needs.op_check.outputs.capacity_review_sha256 }}
+      recipe: public-entry-publish
+      final_action: publish-public-entry
+      authorization: ${{ needs.op_check.outputs.chain_id }}
+      chain_id: ${{ needs.op_check.outputs.chain_id }}
+      capacity_attempt: ${{ needs.op_check.outputs.capacity_attempt }}
+      hosts_attempt: ${{ needs.op_check.outputs.hosts_attempt }}
+      operation_authorization_id: ${{ needs.op_check.outputs.authorization_id }}
+    secrets: inherit
+
+  op_public_entry_public_probe:
+    if: ${{ !cancelled() && needs.op_public_entry_publish.result == 'success' && needs.resolve_profile.result == 'success' }}
+    needs: [op_public_entry_publish, resolve_profile]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      KIT_ENVIRONMENT: ${{ needs.resolve_profile.outputs.environment }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: ./.github/actions/verify-authorized-actor
+      - name: Install WireGuard inspection tools
+        run: sudo apt-get update -qq && sudo apt-get install -y wireguard-tools
+      - name: Probe the public entry without connecting the VPN
+        run: python3 scripts/operations/public_entry_probe.py
+
+  op_public_entry_private_probe:
+    if: ${{ always() && !cancelled() && needs.op_public_entry_public_probe.result == 'success' && needs.resolve_profile.result == 'success' }}
+    needs: [op_check, op_journey, op_public_entry_public_probe, resolve_profile]
+    uses: ./.github/workflows/sandbox-kit-chain-small-vpn-journey.yml
+    with:
+      environment: ${{ needs.resolve_profile.outputs.environment }}
+      chain_id: ${{ needs.op_check.outputs.chain_id }}
+      review_sha256: ${{ needs.op_check.outputs.mosip_review_sha256 }}
+      operation_authorization_id: ${{ needs.op_check.outputs.authorization_id }}
+      public_entry_probe: true
+    secrets: inherit
+
+  op_public_entry_probe_cleanup:
+    if: ${{ always() && (needs.op_public_entry_public_probe.result == 'failure' || needs.op_public_entry_public_probe.result == 'cancelled' || needs.op_public_entry_private_probe.result == 'failure' || needs.op_public_entry_private_probe.result == 'cancelled') && needs.resolve_profile.result == 'success' }}
+    needs: [op_check, op_public_entry_public_probe, op_public_entry_private_probe, resolve_profile]
+    uses: ./.github/workflows/sandbox-kit-reference-stages.yml
+    with:
+      environment: ${{ needs.resolve_profile.outputs.environment }}
+      action: chain
+      stage: public-entry
+      execute: true
+      review_sha256: ${{ needs.op_check.outputs.capacity_review_sha256 }}
+      recipe: public-entry-remove
+      final_action: remove-public-entry
+      authorization: ${{ needs.op_check.outputs.chain_id }}
+      chain_id: ${{ needs.op_check.outputs.chain_id }}
+      capacity_attempt: ${{ needs.op_check.outputs.capacity_attempt }}
       operation_authorization_id: ${{ needs.op_check.outputs.authorization_id }}
     secrets: inherit

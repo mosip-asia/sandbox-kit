@@ -440,6 +440,70 @@ def probe(domain, *, opener=urllib.request.urlopen, attempts=1, sleep=time.sleep
     return result
 
 
+def smoke_register_listener(host):
+    """Check register health through a temporary TLS listener bound to loopback."""
+    from http.client import HTTPSConnection
+    from http.server import BaseHTTPRequestHandler, HTTPServer
+    import ssl
+    from tempfile import TemporaryDirectory
+    from threading import Thread
+    from urllib.error import HTTPError
+    from urllib.request import HTTPSHandler, ProxyHandler, Request, build_opener
+
+    allowed = ('/health', '/ready')
+    class ProbeHandler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            if self.headers.get('Host') != host or self.path not in allowed:
+                self.send_error(404)
+                return
+            upstream = HTTPSConnection(host, timeout=10)
+            try:
+                upstream.request('GET', self.path)
+                self.send_response(upstream.getresponse().status)
+                self.end_headers()
+            finally:
+                upstream.close()
+
+        def log_message(self, *_):
+            pass
+
+    with TemporaryDirectory() as directory:
+        certificate = Path(directory) / 'cert.pem'
+        key = Path(directory) / 'key.pem'
+        subprocess.run(
+            ['openssl', 'req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '1',
+             '-subj', '/CN=localhost', '-addext', 'subjectAltName=DNS:localhost',
+             '-keyout', str(key), '-out', str(certificate)],
+            capture_output=True, check=True, timeout=15,
+        )
+        tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        tls.load_cert_chain(certificate, key)
+        client = build_opener(ProxyHandler({}), HTTPSHandler(
+            context=ssl.create_default_context(cafile=str(certificate))))
+        with HTTPServer(('127.0.0.1', 0), ProbeHandler) as server:
+            server.socket = tls.wrap_socket(server.socket, server_side=True)
+            thread = Thread(target=server.serve_forever)
+            thread.start()
+            try:
+                for path in allowed:
+                    request = Request(f'https://localhost:{server.server_port}{path}', headers={'Host': host})
+                    with client.open(request, timeout=15) as response:
+                        if response.status != 200:
+                            raise RuntimeError('Register health probe did not return HTTP 200.')
+                for path, requested_host in (('/auth/admin/', host), ('/health', 'unapproved.invalid')):
+                    request = Request(f'https://localhost:{server.server_port}{path}',
+                                      headers={'Host': requested_host})
+                    try:
+                        with client.open(request, timeout=5):
+                            raise RuntimeError('The listener accepted an unapproved request.')
+                    except HTTPError as error:
+                        if error.code != 404:
+                            raise
+            finally:
+                server.shutdown()
+                thread.join()
+
+
 def collect(cluster, live_values=()):
     """The application's diagnostics, masked: whole files for the protected store. The installed secret values are read (never printed) so they are masked."""
     try:
@@ -564,6 +628,27 @@ def retain(store, environment, chain_id, work, files):
     raise Refused('no_free_evidence_attempt')
 
 
+def assert_public_change_allowed(operation, entry_state):
+    """While the public entry exists the application may be updated or rolled back, not removed; an unreadable entry refuses any change."""
+    if operation not in CHANGES or entry_state in ('absent', 'closed'):
+        return
+    if entry_state not in ('published', 'partial'):
+        raise Refused('public_entry_state_unavailable')
+    if operation == 'remove':
+        raise Refused('public_register_removal_requires_unpublish')
+
+
+def guard_public_update(environment, domain, config, operation, *, entry_may_exist=True):
+    """Check the live entry under the environment guard before preparing a mutation."""
+    if operation not in CHANGES or not entry_may_exist:
+        return 'absent'
+    import public_entry_status
+    balancer, records, ingress, orphans = public_entry_status.read(environment, domain, config['dns']['hosted_zone_id'], config['aws']['region'])
+    entry_state, _ = public_entry_status.classify(balancer, records, domain, ingress, orphans)
+    assert_public_change_allowed(operation, entry_state)
+    return entry_state
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument('--operation', choices=OPERATIONS, required=True)
@@ -573,7 +658,11 @@ def main(argv=None):
     parser.add_argument('--helm', type=Path, required=True)
     parser.add_argument('--kubectl', type=Path, required=True)
     parser.add_argument('--work', type=Path, required=True)
+    parser.add_argument('--register-listener-smoke', action='store_true')
+    parser.add_argument('--if-absent', action='store_true', help='deploy only when the application is not installed')
     args = parser.parse_args(argv)
+    if args.register_listener_smoke and args.operation != 'status':
+        parser.error('The register listener smoke test requires status.')
     os.umask(0o077)
     credential_redaction.configure_or_protected()
     phase, summary = 'inputs', {'operation': args.operation, 'environment': args.environment}
@@ -600,6 +689,8 @@ def main(argv=None):
         phase = 'gate'
         store = dispatch.authorization_store(args.environment, config)
         chain = held_environment(store, args.environment, args.chain_id, changing=args.operation in CHANGES + ('check',))     # a check answers whether a change would be accepted
+        guard_public_update(args.environment, domain, config, args.operation,
+                                  entry_may_exist=bool(selected.get('public_applications') or chain.get('stages', {}).get('public-entry')))
         phase = 'access'
         kubeconfig = args.work / 'admin.kubeconfig'
         kubeconfig.unlink(missing_ok=True)
@@ -623,6 +714,8 @@ def main(argv=None):
                 for name in CLIENTS:
                     api.owned(name, args.environment)
                 summary['result'] = 'ready'
+            elif args.operation == 'deploy' and args.if_absent and cluster.namespace(args.environment) is not None and APP in state(cluster)['deployments']:
+                summary['result'] = 'already_installed'        # a lifecycle run never replaces the image someone chose
             elif args.operation == 'deploy':
                 result = deploy(cluster, keycloak(), args.environment, domain, values_file, manifest)
                 summary.update(result, result='deployed' if accepted(result) else 'applied_but_not_healthy')
@@ -634,6 +727,11 @@ def main(argv=None):
                 summary.update(installed=installed, result='reported')
                 if installed:
                     summary.update(state=state(cluster), probes=probe(domain))
+                if args.register_listener_smoke:
+                    if not installed:
+                        raise Refused('register_not_installed')
+                    smoke_register_listener('register.' + domain)
+                    summary['register_listener_verified'] = True
             elif args.operation == 'remove':
                 summary.update(remove(cluster, keycloak(), args.environment), result='removed')
             else:
@@ -642,7 +740,7 @@ def main(argv=None):
             failure = error
         # Logs and descriptions whenever a change failed or left the application unhealthy, and on request.
         files = {}
-        if args.operation == 'diagnose' or (args.operation in CHANGES and (failure or summary.get('result') not in ('deployed', 'rolled_back', 'removed'))):
+        if args.operation == 'diagnose' or (args.operation in CHANGES and (failure or summary.get('result') not in ('deployed', 'already_installed', 'rolled_back', 'removed'))):
             try:
                 files.update(collect(cluster, cluster.live))
             except Exception as error:
@@ -657,7 +755,7 @@ def main(argv=None):
     except Exception as error:
         summary.update(result='failed', phase=phase, reason=str(error) if isinstance(error, Refused) else type(error).__name__)
     print(json.dumps(summary, indent=1, sort_keys=True))
-    return 0 if summary.get('result') in ('ready', 'deployed', 'rolled_back', 'reported', 'removed', 'collected', 'not_installed') else 2
+    return 0 if summary.get('result') in ('ready', 'deployed', 'already_installed', 'rolled_back', 'reported', 'removed', 'collected', 'not_installed') else 2
 
 
 if __name__ == '__main__':

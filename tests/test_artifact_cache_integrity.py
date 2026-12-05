@@ -267,6 +267,8 @@ class EveryConsumerVerifiesBeforeUse(unittest.TestCase):
         (records / ac.REFERENCE_RECORDS[0]).write_text(json.dumps({'charts': [
             {'name': 'x', 'version': '1', 'url': 'https://x/x', 'sha256': sha(A), 'bytes': len(A)}]}))
         (records / ac.REFERENCE_RECORDS[1]).write_text(json.dumps({'wheels': []}))
+        (records / ac.KUBECTL_RECORD).write_text(json.dumps({'name': 'kubectl', 'version': 'v1', 'url': 'https://x/k', 'sha256': sha(B), 'bytes': len(B)}))
+        store.seed(key(entry('kubectl', B)), B)
         with tempfile.TemporaryDirectory() as directory, self.assertRaisesRegex(ValueError, 'differs from its pinned digest'):
             ac.materialize_reference_extras(store, BUCKET, ACCOUNT, ENV, Path(directory) / 'c', root=records)
 

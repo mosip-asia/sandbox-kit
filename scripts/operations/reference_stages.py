@@ -23,6 +23,51 @@ from kit_environments import aws_profile, operation_scope
 ORDER = ('capacity', 'hosts', 'observation', 'rancher', 'platform', 'mosip')
 
 
+def validate_stage_review_selection(review, stage, action, recipe=''):
+    """Bind a restored stage review to the requested workflow action."""
+    if not isinstance(review, dict) or not isinstance(review.get('stages'), dict):
+        raise ValueError('Stage review has no stage map')
+    expected = ['mosip', 'platform', 'capacity'] if stage == 'environment' else [
+        'capacity' if stage == 'public-entry' else stage]
+    if list(review['stages']) != expected:
+        raise ValueError('Stage selection mismatch')
+    if stage != 'public-entry':
+        return
+    capacity = review['stages']['capacity']
+    if action == 'chain':
+        if recipe in ('public-entry-publish', 'public-entry-destroy', 'public-entry-remove'):
+            if capacity.get('public_entry_action') is not None:
+                raise ValueError('Public-entry chain requires an ordinary capacity review')
+            return
+        if recipe == 'public-entry-unpublish':
+            if capacity.get('public_entry_action') != 'publish' or capacity.get('approved') is not True:
+                raise ValueError('Unpublish requires the approved publish review')
+            return
+        if recipe == 'public-entry-smoke-cleanup':
+            if capacity.get('public_entry_action') != 'smoke-create' or capacity.get('approved') is not True:
+                raise ValueError('Smoke cleanup review requires the approved smoke-create review')
+            return
+        if recipe != 'public-entry-smoke':
+            raise ValueError('Public-entry chain requires the smoke recipe')
+        if capacity.get('public_entry_action') is not None:
+            raise ValueError('Public-entry smoke chain must start from an ordinary capacity review')
+    elif action == 'prepare-review' and recipe == 'public-entry-smoke-create':
+        if capacity.get('public_entry_action') is not None:
+            raise ValueError('Smoke create review must start from an ordinary capacity review')
+    elif action == 'prepare-review' and recipe == 'public-entry-smoke-cleanup':
+        if capacity.get('public_entry_action') != 'smoke-create' or capacity.get('approved') is not True:
+            raise ValueError('Smoke cleanup review requires the approved smoke-create review')
+    elif action == 'prepare-review' and any(recipe.startswith('public-entry-' + name + ':') for name in ('prepare', 'destroy', 'close')):
+        if capacity.get('public_entry_action') is not None:
+            raise ValueError('Production entry review requires an ordinary capacity review')
+    elif action == 'prepare-review' and (recipe.startswith('public-entry-publish:') or recipe == 'public-entry-unpublish'):
+        previous = 'prepare' if recipe.startswith('public-entry-publish:') else 'publish'
+        if capacity.get('public_entry_action') != previous or capacity.get('approved') is not True:
+            raise ValueError('Production entry review requires the approved previous phase')
+    elif capacity.get('public_entry_action') not in ('smoke-create', 'smoke-cleanup', 'prepare', 'publish', 'unpublish', 'destroy'):
+        raise ValueError('Dedicated public-entry review required')
+
+
 def prepare_bundle_tools(review, bundle_root):
     """Verify every restored input, then restore reviewed tool executable modes."""
     root = Path(bundle_root).resolve(strict=True)
@@ -33,6 +78,18 @@ def prepare_bundle_tools(review, bundle_root):
             except ValueError as error:
                 raise ValueError('Reviewed bundle/source file failed validation: ' + record['path']) from error
     for stage in review['stages'].values():
+        register = stage.get('public_entry_register')
+        if register is not None:
+            path = Path(register['kubectl']).absolute()
+            bound = {str(Path(row['path']).absolute()): row for row in stage['bound_files']}
+            record = bound.get(str(path))
+            if record is None or record.get('private') is not False:
+                raise ValueError('Publication tool must be a public reviewed bound file')
+            read_bound(path, record['sha256'], private=False)
+            path = path.resolve(strict=True)
+            if not path.is_relative_to(root):
+                raise ValueError('Publication tool must be inside the protected review bundle')
+            path.chmod(0o700)
         # A capacity-only disposal review carries destroy_guard: null, so every section may be present but empty.
         tool = ((stage.get('destroy_guard') or {}).get('kubectl') or ((stage.get('capability') or {}).get('guard') or {}).get('kubectl') or
                 ((stage.get('bootstrap') or {}).get('kubernetes') or {}).get('kubectl'))
@@ -376,6 +433,7 @@ def precheck_adapter(name, review, commands, plan, adapter_factory=None):
 
 
 def plan_stage(name, review, commands, prefix):
+    public_entry = review.get('public_entry_action') is not None
     if review.get('capability'):
         if name != 'mosip': raise ValueError('Capabilities use the existing MOSIP state layer')
         from esignet_operation import Operation
@@ -384,6 +442,9 @@ def plan_stage(name, review, commands, prefix):
             raise ValueError('Capability plan blocked: ' + observation['next_action'])
     if name not in ('capacity', 'observation', 'platform', 'mosip') or review.get('capacity_apply_allowed') is not False:
         raise ValueError('Planning requires an unapproved Terraform stage with capacity execution held')
+    if public_entry and (name != 'capacity' or review.get('public_entry_action') not in
+                         ('smoke-create', 'smoke-cleanup', 'prepare', 'publish', 'unpublish', 'destroy')):
+        raise ValueError('Dedicated public-entry plans require one supported capacity action')
     for row in review['bound_files']: read_bound(row['path'], row['sha256'], private=row['private'])
     tfvars_raw = read_bound(review['tfvars_path'], review['tfvars_sha256'])
     from credential_redaction import values_by_secret_name
@@ -409,7 +470,9 @@ def plan_stage(name, review, commands, prefix):
     addresses = [r['address'] for r in managed]
     retried = (name == 'capacity' and review.get('capacity_only') is True and plan.get('errored') is False and plan.get('complete') is True)
     disposed = bool(review.get('disposal')) and not managed and (prefix.startswith('destroy-') or retried)
-    if disposed:
+    if public_entry:
+        pass  # The dedicated validator below checks the plan and its bound inputs.
+    elif disposed:
         pass  # A layer an earlier ordered or interrupted capacity-only teardown already emptied; confirmed again before anything else.
     elif name == 'capacity':
         from kit_environments import operation_scope
@@ -432,7 +495,7 @@ def plan_stage(name, review, commands, prefix):
     document = commands.work / (prefix + '-plan.json')
     document.write_bytes(raw); document.chmod(0o600); output.chmod(0o600)
     precheck_adapter(name, review, commands, plan)
-    if name == 'capacity' and not disposed:
+    if name == 'capacity' and not disposed and not public_entry:
         from kit_environments import operation_scope
         selection = operation_scope(commands.environment)['profile'] != 'rdi-reference'
         if selection and (review.get('disposal') or review.get('reapply')):
@@ -449,6 +512,9 @@ def plan_stage(name, review, commands, prefix):
         plan_path=str(output), plan_sha256=digest(output.read_bytes()),
         plan_json_path=str(document), plan_json_sha256=digest(raw),
         apply_timeout_seconds=APPLY_TIMEOUT_SECONDS)
+    if public_entry:
+        from reference_capacity import validate_public_entry_review
+        validate_public_entry_review(candidate, plan, json.loads(tfvars_raw), require_approved=False)
     if targets:
         candidate['plan_targets'] = targets
     if disposed:

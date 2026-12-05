@@ -24,6 +24,7 @@ import istio_ordering_kind as base
 from istio_ordering_kind import ENVIRONMENT, KIT, apply, block, check, fresh_cluster, kubectl, moment, quoted, run
 
 import artifact_cache
+import kit_environments as ke
 import build_prerequisite_inputs as prerequisites
 from build_mosip_inputs import compile_mosip, conf_secret_names
 
@@ -67,8 +68,7 @@ def chart_of(lock, layer, release):
 def compiled_inputs(lock, cache, work):
     """The MOSIP inputs the Kit compiles for the reference environment, with placeholder credentials."""
     import base64
-    import kit_environments as ke
-    config = {'profile': 'rdi-reference', 'environment': 'sandboxkit', 'domain': ke.reference()['domain'], 'cluster_id': 'offline-fixture',
+    config = {'profile': 'rdi-reference', 'environment': ke.reference()['id'], 'domain': ke.reference()['domain'], 'cluster_id': 'offline-fixture',
               'workload_values': {}, 'offline_fixture': True}
     secrets = {name: 'F' * 16 for name in conf_secret_names(lock, cache)}
     secrets['mosip-ida-kyc-token-secret'] = base64.b64encode(b'F' * 32).decode()
@@ -95,10 +95,10 @@ def chain(stack, lock, cache, inputs, wrapper, chart, releases):
         gate = BLOCKS['wait_' + source]
         path = inputs[release]
         modules += block(source, os.path.relpath(KIT / 'terraform/modules/mosip-release', stack), release=quoted(release), namespace=quoted(namespace),
-                         environment_id=quoted('sandboxkit'), chart_path=quoted(cache / chart_of(lock, 'mosip', release)['cache_filename']),
+                         environment_id=quoted(ke.reference()['id']), chart_path=quoted(cache / chart_of(lock, 'mosip', release)['cache_filename']),
                          input_path=quoted(path), input_sha256=quoted(base.digest(path)), lock_path=quoted(KIT / 'upstream-lock.json'),
                          postrenderer_path=quoted(wrapper))
-        modules += block('wait_' + source, os.path.relpath(KIT / 'terraform/modules/job-gate', stack), environment_id=quoted('sandboxkit'),
+        modules += block('wait_' + source, os.path.relpath(KIT / 'terraform/modules/job-gate', stack), environment_id=quoted(ke.reference()['id']),
                          namespace=quoted(attribute(gate, 'namespace')), job=quoted(attribute(gate, 'job')), lock_path=quoted(KIT / 'upstream-lock.json'),
                          timeout_seconds=300, depends_on='[module.%s]' % source)
         modules += 'resource "helm_release" "after_%s" {\n  name = "after-%s"\n  chart = %s\n  namespace = %s\n  depends_on = [module.wait_%s]\n}\n' % (
@@ -207,7 +207,7 @@ def platform_checks(work, lock, cache, wrapper, plan):
             path = work / ('external-' + release + '.json')
             path.write_text(json.dumps(values[release]))
             modules += block(release.replace('-', '_'), os.path.relpath(KIT / 'terraform/modules/external-release', stack), release=quoted(release), namespace=quoted(namespace),
-                             environment_id=quoted('sandboxkit'), chart_path=quoted(cache / chart_of(lock, 'external', release)['cache_filename']),
+                             environment_id=quoted(ke.reference()['id']), chart_path=quoted(cache / chart_of(lock, 'external', release)['cache_filename']),
                              input_path=quoted(path), input_sha256=quoted(base.digest(path)), lock_path=quoted(KIT / 'upstream-lock.json'), postrenderer_path=quoted(wrapper))
         done = apply(stack, kubeconfig, modules)
         if done.returncode:

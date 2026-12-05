@@ -30,6 +30,11 @@ import diag_safety as ds
 SHA = re.compile(r'[0-9a-f]{64}\Z')
 # Job name (as in the orchestrator) -> (stage, action). Recovery passes add a `_rN` suffix to the MOSIP jobs.
 JOBS = {
+    'tls_prepare': ('tls', 'prepare'),
+    'public_entry_publish': ('public-entry', 'chain'),
+    'public_entry_public_probe': ('public-entry', 'public-probe'),
+    'public_entry_private_probe': ('public-entry', 'private-probe'),
+    'public_entry_probe_cleanup': ('public-entry', 'cleanup'),
     'artifact_prepare': ('capacity', 'artifact-prepare'), 'capacity_review': ('capacity', 'prepare-review'), 'capacity_plan': ('capacity', 'plan'), 'capacity_apply': ('capacity', 'deploy'),
     'hosts_review': ('hosts', 'prepare-review'), 'hosts_deploy': ('hosts', 'deploy'), 'hosts_inspect': ('hosts', 'inspect'),
     'net_diag_hosts': ('hosts', 'net-diagnostics'),
@@ -183,6 +188,18 @@ def build_with_live(context, needs, src, now=None):
     generation = state.get('deployment_generation')
     api_jobs = rec.run('jobs_api', src.jobs, []) or []
     groups = group_jobs(api_jobs)
+    # In current runs cache population is nested under start. Attribute only the
+    # exact called cache job; keep the historical top-level needs row when present.
+    nested_cache = [job for job in api_jobs if job.get('name') == 'start / artifact_prepare / cache']
+    if 'start' in needs and 'artifact_prepare' not in needs and nested_cache:
+        conclusions = [job.get('conclusion') for job in nested_cache]
+        result = ('failure' if any(c in ('failure', 'timed_out', 'action_required') for c in conclusions)
+                  else 'cancelled' if 'cancelled' in conclusions
+                  else 'success' if all(c == 'success' for c in conclusions)
+                  else 'skipped' if all(c == 'skipped' for c in conclusions)
+                  else 'unknown')
+        needs = dict(needs, artifact_prepare={'result': result, 'outputs': {}})
+        groups['artifact_prepare'] = nested_cache
     listing = rec.run('stage_object_listing', lambda: src.list_prefix('environments/%s/chains/%s/' % (env, chain)), []) or []
     objects = {}
     for key in listing:

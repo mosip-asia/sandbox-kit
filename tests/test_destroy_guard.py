@@ -17,6 +17,13 @@ from reference_cluster import GROUPS
 from reference_stages import run_stages
 from destroy_guard import DestroyBlocked, before_disposal
 import with_guard
+import kit_environments as ke
+
+CONFIG = ke.load()
+REFERENCE = ke.reference(CONFIG)['id']
+NAMES = ke.identifiers(REFERENCE, CONFIG)
+SCOPE = ke.operation_scope(REFERENCE, CONFIG)
+SHARED = ke.shared_identifiers(CONFIG)['id']
 
 
 class FakePlan(SavedPlan):
@@ -39,13 +46,13 @@ class DestroyGuard(unittest.TestCase):
         for group, (count, roles) in GROUPS.items():
             for number in range(1, count + 1):
                 index = len(hosts) + 1
-                hosts[f'sandboxkit-{group}-{number}'] = {'id': f'i-{index:017x}', 'private_ip': f'10.0.3.{index}',
+                hosts[f'{REFERENCE}-{group}-{number}'] = {'id': f'i-{index:017x}', 'private_ip': f'10.0.3.{index}',
                     'roles': sorted(roles), 'public_ipv4': False}
         self.hosts = hosts
         self.instances = [{'InstanceId': h['id'], 'PrivateIpAddress': h['private_ip'], 'State': {'Name': 'running'},
-            'Tags': [{'Key': k, 'Value': v} for k,v in {'KitEnvironment': 'sandboxkit',
-             'created-by-sandbox-kit': 'true', 'KitSharedBase': 'sandboxkit',
-             'sandbox-kit-environment': 'sandboxkit-sandbox-kit'}.items()]} for h in hosts.values()]
+            'Tags': [{'Key': k, 'Value': v} for k,v in {'KitEnvironment': REFERENCE,
+             'created-by-sandbox-kit': 'true', 'KitSharedBase': SHARED,
+             'sandbox-kit-environment': NAMES['label']}.items()]} for h in hosts.values()]
         self.gateway = {'InstanceId': 'i-shared', 'State': {'Name': 'running'},
             'Tags': [{'Key': 'KitSharedBase', 'Value': 'sandboxkit'}, {'Key': 'KitRole', 'Value': 'wireguard'}]}
         self.bound = []
@@ -64,7 +71,7 @@ class DestroyGuard(unittest.TestCase):
             'plan_path': '/fake/reviewed-plan', 'plan_json_path': plan['path'], 'plan_json_sha256': plan['sha256'],
             'allowed_addresses': [], 'retained_addresses': []}
         self.commands = Commands(self.root / 'commands',
-            (datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=1)).isoformat(), 'sandboxkit', run=self.fake_run)
+            (datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=1)).isoformat(), REFERENCE, run=self.fake_run)
 
     def fake_run(self, argv, **kwargs):
         self.calls.append(argv)
@@ -87,9 +94,9 @@ class DestroyGuard(unittest.TestCase):
         elif 'nodes' in argv:
             cluster = Path(argv[argv.index('--kubeconfig') + 1]).name
             result = {'items': [{'metadata': {'name': n, 'labels': {'created-by-sandbox-kit': 'true',
-                'sandbox-kit-environment': 'sandboxkit-sandbox-kit'}}, 'status': {'addresses': [{'type': 'InternalIP', 'address': h['private_ip']}],
+                'sandbox-kit-environment': NAMES['label']}}, 'status': {'addresses': [{'type': 'InternalIP', 'address': h['private_ip']}],
                 'nodeInfo': {'kubeletVersion': 'v1.28.9+rke2r1'}, 'conditions': [{'type': 'Ready', 'status': 'True'}]}}
-                for n,h in self.hosts.items() if n.startswith('sandboxkit-' + cluster + '-') and '-support-' not in n]}
+                for n,h in self.hosts.items() if n.startswith(REFERENCE + '-' + cluster + '-') and '-support-' not in n]}
         elif 'apply' in argv:
             layer = Path(argv[1].split('=',1)[1]).name
             self.deleted.append(layer)
@@ -160,7 +167,7 @@ class DestroyGuard(unittest.TestCase):
         self.assertIn('survivors', result)
         # A layer that regained owners after review blocks everything after it.
         self.deleted, state['listed'] = [], b'helm_release.x\n'
-        self.commands = type(self.commands)(self.root / 'commands-2', self.commands.expiry.isoformat(), 'sandboxkit', run=run)
+        self.commands = type(self.commands)(self.root / 'commands-2', self.commands.expiry.isoformat(), REFERENCE, run=run)
         with self.assertRaisesRegex(DestroyBlocked, 'managed owners again'):
             self.execute(stages)
         self.assertEqual(self.deleted, [])
@@ -170,7 +177,7 @@ class DestroyGuard(unittest.TestCase):
             if argv[:1] == ['terraform'] and 'state' in argv:
                 return types.SimpleNamespace(returncode=0, stdout=listings.pop(0) if listings else b'', stderr=b'')
             return run(argv, **kwargs)
-        self.commands = type(self.commands)(self.root / 'commands-3', self.commands.expiry.isoformat(), 'sandboxkit', run=stale)
+        self.commands = type(self.commands)(self.root / 'commands-3', self.commands.expiry.isoformat(), REFERENCE, run=stale)
         self.execute(stages)
         self.assertEqual(self.deleted, ['mosip', 'platform', 'machines'])
         self.assertTrue(any(c[-1] == str(empty) for c in self.calls if 'apply' in c))
@@ -252,7 +259,7 @@ class DestroyGuard(unittest.TestCase):
         self.assertNotIn('platform', self.removed)
         # Purged by the earlier uninstall, so the refresh dropped it: it leaves with the reviewed owners.
         with_prior(reviewed); self.deleted, self.removed = [], []
-        self.commands = type(self.commands)(self.root / 'commands-2', self.commands.expiry.isoformat(), 'sandboxkit', run=self.commands.run)
+        self.commands = type(self.commands)(self.root / 'commands-2', self.commands.expiry.isoformat(), REFERENCE, run=self.commands.run)
         self.state['mosip'] = {r['address'] for r in json.loads(Path(stages['mosip']['plan_json_path']).read_bytes())['resource_changes']}
         result = self.execute(stages)
         self.assertEqual(self.deleted, ['machines'])
@@ -296,7 +303,7 @@ class DestroyGuard(unittest.TestCase):
         os.environ['KIT_OPERATION_GUARD'] = 'environment/other'
         self.blocked('lifecycle lock')
         self.assertFalse(self.calls)
-        os.environ['KIT_OPERATION_GUARD'] = 'environment/sandboxkit'
+        os.environ['KIT_OPERATION_GUARD'] = 'environment/' + REFERENCE
         for i in self.instances: i['State']['Name'] = 'stopped'
         self.blocked('Environment is paused')
 
@@ -369,7 +376,7 @@ class DestroyGuard(unittest.TestCase):
                 self.blocked(reason)
 
     def test_shared_foundation_and_retained_scope_are_never_passed_to_executor(self):
-        raw = {'resource_changes': [{'change': {'before': {'tags': {'KitSharedBase': 'sandboxkit'}}}}]}
+        raw = {'resource_changes': [{'change': {'before': {'tags': {'KitSharedBase': SHARED}}}}]}
         path = Path(self.review['plan_json_path']); path.write_text(json.dumps(raw))
         self.review['plan_json_sha256'] = digest(path.read_bytes())
         self.blocked('shared foundations')
@@ -408,8 +415,8 @@ class DestroyGuard(unittest.TestCase):
 
     def test_environment_resource_shared_base_link_is_not_shared_ownership(self):
         raw = {'resource_changes': [{'change': {'before': {'tags': {
-            'KitSharedBase': 'sandboxkit', 'KitEnvironment': 'sandboxkit',
-            'created-by-sandbox-kit': 'true', 'sandbox-kit-environment': 'sandboxkit-sandbox-kit'}}}}]}
+            'KitSharedBase': SHARED, 'KitEnvironment': REFERENCE,
+            'created-by-sandbox-kit': 'true', 'sandbox-kit-environment': NAMES['label']}}}}]}
         path = Path(self.review['plan_json_path']); path.write_text(json.dumps(raw))
         self.review['plan_json_sha256'] = digest(path.read_bytes())
         self.commands._destroy_completed = ['mosip','platform']

@@ -58,6 +58,7 @@
           "otp": true
         },
         "profile": "hackathon",
+        "public_applications": [],
         "size": "small",
         "status": "selected for R0; AWS registration pending",
         "tags": {
@@ -167,6 +168,7 @@
           "esignet": false
         },
         "profile": "rdi-reference",
+        "public_applications": [],
         "size": "full",
         "status": "the deployed reference environment",
         "tags": {

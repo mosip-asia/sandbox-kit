@@ -18,6 +18,25 @@ import kit_environments as ke
 import kit_machines
 
 
+def public_subnet_ids(config, handoff):
+    """Extract the complete ordered public-subnet set from the verified shared-base handoff."""
+    try:
+        zones = config['network']['availability_zones']
+        subnets = handoff['public_subnet_ids']
+        private = handoff['private_subnet_ids']
+        keys = [str(index) for index in range(len(zones))]
+        if (not isinstance(zones, list) or not zones or not isinstance(subnets, dict) or not isinstance(private, dict) or
+                set(subnets) != set(keys) or set(private) != set(keys)):
+            raise ValueError()
+        result = [subnets[key] for key in keys]
+        if (len(set(result)) != len(result) or set(result) & set(private.values()) or
+                any(not isinstance(subnet, str) or not re.fullmatch(r'subnet-(?:[0-9a-f]{8}|[0-9a-f]{17})', subnet) for subnet in result)):
+            raise ValueError()
+        return result
+    except (KeyError, TypeError, ValueError):
+        raise ValueError('Invalid shared-base public subnet handoff') from None
+
+
 def _public_key(value):
     """Validate the OpenSSH wire encoding, not merely the public key prefix."""
     if not isinstance(value, str):
@@ -63,6 +82,7 @@ def generate(environment, config, outputs, subnet_key, availability_zone, public
     if not isinstance(config, dict) or not config or kit_machines.check(config):
         raise ValueError('Invalid machine configuration')
     ke.operation_scope(environment, config)
+    ke.selected_public_applications(environment, config)  # Validate the allowlist without provisioning entry resources here.
     try:
         if not isinstance(subnet_key, str) or not re.fullmatch(r'0|[1-9][0-9]*', subnet_key):
             raise ValueError()
@@ -89,7 +109,8 @@ def generate(environment, config, outputs, subnet_key, availability_zone, public
         foundation = kit_machines.foundation_inputs(config, vpc, subnet, availability_zone, key)
     except (KeyError, TypeError, IndexError, ValueError):
         raise ValueError('Invalid shared-base handoff, zone or public key') from None
-    return {'configuration': kit_machines.contract_configuration(environment, config), 'foundation': foundation}
+    result = {'configuration': kit_machines.contract_configuration(environment, config), 'foundation': foundation}
+    return result
 
 
 def write_new(path, document):

@@ -1,0 +1,900 @@
+{
+  "resource_changes": [
+    {
+      "address": "module.public_entry.aws_lb.entry[0]",
+      "change": {
+        "actions": [
+          "no-op"
+        ],
+        "after": {
+          "access_logs": [],
+          "arn": "arn:aws:elasticloadbalancing:ap-south-1:111122223333:loadbalancer/net/example/0123456789abcdef",
+          "arn_suffix": "1sgsgamw",
+          "client_keep_alive": null,
+          "connection_logs": [],
+          "customer_owned_ipv4_pool": null,
+          "desync_mitigation_mode": null,
+          "dns_name": "example.elb.amazonaws.com",
+          "dns_record_client_routing_policy": null,
+          "drop_invalid_header_fields": null,
+          "enable_cross_zone_load_balancing": true,
+          "enable_deletion_protection": false,
+          "enable_http2": null,
+          "enable_tls_version_and_cipher_suite_headers": null,
+          "enable_waf_fail_open": null,
+          "enable_xff_client_port": null,
+          "enable_zonal_shift": null,
+          "enforce_security_group_inbound_rules_on_private_link_traffic": "cup1p4oy",
+          "id": "a9gkgwxp",
+          "idle_timeout": null,
+          "internal": false,
+          "ip_address_type": "ipv4",
+          "ipam_pools": [],
+          "load_balancer_type": "network",
+          "name": "sbk-public-d3de798fc7dd",
+          "name_prefix": "8dvokjq4",
+          "preserve_host_header": null,
+          "security_groups": [
+            "sg-0123456789abcdef0"
+          ],
+          "subnet_mapping": [],
+          "subnets": [
+            "subnet-0123456789abcdef0",
+            "subnet-1123456789abcdef0"
+          ],
+          "tags": {
+            "KitEnvironment": "example-rdi",
+            "KitProfile": "rdi-reference",
+            "KitSharedBase": "example-base",
+            "ManagedBy": "mosip-sandbox-kit",
+            "Name": "sbk-public-d3de798fc7dd",
+            "created-by-sandbox-kit": "true",
+            "sandbox-kit-environment": "example-rdi-sandbox-kit"
+          },
+          "tags_all": {},
+          "timeouts": null,
+          "vpc_id": "gz98l8gm",
+          "xff_header_processing_mode": null,
+          "zone_id": "Z1234567890ABC"
+        },
+        "after_sensitive": {
+          "access_logs": [],
+          "connection_logs": [],
+          "ipam_pools": [],
+          "security_groups": [
+            false
+          ],
+          "subnet_mapping": [],
+          "subnets": [
+            false,
+            false
+          ],
+          "tags": {},
+          "tags_all": {}
+        },
+        "after_unknown": {},
+        "before": {
+          "access_logs": [],
+          "arn": "arn:aws:elasticloadbalancing:ap-south-1:111122223333:loadbalancer/net/example/0123456789abcdef",
+          "arn_suffix": "1sgsgamw",
+          "client_keep_alive": null,
+          "connection_logs": [],
+          "customer_owned_ipv4_pool": null,
+          "desync_mitigation_mode": null,
+          "dns_name": "example.elb.amazonaws.com",
+          "dns_record_client_routing_policy": null,
+          "drop_invalid_header_fields": null,
+          "enable_cross_zone_load_balancing": true,
+          "enable_deletion_protection": false,
+          "enable_http2": null,
+          "enable_tls_version_and_cipher_suite_headers": null,
+          "enable_waf_fail_open": null,
+          "enable_xff_client_port": null,
+          "enable_zonal_shift": null,
+          "enforce_security_group_inbound_rules_on_private_link_traffic": "cup1p4oy",
+          "id": "a9gkgwxp",
+          "idle_timeout": null,
+          "internal": false,
+          "ip_address_type": "ipv4",
+          "ipam_pools": [],
+          "load_balancer_type": "network",
+          "name": "sbk-public-d3de798fc7dd",
+          "name_prefix": "8dvokjq4",
+          "preserve_host_header": null,
+          "security_groups": [
+            "sg-0123456789abcdef0"
+          ],
+          "subnet_mapping": [],
+          "subnets": [
+            "subnet-0123456789abcdef0",
+            "subnet-1123456789abcdef0"
+          ],
+          "tags": {
+            "KitEnvironment": "example-rdi",
+            "KitProfile": "rdi-reference",
+            "KitSharedBase": "example-base",
+            "ManagedBy": "mosip-sandbox-kit",
+            "Name": "sbk-public-d3de798fc7dd",
+            "created-by-sandbox-kit": "true",
+            "sandbox-kit-environment": "example-rdi-sandbox-kit"
+          },
+          "tags_all": {},
+          "timeouts": null,
+          "vpc_id": "gz98l8gm",
+          "xff_header_processing_mode": null,
+          "zone_id": "Z1234567890ABC"
+        },
+        "before_sensitive": {
+          "access_logs": [],
+          "connection_logs": [],
+          "ipam_pools": [],
+          "security_groups": [
+            false
+          ],
+          "subnet_mapping": [],
+          "subnets": [
+            false,
+            false
+          ],
+          "tags": {},
+          "tags_all": {}
+        }
+      },
+      "mode": "managed",
+      "type": "aws_lb"
+    },
+    {
+      "address": "module.public_entry.aws_lb_listener.https[0]",
+      "change": {
+        "actions": [
+          "no-op"
+        ],
+        "after": {
+          "alpn_policy": null,
+          "arn": "c6wakr6e",
+          "certificate_arn": null,
+          "default_action": [
+            {
+              "authenticate_cognito": [],
+              "authenticate_oidc": [],
+              "fixed_response": [],
+              "forward": [],
+              "order": 0,
+              "redirect": [],
+              "target_group_arn": "arn:aws:elasticloadbalancing:ap-south-1:111122223333:targetgroup/example/0123456789abcdef",
+              "type": "forward"
+            }
+          ],
+          "id": "e99h1bdi",
+          "load_balancer_arn": "arn:aws:elasticloadbalancing:ap-south-1:111122223333:loadbalancer/net/example/0123456789abcdef",
+          "mutual_authentication": [],
+          "port": 443,
+          "protocol": "TCP",
+          "routing_http_request_x_amzn_mtls_clientcert_header_name": "tizi5sad",
+          "routing_http_request_x_amzn_mtls_clientcert_issuer_header_name": "mlegkgng",
+          "routing_http_request_x_amzn_mtls_clientcert_leaf_header_name": "cu8wv22o",
+          "routing_http_request_x_amzn_mtls_clientcert_serial_number_header_name": "iqvhhkzy",
+          "routing_http_request_x_amzn_mtls_clientcert_subject_header_name": "ixrfmxs1",
+          "routing_http_request_x_amzn_mtls_clientcert_validity_header_name": "uiuzj8df",
+          "routing_http_request_x_amzn_tls_cipher_suite_header_name": "7hisz3l0",
+          "routing_http_request_x_amzn_tls_version_header_name": "7yrbpbga",
+          "routing_http_response_access_control_allow_credentials_header_value": "xygf5hk2",
+          "routing_http_response_access_control_allow_headers_header_value": "2bx1dhmb",
+          "routing_http_response_access_control_allow_methods_header_value": "wbjx40mx",
+          "routing_http_response_access_control_allow_origin_header_value": "jesadqm9",
+          "routing_http_response_access_control_expose_headers_header_value": "lh6740qo",
+          "routing_http_response_access_control_max_age_header_value": "jeqxkyf3",
+          "routing_http_response_content_security_policy_header_value": "u7l8kfv1",
+          "routing_http_response_server_enabled": false,
+          "routing_http_response_strict_transport_security_header_value": "nxg75tqt",
+          "routing_http_response_x_content_type_options_header_value": "mjc18dh9",
+          "routing_http_response_x_frame_options_header_value": "uianitb3",
+          "ssl_policy": "xz5a8xoy",
+          "tags": null,
+          "tags_all": {},
+          "tcp_idle_timeout_seconds": 0,
+          "timeouts": null
+        },
+        "after_sensitive": {
+          "default_action": [
+            {
+              "authenticate_cognito": [],
+              "authenticate_oidc": [],
+              "fixed_response": [],
+              "forward": [],
+              "redirect": []
+            }
+          ],
+          "mutual_authentication": [],
+          "tags_all": {}
+        },
+        "after_unknown": {},
+        "before": {
+          "alpn_policy": null,
+          "arn": "c6wakr6e",
+          "certificate_arn": null,
+          "default_action": [
+            {
+              "authenticate_cognito": [],
+              "authenticate_oidc": [],
+              "fixed_response": [],
+              "forward": [],
+              "order": 0,
+              "redirect": [],
+              "target_group_arn": "arn:aws:elasticloadbalancing:ap-south-1:111122223333:targetgroup/example/0123456789abcdef",
+              "type": "forward"
+            }
+          ],
+          "id": "e99h1bdi",
+          "load_balancer_arn": "arn:aws:elasticloadbalancing:ap-south-1:111122223333:loadbalancer/net/example/0123456789abcdef",
+          "mutual_authentication": [],
+          "port": 443,
+          "protocol": "TCP",
+          "routing_http_request_x_amzn_mtls_clientcert_header_name": "tizi5sad",
+          "routing_http_request_x_amzn_mtls_clientcert_issuer_header_name": "mlegkgng",
+          "routing_http_request_x_amzn_mtls_clientcert_leaf_header_name": "cu8wv22o",
+          "routing_http_request_x_amzn_mtls_clientcert_serial_number_header_name": "iqvhhkzy",
+          "routing_http_request_x_amzn_mtls_clientcert_subject_header_name": "ixrfmxs1",
+          "routing_http_request_x_amzn_mtls_clientcert_validity_header_name": "uiuzj8df",
+          "routing_http_request_x_amzn_tls_cipher_suite_header_name": "7hisz3l0",
+          "routing_http_request_x_amzn_tls_version_header_name": "7yrbpbga",
+          "routing_http_response_access_control_allow_credentials_header_value": "xygf5hk2",
+          "routing_http_response_access_control_allow_headers_header_value": "2bx1dhmb",
+          "routing_http_response_access_control_allow_methods_header_value": "wbjx40mx",
+          "routing_http_response_access_control_allow_origin_header_value": "jesadqm9",
+          "routing_http_response_access_control_expose_headers_header_value": "lh6740qo",
+          "routing_http_response_access_control_max_age_header_value": "jeqxkyf3",
+          "routing_http_response_content_security_policy_header_value": "u7l8kfv1",
+          "routing_http_response_server_enabled": false,
+          "routing_http_response_strict_transport_security_header_value": "nxg75tqt",
+          "routing_http_response_x_content_type_options_header_value": "mjc18dh9",
+          "routing_http_response_x_frame_options_header_value": "uianitb3",
+          "ssl_policy": "xz5a8xoy",
+          "tags": null,
+          "tags_all": {},
+          "tcp_idle_timeout_seconds": 0,
+          "timeouts": null
+        },
+        "before_sensitive": {
+          "default_action": [
+            {
+              "authenticate_cognito": [],
+              "authenticate_oidc": [],
+              "fixed_response": [],
+              "forward": [],
+              "redirect": []
+            }
+          ],
+          "mutual_authentication": [],
+          "tags_all": {}
+        }
+      },
+      "mode": "managed",
+      "type": "aws_lb_listener"
+    },
+    {
+      "address": "module.public_entry.aws_lb_target_group.entry[0]",
+      "change": {
+        "actions": [
+          "no-op"
+        ],
+        "after": {
+          "arn": "arn:aws:elasticloadbalancing:ap-south-1:111122223333:targetgroup/example/0123456789abcdef",
+          "arn_suffix": "tym5oco2",
+          "connection_termination": false,
+          "deregistration_delay": null,
+          "health_check": [
+            {
+              "enabled": true,
+              "healthy_threshold": null,
+              "interval": null,
+              "matcher": "j5ydw2nt",
+              "path": "iobza3bc",
+              "port": "traffic-port",
+              "protocol": "TCP",
+              "timeout": 0,
+              "unhealthy_threshold": null
+            }
+          ],
+          "id": "t0jjz7ky",
+          "ip_address_type": "becqbz94",
+          "lambda_multi_value_headers_enabled": null,
+          "load_balancer_arns": [],
+          "load_balancing_algorithm_type": "osfumpsh",
+          "load_balancing_anomaly_mitigation": "nc8p2uo4",
+          "load_balancing_cross_zone_enabled": "ads9vjp8",
+          "name": "sbk-public-d3de798fc7dd",
+          "name_prefix": "nqvdkmy5",
+          "port": 8443,
+          "preserve_client_ip": "xkqac7xy",
+          "protocol": "TCP",
+          "protocol_version": "idcm9x48",
+          "proxy_protocol_v2": null,
+          "slow_start": null,
+          "stickiness": [],
+          "tags": {
+            "KitEnvironment": "example-rdi",
+            "KitProfile": "rdi-reference",
+            "KitSharedBase": "example-base",
+            "ManagedBy": "mosip-sandbox-kit",
+            "created-by-sandbox-kit": "true",
+            "sandbox-kit-environment": "example-rdi-sandbox-kit"
+          },
+          "tags_all": {},
+          "target_failover": [],
+          "target_group_health": [],
+          "target_health_state": [],
+          "target_type": "instance",
+          "vpc_id": "vpc-0123456789abcdef0"
+        },
+        "after_sensitive": {
+          "health_check": [
+            {}
+          ],
+          "load_balancer_arns": [],
+          "stickiness": [],
+          "tags": {},
+          "tags_all": {},
+          "target_failover": [],
+          "target_group_health": [],
+          "target_health_state": []
+        },
+        "after_unknown": {},
+        "before": {
+          "arn": "arn:aws:elasticloadbalancing:ap-south-1:111122223333:targetgroup/example/0123456789abcdef",
+          "arn_suffix": "tym5oco2",
+          "connection_termination": false,
+          "deregistration_delay": null,
+          "health_check": [
+            {
+              "enabled": true,
+              "healthy_threshold": null,
+              "interval": null,
+              "matcher": "j5ydw2nt",
+              "path": "iobza3bc",
+              "port": "traffic-port",
+              "protocol": "TCP",
+              "timeout": 0,
+              "unhealthy_threshold": null
+            }
+          ],
+          "id": "t0jjz7ky",
+          "ip_address_type": "becqbz94",
+          "lambda_multi_value_headers_enabled": null,
+          "load_balancer_arns": [],
+          "load_balancing_algorithm_type": "osfumpsh",
+          "load_balancing_anomaly_mitigation": "nc8p2uo4",
+          "load_balancing_cross_zone_enabled": "ads9vjp8",
+          "name": "sbk-public-d3de798fc7dd",
+          "name_prefix": "nqvdkmy5",
+          "port": 8443,
+          "preserve_client_ip": "xkqac7xy",
+          "protocol": "TCP",
+          "protocol_version": "idcm9x48",
+          "proxy_protocol_v2": null,
+          "slow_start": null,
+          "stickiness": [],
+          "tags": {
+            "KitEnvironment": "example-rdi",
+            "KitProfile": "rdi-reference",
+            "KitSharedBase": "example-base",
+            "ManagedBy": "mosip-sandbox-kit",
+            "created-by-sandbox-kit": "true",
+            "sandbox-kit-environment": "example-rdi-sandbox-kit"
+          },
+          "tags_all": {},
+          "target_failover": [],
+          "target_group_health": [],
+          "target_health_state": [],
+          "target_type": "instance",
+          "vpc_id": "vpc-0123456789abcdef0"
+        },
+        "before_sensitive": {
+          "health_check": [
+            {}
+          ],
+          "load_balancer_arns": [],
+          "stickiness": [],
+          "tags": {},
+          "tags_all": {},
+          "target_failover": [],
+          "target_group_health": [],
+          "target_health_state": []
+        }
+      },
+      "mode": "managed",
+      "type": "aws_lb_target_group"
+    },
+    {
+      "address": "module.public_entry.aws_lb_target_group_attachment.support[0]",
+      "change": {
+        "actions": [
+          "no-op"
+        ],
+        "after": {
+          "availability_zone": null,
+          "id": "d5rwwhem",
+          "port": 8443,
+          "target_group_arn": "arn:aws:elasticloadbalancing:ap-south-1:111122223333:targetgroup/example/0123456789abcdef",
+          "target_id": "i-0123456789abcdef0"
+        },
+        "after_sensitive": {},
+        "after_unknown": {},
+        "before": {
+          "availability_zone": null,
+          "id": "d5rwwhem",
+          "port": 8443,
+          "target_group_arn": "arn:aws:elasticloadbalancing:ap-south-1:111122223333:targetgroup/example/0123456789abcdef",
+          "target_id": "i-0123456789abcdef0"
+        },
+        "before_sensitive": {}
+      },
+      "mode": "managed",
+      "type": "aws_lb_target_group_attachment"
+    },
+    {
+      "address": "module.public_entry.aws_route53_record.public[\"iam.example-rdi.sandbox.example.org\"]",
+      "change": {
+        "actions": [
+          "delete"
+        ],
+        "after": null,
+        "after_sensitive": false,
+        "after_unknown": {},
+        "before": {
+          "alias": [
+            {
+              "evaluate_target_health": false,
+              "name": "example.elb.amazonaws.com",
+              "zone_id": "Z1234567890ABC"
+            }
+          ],
+          "allow_overwrite": false,
+          "cidr_routing_policy": [],
+          "failover_routing_policy": [],
+          "fqdn": "jowlwgon",
+          "geolocation_routing_policy": [],
+          "geoproximity_routing_policy": [],
+          "health_check_id": null,
+          "id": "7a18ftj4",
+          "latency_routing_policy": [],
+          "multivalue_answer_routing_policy": null,
+          "name": "iam.example-rdi.sandbox.example.org",
+          "records": null,
+          "set_identifier": null,
+          "timeouts": null,
+          "ttl": null,
+          "type": "A",
+          "weighted_routing_policy": [],
+          "zone_id": "Z1234567890ABC"
+        },
+        "before_sensitive": {
+          "alias": [
+            {}
+          ],
+          "cidr_routing_policy": [],
+          "failover_routing_policy": [],
+          "geolocation_routing_policy": [],
+          "geoproximity_routing_policy": [],
+          "latency_routing_policy": [],
+          "weighted_routing_policy": []
+        }
+      },
+      "mode": "managed",
+      "type": "aws_route53_record"
+    },
+    {
+      "address": "module.public_entry.aws_route53_record.public[\"register.example-rdi.sandbox.example.org\"]",
+      "change": {
+        "actions": [
+          "delete"
+        ],
+        "after": null,
+        "after_sensitive": false,
+        "after_unknown": {},
+        "before": {
+          "alias": [
+            {
+              "evaluate_target_health": false,
+              "name": "example.elb.amazonaws.com",
+              "zone_id": "Z1234567890ABC"
+            }
+          ],
+          "allow_overwrite": false,
+          "cidr_routing_policy": [],
+          "failover_routing_policy": [],
+          "fqdn": "16q52yta",
+          "geolocation_routing_policy": [],
+          "geoproximity_routing_policy": [],
+          "health_check_id": null,
+          "id": "4v0nm2t8",
+          "latency_routing_policy": [],
+          "multivalue_answer_routing_policy": null,
+          "name": "register.example-rdi.sandbox.example.org",
+          "records": null,
+          "set_identifier": null,
+          "timeouts": null,
+          "ttl": null,
+          "type": "A",
+          "weighted_routing_policy": [],
+          "zone_id": "Z1234567890ABC"
+        },
+        "before_sensitive": {
+          "alias": [
+            {}
+          ],
+          "cidr_routing_policy": [],
+          "failover_routing_policy": [],
+          "geolocation_routing_policy": [],
+          "geoproximity_routing_policy": [],
+          "latency_routing_policy": [],
+          "weighted_routing_policy": []
+        }
+      },
+      "mode": "managed",
+      "type": "aws_route53_record"
+    },
+    {
+      "address": "module.public_entry.aws_security_group.entry[0]",
+      "change": {
+        "actions": [
+          "no-op"
+        ],
+        "after": {
+          "arn": "6opgv9ia",
+          "description": "Public HTTPS only for the environment's reviewed entry point",
+          "egress": [],
+          "id": "sg-0123456789abcdef0",
+          "ingress": [],
+          "name": "sbk-public-d3de798fc7dd-entry",
+          "name_prefix": "y40h2bmq",
+          "owner_id": "c93ycutp",
+          "revoke_rules_on_delete": null,
+          "tags": {
+            "KitEnvironment": "example-rdi",
+            "KitProfile": "rdi-reference",
+            "KitSharedBase": "example-base",
+            "ManagedBy": "mosip-sandbox-kit",
+            "Name": "sbk-public-d3de798fc7dd-entry",
+            "created-by-sandbox-kit": "true",
+            "sandbox-kit-environment": "example-rdi-sandbox-kit"
+          },
+          "tags_all": {},
+          "timeouts": null,
+          "vpc_id": "vpc-0123456789abcdef0"
+        },
+        "after_sensitive": {
+          "egress": [],
+          "ingress": [],
+          "tags": {},
+          "tags_all": {}
+        },
+        "after_unknown": {},
+        "before": {
+          "arn": "6opgv9ia",
+          "description": "Public HTTPS only for the environment's reviewed entry point",
+          "egress": [],
+          "id": "sg-0123456789abcdef0",
+          "ingress": [],
+          "name": "sbk-public-d3de798fc7dd-entry",
+          "name_prefix": "y40h2bmq",
+          "owner_id": "c93ycutp",
+          "revoke_rules_on_delete": null,
+          "tags": {
+            "KitEnvironment": "example-rdi",
+            "KitProfile": "rdi-reference",
+            "KitSharedBase": "example-base",
+            "ManagedBy": "mosip-sandbox-kit",
+            "Name": "sbk-public-d3de798fc7dd-entry",
+            "created-by-sandbox-kit": "true",
+            "sandbox-kit-environment": "example-rdi-sandbox-kit"
+          },
+          "tags_all": {},
+          "timeouts": null,
+          "vpc_id": "vpc-0123456789abcdef0"
+        },
+        "before_sensitive": {
+          "egress": [],
+          "ingress": [],
+          "tags": {},
+          "tags_all": {}
+        }
+      },
+      "mode": "managed",
+      "type": "aws_security_group"
+    },
+    {
+      "address": "module.public_entry.aws_security_group.target[0]",
+      "change": {
+        "actions": [
+          "no-op"
+        ],
+        "after": {
+          "arn": "co8p6d07",
+          "description": "Attach only to Main support; accepts the isolated entry listener",
+          "egress": [],
+          "id": "sg-0123456789abcdef0",
+          "ingress": [],
+          "name": "sbk-public-d3de798fc7dd-target",
+          "name_prefix": "onkr1pnd",
+          "owner_id": "wa2g43am",
+          "revoke_rules_on_delete": null,
+          "tags": {
+            "KitEnvironment": "example-rdi",
+            "KitProfile": "rdi-reference",
+            "KitSharedBase": "example-base",
+            "ManagedBy": "mosip-sandbox-kit",
+            "Name": "sbk-public-d3de798fc7dd-target",
+            "created-by-sandbox-kit": "true",
+            "sandbox-kit-environment": "example-rdi-sandbox-kit"
+          },
+          "tags_all": {},
+          "timeouts": null,
+          "vpc_id": "vpc-0123456789abcdef0"
+        },
+        "after_sensitive": {
+          "egress": [],
+          "ingress": [],
+          "tags": {},
+          "tags_all": {}
+        },
+        "after_unknown": {},
+        "before": {
+          "arn": "co8p6d07",
+          "description": "Attach only to Main support; accepts the isolated entry listener",
+          "egress": [],
+          "id": "sg-0123456789abcdef0",
+          "ingress": [],
+          "name": "sbk-public-d3de798fc7dd-target",
+          "name_prefix": "onkr1pnd",
+          "owner_id": "wa2g43am",
+          "revoke_rules_on_delete": null,
+          "tags": {
+            "KitEnvironment": "example-rdi",
+            "KitProfile": "rdi-reference",
+            "KitSharedBase": "example-base",
+            "ManagedBy": "mosip-sandbox-kit",
+            "Name": "sbk-public-d3de798fc7dd-target",
+            "created-by-sandbox-kit": "true",
+            "sandbox-kit-environment": "example-rdi-sandbox-kit"
+          },
+          "tags_all": {},
+          "timeouts": null,
+          "vpc_id": "vpc-0123456789abcdef0"
+        },
+        "before_sensitive": {
+          "egress": [],
+          "ingress": [],
+          "tags": {},
+          "tags_all": {}
+        }
+      },
+      "mode": "managed",
+      "type": "aws_security_group"
+    },
+    {
+      "address": "module.public_entry.aws_vpc_security_group_egress_rule.entry_to_support[0]",
+      "change": {
+        "actions": [
+          "no-op"
+        ],
+        "after": {
+          "arn": "v78fm32i",
+          "cidr_ipv4": "10.0.3.10/32",
+          "cidr_ipv6": null,
+          "description": null,
+          "from_port": 8443,
+          "id": "nht85lpo",
+          "ip_protocol": "tcp",
+          "prefix_list_id": null,
+          "referenced_security_group_id": null,
+          "security_group_id": "sg-0123456789abcdef0",
+          "security_group_rule_id": "pz8nktm9",
+          "tags": {
+            "KitEnvironment": "example-rdi",
+            "KitProfile": "rdi-reference",
+            "KitSharedBase": "example-base",
+            "ManagedBy": "mosip-sandbox-kit",
+            "created-by-sandbox-kit": "true",
+            "sandbox-kit-environment": "example-rdi-sandbox-kit"
+          },
+          "tags_all": {},
+          "to_port": 8443
+        },
+        "after_sensitive": {
+          "tags": {},
+          "tags_all": {}
+        },
+        "after_unknown": {},
+        "before": {
+          "arn": "v78fm32i",
+          "cidr_ipv4": "10.0.3.10/32",
+          "cidr_ipv6": null,
+          "description": null,
+          "from_port": 8443,
+          "id": "nht85lpo",
+          "ip_protocol": "tcp",
+          "prefix_list_id": null,
+          "referenced_security_group_id": null,
+          "security_group_id": "sg-0123456789abcdef0",
+          "security_group_rule_id": "pz8nktm9",
+          "tags": {
+            "KitEnvironment": "example-rdi",
+            "KitProfile": "rdi-reference",
+            "KitSharedBase": "example-base",
+            "ManagedBy": "mosip-sandbox-kit",
+            "created-by-sandbox-kit": "true",
+            "sandbox-kit-environment": "example-rdi-sandbox-kit"
+          },
+          "tags_all": {},
+          "to_port": 8443
+        },
+        "before_sensitive": {
+          "tags": {},
+          "tags_all": {}
+        }
+      },
+      "mode": "managed",
+      "type": "aws_vpc_security_group_egress_rule"
+    },
+    {
+      "address": "module.public_entry.aws_vpc_security_group_ingress_rule.entry_https[0]",
+      "change": {
+        "actions": [
+          "delete"
+        ],
+        "after": null,
+        "after_sensitive": false,
+        "after_unknown": {},
+        "before": {
+          "arn": "jsb29c1g",
+          "cidr_ipv4": "0.0.0.0/0",
+          "cidr_ipv6": null,
+          "description": null,
+          "from_port": 443,
+          "id": "7xbbq3kh",
+          "ip_protocol": "tcp",
+          "prefix_list_id": null,
+          "referenced_security_group_id": null,
+          "security_group_id": "sg-0123456789abcdef0",
+          "security_group_rule_id": "q4liu404",
+          "tags": {
+            "KitEnvironment": "example-rdi",
+            "KitProfile": "rdi-reference",
+            "KitSharedBase": "example-base",
+            "ManagedBy": "mosip-sandbox-kit",
+            "created-by-sandbox-kit": "true",
+            "sandbox-kit-environment": "example-rdi-sandbox-kit"
+          },
+          "tags_all": {},
+          "to_port": 443
+        },
+        "before_sensitive": {
+          "tags": {},
+          "tags_all": {}
+        }
+      },
+      "mode": "managed",
+      "type": "aws_vpc_security_group_ingress_rule"
+    },
+    {
+      "address": "module.public_entry.aws_vpc_security_group_ingress_rule.support_from_entry[0]",
+      "change": {
+        "actions": [
+          "no-op"
+        ],
+        "after": {
+          "arn": "8t5woz8s",
+          "cidr_ipv4": null,
+          "cidr_ipv6": null,
+          "description": null,
+          "from_port": 8443,
+          "id": "scmw454t",
+          "ip_protocol": "tcp",
+          "prefix_list_id": null,
+          "referenced_security_group_id": "sg-0123456789abcdef0",
+          "security_group_id": "sg-0123456789abcdef0",
+          "security_group_rule_id": "k73gczei",
+          "tags": {
+            "KitEnvironment": "example-rdi",
+            "KitProfile": "rdi-reference",
+            "KitSharedBase": "example-base",
+            "ManagedBy": "mosip-sandbox-kit",
+            "created-by-sandbox-kit": "true",
+            "sandbox-kit-environment": "example-rdi-sandbox-kit"
+          },
+          "tags_all": {},
+          "to_port": 8443
+        },
+        "after_sensitive": {
+          "tags": {},
+          "tags_all": {}
+        },
+        "after_unknown": {},
+        "before": {
+          "arn": "8t5woz8s",
+          "cidr_ipv4": null,
+          "cidr_ipv6": null,
+          "description": null,
+          "from_port": 8443,
+          "id": "scmw454t",
+          "ip_protocol": "tcp",
+          "prefix_list_id": null,
+          "referenced_security_group_id": "sg-0123456789abcdef0",
+          "security_group_id": "sg-0123456789abcdef0",
+          "security_group_rule_id": "k73gczei",
+          "tags": {
+            "KitEnvironment": "example-rdi",
+            "KitProfile": "rdi-reference",
+            "KitSharedBase": "example-base",
+            "ManagedBy": "mosip-sandbox-kit",
+            "created-by-sandbox-kit": "true",
+            "sandbox-kit-environment": "example-rdi-sandbox-kit"
+          },
+          "tags_all": {},
+          "to_port": 8443
+        },
+        "before_sensitive": {
+          "tags": {},
+          "tags_all": {}
+        }
+      },
+      "mode": "managed",
+      "type": "aws_vpc_security_group_ingress_rule"
+    },
+    {
+      "address": "module.public_entry.terraform_data.scope[0]",
+      "change": {
+        "actions": [
+          "no-op"
+        ],
+        "after": {
+          "id": "43eb53b4-4442-6183-1e56-845b7a45b136",
+          "input": "example-rdi.sandbox.example.org",
+          "output": "example-rdi.sandbox.example.org",
+          "store": null,
+          "triggers_replace": null
+        },
+        "after_sensitive": {},
+        "after_unknown": {},
+        "before": {
+          "id": "43eb53b4-4442-6183-1e56-845b7a45b136",
+          "input": "example-rdi.sandbox.example.org",
+          "output": "example-rdi.sandbox.example.org",
+          "store": null,
+          "triggers_replace": null
+        },
+        "before_sensitive": {}
+      },
+      "mode": "managed",
+      "type": "terraform_data"
+    },
+    {
+      "address": "module.public_entry.terraform_data.target_scope[0]",
+      "change": {
+        "actions": [
+          "no-op"
+        ],
+        "after": {
+          "id": "91109830-85f7-8c78-9eb6-91748771f03a",
+          "input": "i-0123456789abcdef0",
+          "output": "i-0123456789abcdef0",
+          "store": null,
+          "triggers_replace": null
+        },
+        "after_sensitive": {},
+        "after_unknown": {},
+        "before": {
+          "id": "91109830-85f7-8c78-9eb6-91748771f03a",
+          "input": "i-0123456789abcdef0",
+          "output": "i-0123456789abcdef0",
+          "store": null,
+          "triggers_replace": null
+        },
+        "before_sensitive": {}
+      },
+      "mode": "managed",
+      "type": "terraform_data"
+    }
+  ]
+}

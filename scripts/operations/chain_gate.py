@@ -11,6 +11,7 @@ import argparse
 import datetime as dt
 import json
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -26,10 +27,10 @@ import chain_state_store
 import dev_continuation
 import kit_environments as ke
 
-MUTATING = frozenset({'deploy', 'recover', 'pause', 'resume', 'teardown', 'delete-data', 'interrupted-resume-test', 'journey'})
+MUTATING = frozenset({'deploy', 'cleanup', 'recover', 'pause', 'resume', 'teardown', 'delete-data', 'interrupted-resume-test', 'journey'})
 REVIEW_LIFETIME = dt.timedelta(hours=48)
 # What a later run may do to an existing deployment under its own authorization. Deploying stages stay with the run (and commit) that created the deployment.
-LATER_STAGES = frozenset({'pause', 'resume', 'teardown', 'vpn-journey'})
+LATER_STAGES = frozenset({'pause', 'resume', 'teardown', 'vpn-journey', 'public-entry'})
 
 
 class GateRefused(Exception):
@@ -94,10 +95,13 @@ def authorize(environment, chain_id, stage, action, *, actions, now=None, review
                                  review_sha256, plan_sha256, review_issued_at)
         authorization_id = operation or chain_id
         record, _, _ = store.read(authorization_id)
-        # Under the original authorization, teardown alone may run from a newer commit on the registered branch: a source fix
-        # must never strand deployed resources. Everything else must run at exactly the authorized commit.
+        # Allow fixes for teardown and for public-entry cleanup (the smoke's, or a deployed chain's entry removal) on the registered branch,
+        # so a leftover entry can be removed by a later fixed commit. Creation still requires the exact authorized commit.
+        smoke_cleanup = (stage == 'public-entry' and action == 'cleanup' and
+                         'cleanup' in (record.get('stages') or {}).get('public-entry', []))
         commit_ok = record.get('commit') == actions.get('sha') or (
-            operation is None and stage == 'teardown' and isinstance(actions.get('sha'), str) and len(actions['sha']) == 40)
+            operation is None and (stage == 'teardown' or smoke_cleanup) and
+            isinstance(actions.get('sha'), str) and bool(re.fullmatch(r'[0-9a-f]{40}', actions['sha'])))
         if (record.get('id') != authorization_id or record.get('actor') != actions.get('actor') or
                 record.get('actor') != actions.get('triggering_actor') or not commit_ok):
             raise ValueError('This run is not the authorized actor at the authorized commit')
@@ -109,6 +113,9 @@ def authorize(environment, chain_id, stage, action, *, actions, now=None, review
         if (operation is None and state['revision'] != record['commit']) or state['environment'] != environment:
             raise ValueError('Chain state differs from the authorization')
         attempts = state['stages'].get(stage, [])
+        if smoke_cleanup and record.get('commit') != actions.get('sha') and not any(
+                'applying' in history for history in attempts[:-1]):
+            raise ValueError('Cross-revision public-entry cleanup requires an earlier apply attempt')
         mutating = action in MUTATING
         attempt = len(attempts) if mutating else len(attempts) + 1
         phase = 'scope'

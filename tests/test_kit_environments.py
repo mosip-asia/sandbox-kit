@@ -123,6 +123,7 @@ class Environments(unittest.TestCase):
         base['dns'].pop('hosted_zone_id', None)
         base['environments']['hackathon-small'].pop('dns_records', None)
         base['environments']['sandboxkit'].pop('dns_records', None)
+        base['environments']['sandboxkit'].pop('public_access', None)
         good = copy.deepcopy(base)
         good['dns']['hosted_zone_id'] = 'ZEXAMPLE12345'
         good['environments']['hackathon-small']['dns_records'] = True

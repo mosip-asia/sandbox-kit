@@ -9,6 +9,11 @@ import unittest
 
 KIT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(KIT / 'scripts/operations'))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts/implementation'))
+import kit_environments as ke
+
+REFERENCE = ke.reference()['id']
+DOMAIN = ke.reference()['domain']
 from reference_collectors import KubernetesCollector
 
 
@@ -116,9 +121,9 @@ class KitRoutingWorkloads(unittest.TestCase):
 
     def test_each_cluster_gets_only_its_own_reviewed_set_and_only_for_the_reference_profile(self):
         from reference_collectors import reference_kit_workloads, REFERENCE_ROUTING_WORKLOADS
-        self.assertEqual(reference_kit_workloads('sandboxkit', 'main'), REFERENCE_ROUTING_WORKLOADS)
-        self.assertEqual(reference_kit_workloads('sandboxkit', 'observ'), frozenset({('Deployment', 'cattle-system', 'rancher-webhook')}))
-        self.assertEqual(reference_kit_workloads('sandboxkit', 'elsewhere'), frozenset())
+        self.assertEqual(reference_kit_workloads(REFERENCE, 'main'), REFERENCE_ROUTING_WORKLOADS)
+        self.assertEqual(reference_kit_workloads(REFERENCE, 'observ'), frozenset({('Deployment', 'cattle-system', 'rancher-webhook')}))
+        self.assertEqual(reference_kit_workloads(REFERENCE, 'elsewhere'), frozenset())
         for cluster in ('main', 'observ'):
             self.assertEqual(reference_kit_workloads('hackathon-small', cluster), frozenset())       # the baseline has no portals group, so no routing workload
         with self.assertRaises(Exception):
@@ -167,7 +172,7 @@ class KitRoutingWorkloads(unittest.TestCase):
         items = [('Deployment', 'admin', 'admin-hotlist'), ('Deployment', 'admin', 'rancher-webhook'), ('Deployment', 'admin', 'stray')]
         strict = self.census(items, cluster='observ')
         self.assertEqual(strict['owned_count'], 2)
-        reviewed = self.census(items + [('Deployment', 'cattle-system', 'rancher-webhook')], cluster='observ', kit_workloads=reference_kit_workloads('sandboxkit', 'observ'))
+        reviewed = self.census(items + [('Deployment', 'cattle-system', 'rancher-webhook')], cluster='observ', kit_workloads=reference_kit_workloads(REFERENCE, 'observ'))
         self.assertEqual([row['name'] for row in reviewed['owned']], ['rancher-webhook', 'stray'])         # admin/rancher-webhook is another namespace's workload of the same name
 
     def test_the_reviewed_set_is_exactly_what_the_routing_manifest_creates(self):

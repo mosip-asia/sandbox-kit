@@ -274,6 +274,32 @@ class JobsApi(unittest.TestCase):
         src.jobs = lambda: jobs
         return {r['job']: r for r in ce.build(CONTEXT, needs, src)['stages']}
 
+    def test_nested_cache_is_attributed_as_its_own_stage(self):
+        rows = self.build([api_job('start / preflight / preflight', 'success', 1),
+                           api_job('start / artifact_prepare / cache', 'success', 2),
+                           api_job('start / credentials', 'success', 3)])
+        row = rows['artifact_prepare']
+        self.assertEqual((row['stage'], row['action'], row['result'], row['job_ids']),
+                         ('capacity', 'artifact-prepare', 'success', [2]))
+
+    def test_nested_cache_failure_gets_its_own_failure_phase(self):
+        rows = self.build([api_job('start / artifact_prepare / cache', 'failure', 7,
+                                   failing('Populate or verify the locked artifact cache'))])
+        row = rows['artifact_prepare']
+        self.assertEqual((row['result'], row['failure_phase'], row['job_ids']), ('failure', 'artifact_cache', [7]))
+
+    def test_historical_top_level_cache_record_takes_precedence(self):
+        needs = selection_needs()
+        needs['artifact_prepare'] = node('failure')
+        rows = self.build([api_job('start / artifact_prepare / cache', 'success', 8),
+                           api_job('artifact_prepare / cache', 'failure', 9,
+                                   failing('Populate or verify the locked artifact cache'))], needs)
+        self.assertEqual((rows['artifact_prepare']['result'], rows['artifact_prepare']['job_ids']), ('failure', [9]))
+
+    def test_unrelated_nested_names_do_not_create_cache_evidence(self):
+        rows = self.build([api_job('start / artifact_prepare_other / cache', 'success', 4)])
+        self.assertNotIn('artifact_prepare', rows)
+
     def test_every_job_of_a_reusable_workflow_is_kept_not_just_the_first(self):
         needs = selection_needs()
         needs['platform_review'] = node('failure', attempt='1', review_sha256=D('6'), bundle_sha256=D('7'))
@@ -334,6 +360,17 @@ class JobsApi(unittest.TestCase):
                            api_job('capacity_apply / apply', 'success', 4)])
         self.assertEqual(rows['capacity_apply']['job_ids'], [4])
         self.assertNotIn('start', rows)
+
+    def test_public_entry_failure_and_cleanup_are_recorded(self):
+        needs = selection_needs()
+        needs['public_entry_public_probe'] = node('failure')
+        needs['public_entry_probe_cleanup'] = node('success')
+        rows = self.build([api_job('public_entry_public_probe', 'failure', 81, failing('Probe the public entry')),
+                           api_job('public_entry_probe_cleanup / chain', 'success', 82)], needs)
+        self.assertEqual((rows['public_entry_public_probe']['stage'], rows['public_entry_public_probe']['result'],
+                          rows['public_entry_public_probe']['job_ids']), ('public-entry', 'failure', [81]))
+        self.assertEqual((rows['public_entry_probe_cleanup']['action'], rows['public_entry_probe_cleanup']['result']),
+                         ('cleanup', 'success'))
 
 
 LOWER = 'hunterhunterhunterhunterhunterhunterhunterhunter2secretvalue'
@@ -786,7 +823,8 @@ class Wiring(unittest.TestCase):
         job = jobs['chain_evidence']
         self.assertTrue(job['continue-on-error'])
         self.assertIn('always()', job['if'])
-        self.assertTrue({'inventory', 'abandon', 'teardown_apply', 'mosip_apply_r4', 'net_diag_mosip', 'routing_diag'} <= set(job['needs']))
+        self.assertTrue({'inventory', 'abandon', 'teardown_apply', 'mosip_apply_r4', 'net_diag_mosip', 'routing_diag',
+                         'public_entry_publish', 'public_entry_public_probe', 'public_entry_private_probe', 'public_entry_probe_cleanup'} <= set(job['needs']))
         for name, other in jobs.items():
             needs = other.get('needs', [])
             needs = [needs] if isinstance(needs, str) else needs
@@ -796,7 +834,7 @@ class Wiring(unittest.TestCase):
 
     def test_every_job_the_orchestrator_runs_is_known_to_the_collector_or_is_not_a_stage_job(self):
         jobs = self.workflow()
-        unknown = [n for n in jobs if ce.parse_job(n) is None and not re.match(r'^(resolve_profile|status|cancel|drill_|authorize_start|tls_prepare|start|resume_|destroy_|end_|op_|keep_deployment|chain_evidence|esignet_)', n)]
+        unknown = [n for n in jobs if ce.parse_job(n) is None and not re.match(r'^(resolve_profile|status|cancel|drill_|authorize_start|tls_prepare|start|resume_|destroy_|end_|op_|keep_deployment|register_app|chain_evidence|esignet_)', n)]
         self.assertEqual(unknown, [])
 
 

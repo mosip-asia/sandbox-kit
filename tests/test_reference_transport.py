@@ -17,17 +17,19 @@ import unittest
 KIT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(KIT/'scripts/operations'))
 from reference_transport import source_hashes,preflight,verify_ec2,sha,nginx_config,Transport,main
-from test_reference_cluster import inventory
+from test_reference_cluster import inventory, REFERENCE, ke
 
 
 def with_disks():
     inv=inventory();number=1
     for cluster,disks in [('main',{'nfs':300,'postgres':200,'activemq':30}),('observ',{'nfs':64})]:
-        host=inv['hosts']['sandboxkit-'+cluster+'-support-1'];host['data_disks']={}
+        host=inv['hosts'][REFERENCE+'-'+cluster+'-support-1'];host['data_disks']={}
         for name,size in disks.items():
             host['data_disks'][name]={'volume_id':'vol-'+format(number,'017x'),'size_gib':size,'encrypted':True};number+=1
     return inv
 
+
+import kit_environments as ke
 
 class ReferenceTransport(unittest.TestCase):
     def test_host_copy_is_checked_against_the_review_before_execution(self):
@@ -60,17 +62,17 @@ class ReferenceTransport(unittest.TestCase):
             root=Path(folder);(root/'tls').mkdir();hashes={}
             for name in ['main.crt','main.key','observ.crt','observ.key']:
                 path=root/'tls'/name;path.write_text('fixture-'+name);path.chmod(0o600);hashes['tls/'+name]=sha(path)
-            review={'scope':'sandboxkit-reference-host-bootstrap','expires_at':(datetime.datetime.now(datetime.timezone.utc)+datetime.timedelta(hours=1)).isoformat(),'source_hashes':source_hashes(),'lock_sha256':sha(KIT/'upstream-lock.json'),'phase':'deploy','vpc_id':'vpc-'+'1'*17,'material_hashes':hashes,'initialize_volume_ids':[],'main_public_hosts':['api.sandboxkit.sandbox.fixture.invalid']}
+            review={'scope':'sandboxkit-reference-host-bootstrap','expires_at':(datetime.datetime.now(datetime.timezone.utc)+datetime.timedelta(hours=1)).isoformat(),'source_hashes':source_hashes(),'lock_sha256':sha(KIT/'upstream-lock.json'),'phase':'deploy','vpc_id':'vpc-'+'1'*17,'material_hashes':hashes,'initialize_volume_ids':[],'public_applications':ke.selected_public_applications(REFERENCE),'main_public_hosts':['api.sandboxkit.sandbox.fixture.invalid']}
             self.assertEqual(len(preflight(review,inv,root)),11)
             stale = dict(review, source_hashes=dict(review['source_hashes'], **{'scripts/operations/reference_host.py': '0' * 64}))
             with self.assertRaisesRegex(ValueError, 'source/lock differs'):
                 preflight(stale, inv, root)
             self.assertEqual(len(preflight(dict(review,phase='reapply'),inv,root)),11)
-            recovery=dict(review,resume_from='main-nginx',initialize_volume_ids=[inv['hosts']['sandboxkit-observ-support-1']['data_disks']['nfs']['volume_id']])
+            recovery=dict(review,resume_from='main-nginx',initialize_volume_ids=[inv['hosts'][REFERENCE + '-observ-support-1']['data_disks']['nfs']['volume_id']])
             self.assertEqual(len(preflight(recovery,inv,root)),11)
-            recovery['initialize_volume_ids']=[inv['hosts']['sandboxkit-main-support-1']['data_disks']['nfs']['volume_id']]
+            recovery['initialize_volume_ids']=[inv['hosts'][REFERENCE + '-main-support-1']['data_disks']['nfs']['volume_id']]
             with self.assertRaises(ValueError):preflight(recovery,inv,root)
-            bad=dict(review,phase='reapply',initialize_volume_ids=[inv['hosts']['sandboxkit-main-support-1']['data_disks']['nfs']['volume_id']])
+            bad=dict(review,phase='reapply',initialize_volume_ids=[inv['hosts'][REFERENCE + '-main-support-1']['data_disks']['nfs']['volume_id']])
             with self.assertRaises(ValueError):preflight(bad,inv,root)
             (root/'tls/main.key').chmod(0o644)
             with self.assertRaises(ValueError):preflight(review,inv,root)
@@ -81,7 +83,7 @@ class ReferenceTransport(unittest.TestCase):
             for name in ['main.crt','main.key','observ.crt','observ.key']:
                 path=root/'tls'/name;path.write_text('fixture-'+name);path.chmod(0o600);hashes['tls/'+name]=sha(path)
             inventory_path=root/'inventory.json';inventory_path.write_text(json.dumps(with_disks()))
-            review={'scope':'sandboxkit-reference-host-bootstrap','expires_at':(datetime.datetime.now(datetime.timezone.utc)+datetime.timedelta(hours=1)).isoformat(),'source_hashes':source_hashes(),'lock_sha256':sha(KIT/'upstream-lock.json'),'phase':'deploy','vpc_id':'vpc-'+'1'*17,'material_hashes':hashes,'initialize_volume_ids':[],'main_public_hosts':['api.sandboxkit.sandbox.fixture.invalid'],'inventory_sha256':sha(inventory_path),'approved':False}
+            review={'scope':'sandboxkit-reference-host-bootstrap','expires_at':(datetime.datetime.now(datetime.timezone.utc)+datetime.timedelta(hours=1)).isoformat(),'source_hashes':source_hashes(),'lock_sha256':sha(KIT/'upstream-lock.json'),'phase':'deploy','vpc_id':'vpc-'+'1'*17,'material_hashes':hashes,'initialize_volume_ids':[],'public_applications':ke.selected_public_applications(REFERENCE),'main_public_hosts':['api.sandboxkit.sandbox.fixture.invalid'],'inventory_sha256':sha(inventory_path),'approved':False}
             path=root/'review.json';path.write_text(json.dumps(review));path.chmod(0o600)
             command=['reference_transport.py','--review',str(path),'--review-sha256',sha(path),'--inventory',str(inventory_path),'--materials',str(root),'--artifacts',str(root),'--work',str(root/'work'),'--output',str(root/'result.json'),'--profile','fixture-profile']
             public=io.StringIO()
@@ -102,7 +104,7 @@ class ReferenceTransport(unittest.TestCase):
 
 
     def test_first_contact_uses_openssh_and_records_per_run_fingerprints(self):
-        host={'sandboxkit-main-control-1': {'id':'i-'+'1'*17,'private_ip':'10.0.0.1'}}
+        host={REFERENCE + '-main-control-1': {'id':'i-'+'1'*17,'private_ip':'10.0.0.1'}}
         with tempfile.TemporaryDirectory() as folder:
             args=types.SimpleNamespace(work=Path(folder),ssh_key=Path('/tmp/key'))
             review={'expires_at':(datetime.datetime.now(datetime.timezone.utc)+datetime.timedelta(hours=1)).isoformat(),
@@ -116,8 +118,8 @@ class ReferenceTransport(unittest.TestCase):
                 return b''
             transport.run=run
             transport.authenticate()
-            transport.remote('sandboxkit-main-control-1','hostname')
-            options=transport.options('sandboxkit-main-control-1')
+            transport.remote(REFERENCE + '-main-control-1','hostname')
+            options=transport.options(REFERENCE + '-main-control-1')
             self.assertIn('StrictHostKeyChecking=accept-new',options)
             self.assertIn('GlobalKnownHostsFile=/dev/null',options)
             self.assertIn('HostKeyAlias=i-'+'1'*17,options)
@@ -162,7 +164,7 @@ class ReferenceTransport(unittest.TestCase):
     def test_inspection_retains_read_errors_privately_and_never_bootstraps(self):
         with tempfile.TemporaryDirectory() as folder:
             hosts={name:host for name,host in with_disks()['hosts'].items()
-                   if name in ('sandboxkit-main-control-1','sandboxkit-main-worker-1','sandboxkit-main-support-1')}
+                   if name in (REFERENCE + '-main-control-1',REFERENCE + '-main-worker-1',REFERENCE + '-main-support-1')}
             transport=Transport(types.SimpleNamespace(work=Path(folder)),
                 {'expires_at':(datetime.datetime.now(datetime.timezone.utc)+datetime.timedelta(hours=1)).isoformat()},hosts,{},[])
             calls=[]
@@ -172,9 +174,9 @@ class ReferenceTransport(unittest.TestCase):
             transport.remote=remote
             result=transport.inspect_diagnostics()
             self.assertEqual(len(calls),20)
-            self.assertEqual(set(result['sandboxkit-main-control-1']),{'services','processes','resources','nodes','pods','events','cluster-identity','dns','rancher-agent'})
-            self.assertEqual(set(result['sandboxkit-main-worker-1']),{'services','processes','resources'})
-            self.assertEqual(set(result['sandboxkit-main-support-1']),{'services','processes','resources','support','nginx-candidate','storage','postgres','api-proxy'})
+            self.assertEqual(set(result[REFERENCE + '-main-control-1']),{'services','processes','resources','nodes','pods','events','cluster-identity','dns','rancher-agent'})
+            self.assertEqual(set(result[REFERENCE + '-main-worker-1']),{'services','processes','resources'})
+            self.assertEqual(set(result[REFERENCE + '-main-support-1']),{'services','processes','resources','support','nginx-candidate','storage','postgres','api-proxy'})
             for name,command,kwargs in calls:
                 self.assertTrue(kwargs['sensitive']);self.assertEqual(kwargs['timeout'],45)
                 self.assertNotIn('execute-reviewed-bootstrap',command)
@@ -200,7 +202,7 @@ class ReferenceTransport(unittest.TestCase):
                 {'expires_at':(datetime.datetime.now(datetime.timezone.utc)+datetime.timedelta(hours=1)).isoformat()},with_disks()['hosts'],{},[])
             calls=[];transport.copy=lambda *args:None
             transport.remote=lambda name,command,**kwargs:calls.append(command)
-            transport.prepare_recovery('sandboxkit-main-support-1',{})
+            transport.prepare_recovery(REFERENCE + '-main-support-1',{})
             script=shlex.split(calls[0])[-1]
             manifest=KIT/'terraform/os-package-payloads.json'
             packages={p['package']:p for p in json.loads(manifest.read_bytes())['packages']}
@@ -212,7 +214,7 @@ class ReferenceTransport(unittest.TestCase):
             with patch('pathlib.Path',return_value=manifest),patch('subprocess.check_output',return_value='wrong'):
                 with self.assertRaises(AssertionError):exec(script,{})
             self.assertEqual(len(calls),1)
-            transport.prepare_recovery('sandboxkit-observ-control-1',{})
+            transport.prepare_recovery(REFERENCE + '-observ-control-1',{})
             self.assertIn('verified_artifacts',calls[-1])
 
     def test_archive_transfer_streams_and_token_handoff_stays_off_command_line(self):
@@ -226,13 +228,13 @@ class ReferenceTransport(unittest.TestCase):
             received=[]
             def run(command,**kwargs):
                 self.assertIn('stdin',kwargs);received.append(kwargs['stdin'].read());return b''
-            transport.run=run;transport.copy('sandboxkit-main-control-1',source,'/fixture-only')
+            transport.run=run;transport.copy(REFERENCE + '-main-control-1',source,'/fixture-only')
             with tarfile.open(fileobj=io.BytesIO(received[0])) as archive:
                 self.assertEqual(archive.extractfile('./fixture.txt').read(),b'fixture')
             calls=[];token=b'1'*64+b'\n'
             def remote(name,command,**kwargs):
                 calls.append((name,command,kwargs));return token if len(calls)==1 else b''
-            transport.remote=remote;transport.token('sandboxkit-main-control-1','sandboxkit-main-etcd-1')
+            transport.remote=remote;transport.token(REFERENCE + '-main-control-1',REFERENCE + '-main-etcd-1')
             self.assertEqual(calls[1][2]['data'],token)
             self.assertTrue(calls[1][2]['sensitive'])
             self.assertNotIn(token.decode().strip(),calls[1][1])
@@ -255,7 +257,7 @@ class ReferenceTransport(unittest.TestCase):
                 self.assertEqual(kwargs['stdin'].read(),b'fixture-archive');return b''
             transport.run=receive
             with patch('reference_transport.subprocess.Popen',return_value=Producer()):
-                transport.copy('sandboxkit-main-control-1',source,'/fixture-only')
+                transport.copy(REFERENCE + '-main-control-1',source,'/fixture-only')
             self.assertEqual(waits,[30])
 
 

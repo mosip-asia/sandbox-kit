@@ -120,12 +120,18 @@ output "inventory" {
     status   = "planned_or_managed; runtime readiness is separate"
     vm_count = length(local.hosts)
     hosts = { for name, host in local.hosts : name => {
-      id            = aws_instance.host[name].id, private_ip = aws_instance.host[name].private_ip
-      instance_type = host.instance_type, roles = host.roles
-      root_disk_gib = host.root_disk_gib, public_ipv4 = var.placement[host.group].public_ipv4
+      id                 = aws_instance.host[name].id, private_ip = aws_instance.host[name].private_ip
+      security_group_ids = aws_instance.host[name].vpc_security_group_ids
+      instance_type      = host.instance_type, roles = host.roles
+      root_disk_gib      = host.root_disk_gib, public_ipv4 = var.placement[host.group].public_ipv4
       data_disks = { for key, disk in local.disks : disk.name => {
         volume_id = aws_ebs_volume.data[key].id, size_gib = disk.size_gib, encrypted = true, retained = true
       } if disk.host_name == name }
     } }
   }
+}
+
+output "instance_security_groups" {
+  description = "The security groups planned for each foundation host."
+  value       = { for name, host in local.hosts : name => var.placement[host.group].security_group_ids }
 }

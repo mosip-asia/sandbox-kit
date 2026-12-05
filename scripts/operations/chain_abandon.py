@@ -19,6 +19,7 @@ sys.path.insert(0, str(KIT / 'scripts/operations'))
 sys.path.insert(0, str(KIT / 'scripts/implementation'))
 
 import chain_authorization_dispatch as dispatch
+from chain_execution_record import claim_key
 import chain_ownership
 import chain_state_store
 import kit_environments as ke
@@ -56,6 +57,27 @@ def run(environment, chain_id, actions, *, config=None, store=None, state_factor
         # A mutation is settled only by a teardown whose survivor audit passed (recorded `verified`); nothing
         # else releases a chain that has applied anything.
         torn_down = any(history[-1] == 'verified' for history in state['stages'].get('teardown', []))
+        smoke_attempts = state['stages'].get('public-entry', [])
+        if (operation is None and not torn_down and set(state['stages']) == {'public-entry'} and
+                record.get('stages') == {'public-entry': ['cleanup', 'deploy', 'plan']} and
+                smoke_attempts and smoke_attempts[-1][-1] == 'verified'):
+            phase = 'smoke_cleanup_claim'
+            identity = {'authorization_id': chain_id, 'environment': environment,
+                        'generation': state['deployment_generation'], 'stage': 'public-entry',
+                        'action': 'cleanup', 'attempt': len(smoke_attempts)}
+            prefix = f'environments/{environment}/execution-claims/'
+            key = prefix + claim_key(identity) + '.json'
+            claim = store.client.get_object(Bucket=store.bucket, Key=key, ExpectedBucketOwner=store.account_id)
+            body = json.loads(claim['Body'].read(16384))
+            deploy_key = prefix + claim_key(dict(identity, action='deploy')) + '.json'
+            other_claim = store.client.list_object_versions(
+                Bucket=store.bucket, Prefix=deploy_key, ExpectedBucketOwner=store.account_id)
+            torn_down = (claim.get('ServerSideEncryption') == 'aws:kms' and
+                         claim.get('SSEKMSKeyId') == store.kms_key_arn and
+                         not other_claim.get('IsTruncated') and
+                         not any(row.get('Key') == deploy_key for field in ('Versions', 'DeleteMarkers')
+                                 for row in other_claim.get(field, [])) and
+                         all(body.get(name) == value for name, value in identity.items()))
         if mutated and not torn_down:
             phase = 'stages_present'
             raise ValueError('A stage attempt started applying and no verified teardown exists')

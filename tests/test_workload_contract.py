@@ -13,6 +13,7 @@ KIT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(KIT / 'scripts/operations'))
 sys.path.insert(0, str(KIT / 'scripts/implementation'))
 import workload_contract as wc
+from kit_environments import reference
 
 DIGEST = '@sha256:' + '1' * 64
 OTHER = '@sha256:' + '2' * 64
@@ -244,7 +245,7 @@ class FailClosed(unittest.TestCase):
                                         'observation_workload_contract': {'path': 'obs', 'sha256': 'obs-sha'}},
                                read=lambda record: json.dumps(observation).encode(), kube=object(),
                                uids={'main': 'uid-main', 'observ': 'uid-observ'},
-                               commands=SimpleNamespace(work=Path(tempfile.mkdtemp()), environment='sandboxkit'), version='v',
+                               commands=SimpleNamespace(work=Path(tempfile.mkdtemp()), environment=reference()['id']), version='v',
                                masterdata=SimpleNamespace(verify=lambda: (order.append('masterdata'), b'm')[1]))
         with mock.patch('reference_release.ReleaseCollector', collector):
             FirstRun.verify_mosip(fake)
@@ -254,7 +255,7 @@ class FailClosed(unittest.TestCase):
     def test_the_reference_review_builder_refuses_without_a_contract(self):
         import reference_template as rt
         with self.assertRaisesRegex(ValueError, 'needs its generated workload contract'):
-            rt.mosip_review('sandboxkit', {}, '.', {}, '.', b'', b'', 'k' * 64, b'', 'abc', None)
+            rt.mosip_review(reference()['id'], {}, '.', {}, '.', b'', b'', 'k' * 64, b'', 'abc', None)
 
     def test_the_selection_verify_already_refuses_without_a_contract(self):
         from profile_verify import verify

@@ -22,7 +22,8 @@ from orchestrator_preflight import AwsCliClient, aws_read
 import protected_store_verifier
 
 
-SCOPE_NAMES = {'deploy-and-verify', 'rehearsal-and-teardown'}
+SMOKE_SCOPE = 'public-entry-smoke'
+SCOPE_NAMES = {'deploy-and-verify', 'rehearsal-and-teardown', SMOKE_SCOPE}
 AUTH_LIFETIME = dt.timedelta(hours=72)
 # Development holds only: the setup run asks for a longer hold through KIT_DEV_HOLD_DAYS (2 to 7). The authorization then lives the hold, plus time for the setup to
 # reach the hold, plus the reviewed-teardown margin (dev_continuation.CLEANUP_MARGIN). The normal orchestrator never sets the variable and keeps 72 hours.
@@ -110,6 +111,10 @@ def _profile_stages(environment, profile, capabilities=()):
     planned = {'capacity', 'hosts', 'observation', 'rancher', 'platform', 'mosip'}
     result = {stage: sorted(({'plan', 'deploy', 'recover'} if stage in planned else {'deploy', 'recover'}))
               for stage in stages}
+    public_apps = environment.get('public_applications')
+    if (profile == 'rdi-reference' and isinstance(public_apps, list) and len(public_apps) == 2 and
+            all(isinstance(app, str) for app in public_apps) and set(public_apps) == {'register-id', 'iam'}):
+        result['public-entry'] = ['cleanup', 'deploy', 'plan']
     result['verify'] = ['inspect', 'journey', 'verify']
     result['vpn-journey'] = ['journey']
     if 'esignet' in capabilities:
@@ -136,7 +141,8 @@ def _capabilities(env_id, config):
 
 
 def build_authorization(*, environment, lifecycle_scope, actor, repository, ref, commit,
-                       run_id, config_bytes, lock_digests, profile, capabilities, now):
+                       run_id, config_bytes, lock_digests, profile, capabilities, now,
+                       public_applications=()):
     """Build the one-environment scope selected by the browser dispatch."""
     if (lifecycle_scope not in SCOPE_NAMES or not isinstance(run_id, str) or
             not re.fullmatch(r'[0-9]{1,20}', run_id) or not isinstance(now, dt.datetime) or
@@ -145,7 +151,13 @@ def build_authorization(*, environment, lifecycle_scope, actor, repository, ref,
     if not isinstance(config_bytes, bytes) or not config_bytes or not isinstance(lock_digests, dict):
         raise ValueError('Current configuration and lock digests are required')
     mode = 'rehearsal' if lifecycle_scope == 'rehearsal-and-teardown' else 'retain'
-    scope = {'completion_mode': mode}
+    scope = {'completion_mode': mode, 'public_applications': list(public_applications)}
+    stages = _profile_stages(scope, profile, capabilities)
+    if lifecycle_scope == SMOKE_SCOPE:
+        if 'public-entry' not in stages:
+            raise ValueError('Public-entry smoke requires an opted-in RDI environment')
+        stages = {'public-entry': stages['public-entry']}
+        capabilities = ()
     authorization = {
         'id': 'chain-' + run_id,
         'actor': actor,
@@ -155,7 +167,7 @@ def build_authorization(*, environment, lifecycle_scope, actor, repository, ref,
         'config_sha256': hashlib.sha256(config_bytes).hexdigest(),
         'lock_sha256': lock_digests,
         'environments': {environment: {'profile': profile, 'capabilities': sorted(capabilities)}},
-        'stages': _profile_stages(scope, profile, capabilities),
+        'stages': stages,
         'recovery_limit': recovery_limit(),
         'completion_mode': mode,
         'issued_at': now.astimezone(dt.timezone.utc).isoformat(timespec='seconds').replace('+00:00', 'Z'),
@@ -182,7 +194,7 @@ def validate_current_scope(authorization, *, environment, lifecycle_scope, actio
         commit=actions['sha'], run_id=str(run_id),
         config_bytes=Path(config_path or KIT / 'sandbox-kit.config.json').read_bytes(),
         lock_digests=_lock_digests(KIT), profile=registered['profile'],
-        capabilities=_capabilities(environment, config), now=dt.datetime.fromisoformat(
+        capabilities=_capabilities(environment, config), public_applications=registered['public_applications'], now=dt.datetime.fromisoformat(
             authorization['issued_at'].replace('Z', '+00:00')))
     for name in ('id', 'repository', 'ref', 'commit', 'config_sha256', 'lock_sha256',
                  'environments', 'stages', 'recovery_limit', 'completion_mode', 'issued_at', 'expires_at'):
@@ -271,6 +283,7 @@ def persist(environment, lifecycle_scope, *, config_path=None, environment_vars=
             commit=env.get('GITHUB_SHA'), run_id=env.get('GITHUB_RUN_ID'),
             config_bytes=config_path.read_bytes(), lock_digests=_lock_digests(KIT),
             profile=registered['profile'], capabilities=_capabilities(environment, config),
+            public_applications=registered['public_applications'],
             now=now or dt.datetime.now(dt.timezone.utc))
         request = {name: authorization[name] for name in chain_authorization.REQUEST_FIELDS
                    if name != 'recovery_attempt'}

@@ -14,6 +14,7 @@ from ida_credential_path import IdaCredentialPath, SALT_ROWS
 from esignet_operation import Operation
 from reference_collectors import KubernetesCollector
 from reference_release import ReleaseCollector
+from kit_environments import reference
 
 ROWS = [{'id': i, 'salt': 'S%03dsalt' % i} for i in range(SALT_ROWS)]
 
@@ -163,7 +164,7 @@ class OperationWiringTests(unittest.TestCase):
         operation.config = {'workload_contract': {'path': 'fixture', 'sha256': 'f'*64}}
         operation.read = lambda *a, **k: b''
         operation.kube = object()
-        operation.commands = types.SimpleNamespace(environment='sandboxkit')
+        operation.commands = types.SimpleNamespace(environment=reference()['id'])
         return operation
 
     def test_services_seeds_and_verify_phases_only_read(self):

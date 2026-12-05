@@ -9,6 +9,7 @@ sys.path.insert(0, str(KIT / 'scripts/implementation'))
 sys.path.insert(0, str(KIT / 'scripts/operations'))
 sys.path.insert(0, str(KIT / 'tests'))
 CACHE = KIT / 'private/upstream-artifacts'
+from kit_environments import reference
 
 
 @unittest.skipUnless(CACHE.is_dir(), 'locked chart cache required')
@@ -68,7 +69,7 @@ class Captcha(unittest.TestCase):
     def test_the_checked_in_environments_leave_captcha_off(self):
         import registered_config
         config = registered_config.checked_in()
-        for name in ('hackathon-small', 'sandboxkit'):
+        for name in ('hackathon-small', reference()['id']):
             self.assertIs(config['environments'][name]['esignet']['captcha'], False, name)
 
 

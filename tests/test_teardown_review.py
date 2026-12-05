@@ -12,6 +12,11 @@ sys.path[:0] = [str(KIT/'scripts/operations'), str(KIT/'scripts/implementation')
 import review_preparation as rp
 from esignet_lifecycle import protect_retained, protect_initializers, complete_disposal
 from reference_runtime import assert_plan
+import kit_environments as ke
+
+CONFIG = ke.load()
+REFERENCE = ke.reference(CONFIG)['id']
+NAMES = ke.identifiers(REFERENCE, CONFIG)
 
 sha = lambda data: hashlib.sha256(data).hexdigest()
 NOW = datetime.datetime(2026, 11, 10, tzinfo=datetime.timezone.utc)
@@ -73,7 +78,7 @@ class TeardownReview(unittest.TestCase):
                  'kubectl': {'path': shared[1]['path'], 'sha256': shared[1]['sha256']},
                  'clusters': {c: {'kubeconfig': {'path': r['path'], 'sha256': r['sha256']}, 'kube_system_uid': c}
                               for c, r in (('main', shared[2]), ('observ', shared[3]))}}
-        self.source = {'environment': 'sandboxkit', 'kit_revision': 'old', 'expires_at': 'x', 'stages': {'mosip': {
+        self.source = {'environment': REFERENCE, 'kit_revision': 'old', 'expires_at': 'x', 'stages': {'mosip': {
             'capacity_apply_allowed': False, 'approved': True, 'tfvars_path': mosip_vars['path'], 'tfvars_sha256': mosip_vars['sha256'],
             'bound_files': shared + [mosip_vars, {'path': rp.SOURCE+'old.py', 'sha256': sha(b'old'), 'private': False}],
             'capability': {'phase': 'services', 'guard': guard}, 'plan_path': rp.BUNDLE+'prepared.tfplan'}}}
@@ -86,7 +91,7 @@ class TeardownReview(unittest.TestCase):
             tfvars = next(r for r in rows if r['path'].endswith('.tfvars.json'))
             stage = {'tfvars_path': tfvars['path'], 'tfvars_sha256': tfvars['sha256'], 'bound_files': rows + [
                 {'path': rp.BUNDLE+'prepared.tfplan', 'sha256': sha(b'p'), 'private': True}], 'bootstrap': {'x': 1}, 'reapply': True}
-            raw = json.dumps({'environment': 'sandboxkit', 'stages': {name: stage}}).encode()
+            raw = json.dumps({'environment': REFERENCE, 'stages': {name: stage}}).encode()
             digest = sha(raw)
             (self.store/name/'stage.json').write_bytes(raw)
             self.reviews[name] = digest
@@ -139,7 +144,7 @@ class TeardownReview(unittest.TestCase):
         plans = {'mosip': [row('module.a.helm_release.application', ['delete'])],
                  'platform': [row('helm_release.rancher', ['delete'])],
                  'capacity': [row('aws_instance.x', ['delete'], 'aws_instance', {'id': 'i-1', 'tags': {
-                     'created-by-sandbox-kit': 'true', 'sandbox-kit-environment': 'sandboxkit-sandbox-kit'}})]}
+                     'created-by-sandbox-kit': 'true', 'sandbox-kit-environment': NAMES['label']}})]}
         for name, stage in review['stages'].items():
             plan = json.dumps({'resource_changes': plans[name]}).encode()
             (run/('destroy-'+name+'.tfplan')).write_bytes(b'binary-'+name.encode())
@@ -175,7 +180,7 @@ class TeardownReview(unittest.TestCase):
 
     def test_execution_accepts_only_leading_already_disposed_layers(self):
         machine = row('aws_instance.x', ['delete'], 'aws_instance', {'id': 'i-1', 'tags': {
-            'created-by-sandbox-kit': 'true', 'sandbox-kit-environment': 'sandboxkit-sandbox-kit'}})
+            'created-by-sandbox-kit': 'true', 'sandbox-kit-environment': NAMES['label']}})
         executed = self.execution_with({'mosip': [], 'platform': [row('helm_release.r', ['delete'])], 'capacity': [machine]}, {'mosip'})
         self.assertTrue(executed['stages']['mosip']['already_disposed'])
         with self.assertRaisesRegex(ValueError, 'leading layers'):
@@ -223,7 +228,7 @@ class StageRebuild(unittest.TestCase):
         (self.bundle/'machines.tfvars.json').write_bytes(b'{"m":1}')
         (self.bundle/'prepared.tfplan').write_bytes(b'old')
         tfvars = {'path': rp.BUNDLE+'machines.tfvars.json', 'sha256': sha(b'{"m":1}'), 'private': True}
-        self.review = {'environment': 'sandboxkit', 'kit_revision': 'old', 'expires_at': 'x', 'stages': {'capacity': {
+        self.review = {'environment': REFERENCE, 'kit_revision': 'old', 'expires_at': 'x', 'stages': {'capacity': {
             'approved': True, 'authorization_id': 'user-old', 'capacity_apply_allowed': True, 'reapply': True, 'disposal': False,
             'tfvars_path': tfvars['path'], 'tfvars_sha256': tfvars['sha256'], 'plan_path': rp.BUNDLE+'prepared.tfplan',
             'bound_files': [tfvars, {'path': rp.BUNDLE+'prepared.tfplan', 'sha256': sha(b'old'), 'private': True},
@@ -260,12 +265,12 @@ class StageRebuild(unittest.TestCase):
         rp.approve(executed, 'user-2026-11-10-rebuild', self.bundle, self.candidate, 'new', NOW, run=teardown.fake_s3)
         approved = json.loads((self.candidate/'stage.json').read_bytes())['stages']['capacity']
         self.assertEqual((approved['approved'], approved['capacity_apply_allowed']), (True, True))
-        summary = rp.summary({'stages': {'capacity': approved}, 'environment': 'sandboxkit', 'kit_revision': 'new', 'expires_at': 'x'}, 'h', 's', 'a', 'r', (1, 1))
+        summary = rp.summary({'stages': {'capacity': approved}, 'environment': REFERENCE, 'kit_revision': 'new', 'expires_at': 'x'}, 'h', 's', 'a', 'r', (1, 1))
         self.assertEqual((summary['stage'], summary['owners']), ('capacity', 1))
 
     def test_mosip_completion_binds_its_started_record(self):
         stage = dict(self.review['stages']['capacity'], bootstrap={'kubernetes': {'cluster_uids': {'main': 'u1', 'observ': 'u2'}}})
-        review = {'environment': 'sandboxkit', 'kit_revision': 'old', 'expires_at': 'x', 'stages': {'mosip': stage}}
+        review = {'environment': REFERENCE, 'kit_revision': 'old', 'expires_at': 'x', 'stages': {'mosip': stage}}
         generation = sha(json.dumps({'main': 'u1', 'observ': 'u2'}, sort_keys=True).encode())
         fetched = []
         def fetch(status):
@@ -274,7 +279,7 @@ class StageRebuild(unittest.TestCase):
             return record
         rebound = rp.started_recover(json.loads(json.dumps(review)), self.bundle, fetch('started'), kit=self.kit, name='mosip')
         stage = rebound['stages']['mosip']
-        self.assertEqual(fetched, ['environments/sandboxkit/initialization/'+generation+'/mosip.json'])
+        self.assertEqual(fetched, ['environments/' + REFERENCE + '/initialization/' + generation + '/mosip.json'])
         self.assertIs(stage['mosip_completion_recovery'], True)
         self.assertNotIn('observation_preinitialization_recovery', stage)
         self.assertEqual(stage['bootstrap']['previous_initialization_record']['path'], rp.BUNDLE+'previous-initialization.json')
@@ -292,7 +297,7 @@ class StageRebuild(unittest.TestCase):
             bootstrap = {'kubernetes': {'cluster_uids': {'main': 'u1', 'observ': 'u2'}}}
             if masterdata:
                 bootstrap['masterdata'] = {'window': dict(window)}
-            return {'environment': 'sandboxkit', 'kit_revision': 'old', 'expires_at': 'x', 'stages': {'mosip': dict(self.review['stages']['capacity'], bootstrap=bootstrap)}}
+            return {'environment': REFERENCE, 'kit_revision': 'old', 'expires_at': 'x', 'stages': {'mosip': dict(self.review['stages']['capacity'], bootstrap=bootstrap)}}
         def fetch(key, target):
             target.write_bytes(json.dumps({'binding': {'inputs_sha256': 'i'}, 'status': 'started'}).encode())
         keys = []
@@ -314,8 +319,8 @@ class StageRebuild(unittest.TestCase):
             rp.started_recover(review(), self.bundle, fetch, kit=self.kit, name='mosip', record_time=at(started.replace(tzinfo=None)))
 
     def test_rebind_rejects_capability_and_lifecycle_reviews(self):
-        lifecycle = {'environment': 'sandboxkit', 'stages': {'capacity': {'action': 'pause', 'bound_files': []}}}
-        capability = {'environment': 'sandboxkit', 'stages': {'mosip': {'capability': {}, 'bound_files': []}}}
+        lifecycle = {'environment': REFERENCE, 'stages': {'capacity': {'action': 'pause', 'bound_files': []}}}
+        capability = {'environment': REFERENCE, 'stages': {'mosip': {'capability': {}, 'bound_files': []}}}
         for review in (lifecycle, capability):
             with self.assertRaisesRegex(ValueError, 'ordinary deployment stage'):
                 rp.stage_rebind(review, kit=self.kit)
@@ -342,7 +347,7 @@ class ClusterHandoff(unittest.TestCase):
             (bundle/name).parent.mkdir(parents=True, exist_ok=True); (bundle/name).write_text(text)
             rows.append({'path': rp.BUNDLE+name, 'sha256': sha(text.encode()), 'private': True})
         ref = lambda n: {'path': rp.BUNDLE+n, 'sha256': sha(files[n].encode())}
-        review = {'environment': 'sandboxkit', 'stages': {'platform': {'approved': True, 'capacity_apply_allowed': False,
+        review = {'environment': REFERENCE, 'stages': {'platform': {'approved': True, 'capacity_apply_allowed': False,
             'tfvars_path': rp.BUNDLE+'main.tfvars.json', 'tfvars_sha256': sha(files['main.tfvars.json'].encode()), 'bound_files': rows,
             'bootstrap': {'kubernetes': {'kubectl': ref('tools/kubectl'), 'kubeconfigs': {'main': ref('main.kubeconfig'), 'observ': ref('observ.kubeconfig')},
                                          'cluster_uids': {'main': 'old', 'observ': 'old'}}, 'postgres': {'service_file': ref('postgres-services.conf')}}}}}
@@ -381,7 +386,7 @@ class RancherAgentOwnership(unittest.TestCase):
 
     def test_kit_import_and_rancher_reconciled_agents_are_owned(self):
         from rancher_integration import validate_managed_agent
-        validate_managed_agent(self.agent({'created-by-sandbox-kit': 'true', 'sandbox-kit-environment': 'sandboxkit-sandbox-kit'}, {}))
+        validate_managed_agent(self.agent({'created-by-sandbox-kit': 'true', 'sandbox-kit-environment': NAMES['label']}, {}))
         validate_managed_agent(self.agent(None, {'CATTLE_K8S_MANAGED': 'true', 'CATTLE_CLUSTER': 'true'}))
         for labels, env in (({'app': 'other'}, {'CATTLE_K8S_MANAGED': 'true', 'CATTLE_CLUSTER': 'true'}), (None, {})):
             with self.assertRaisesRegex(ValueError, 'not the owned Main'):
@@ -408,7 +413,7 @@ class RancherFinalizers(unittest.TestCase):
                 'finalizers': ['wrangler.cattle.io/auth-prov-v2-role', 'example.com/keep']}}
         plain = {'kind': 'ConfigMap', 'apiVersion': 'v1', 'metadata': {'name': 'c', 'finalizers': ['example.com/keep']}}
         class Commands:
-            environment = 'sandboxkit'
+            environment = REFERENCE
             def invoke(self, phase, argv, timeout=None):
                 calls.append(argv)
                 if 'deployment' in argv:
@@ -459,7 +464,7 @@ class SurvivorAudit(unittest.TestCase):
         from run_summary import outcome
         responses = {'describe-volumes': {'Volumes': volumes}, 'describe-nat-gateways': {'NatGateways': [{'NatGatewayId': 'nat-1'}]}}
         class Commands:
-            environment = 'sandboxkit'
+            environment = REFERENCE
             def invoke(self, phase, argv, timeout=None):
                 if argv[0] == 'terraform':
                     return '\n'.join(states.get(Path(argv[1].split('=', 1)[1]).name, [])).encode()
@@ -537,7 +542,7 @@ class TeardownHandoff(unittest.TestCase):
                      'rancher_handoff': ref('rancher-handoff.json'), 'postgres': {'service_file': ref('postgres-services.conf')}}
         if stage_name == 'mosip':
             bootstrap['masterdata'] = {'contract': ref('rancher-handoff.json'), 'window': {}}
-        review = {'environment': 'sandboxkit', 'stages': {stage_name: {'approved': True, 'capacity_apply_allowed': False,
+        review = {'environment': REFERENCE, 'stages': {stage_name: {'approved': True, 'capacity_apply_allowed': False,
             'tfvars_path': rp.BUNDLE+tfvars, 'tfvars_sha256': sha(files[tfvars].encode()), 'bound_files': rows, 'bootstrap': bootstrap}}}
         (runs/'h'/'hosts'/'main.kubeconfig').write_text('server: https://10.0.3.129:6443\n')
         (runs/'h'/'hosts'/'observ.kubeconfig').write_text('server: https://10.0.3.108:6443\n')

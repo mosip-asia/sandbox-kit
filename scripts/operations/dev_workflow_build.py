@@ -104,10 +104,16 @@ def check_references(name, block, allowed):
 
 # What the orchestrator's jobs say only for `deploy` (keep the environment). No generated workflow offers it, so it is removed before any job is copied.
 DEPLOY_JOB = 'keep_deployment'
+# The public entry is published only after a kept `deploy`, so no generated workflow carries its job or the lines that enable it.
+DEPLOY_ONLY_JOBS = (DEPLOY_JOB, 'register_app', 'public_entry_publish', 'public_entry_public_probe', 'public_entry_private_probe', 'public_entry_probe_cleanup')
 DEPLOY_CLAUSES = ((" && (inputs.operation != 'deploy' || github.run_attempt == '1')", ''), (" || inputs.operation == 'deploy'\n", '\n'), (" && inputs.operation != 'deploy'", ''),
                   ("(needs.resume_apply.result == 'success' || inputs.operation == 'deploy')", "needs.resume_apply.result == 'success'"),
                   (" && needs.keep_deployment.result != 'success'", ''),
                   ("      KIT_OPERATION: ${{ inputs.operation }}\n", ''),
+                  ("      public_entry_enabled: ${{ steps.capability.outputs.public_entry_enabled }}\n", ''),
+                  ("              # The two-application selection is the only one the public entry supports (registered config, checked again by the chain).\n"
+                   "              public = env['profile'] == 'rdi-reference' and set(ke.selected_public_applications(os.environ['KIT_ENVIRONMENT'], config)) == {'register-id', 'iam'}\n"
+                   "              output.write('public_entry_enabled=' + str(public).lower() + '\\n')\n", ''),
                   ("          if enabled and os.environ.get('KIT_OPERATION') == 'deploy':\n"
                    "              sys.exit('deploy does not support eSignet yet: its final check needs pause and resume. Disable the eSignet group, or use start.')\n", ''))
 
@@ -137,7 +143,7 @@ def without_profile_resolution(block):
 
 def source_jobs(orchestrator_text=None):
     jobs = split_jobs(orchestrator_text if orchestrator_text is not None else ORCHESTRATOR.read_text())
-    return {name: without_deploy(without_profile_resolution(block)) for name, block in jobs.items() if name not in (DEPLOY_JOB, 'resolve_profile')}
+    return {name: without_deploy(without_profile_resolution(block)) for name, block in jobs.items() if name not in DEPLOY_ONLY_JOBS + ('resolve_profile',)}
 
 
 START_WITH = "      authorization_id: ${{ needs.authorize_start.outputs.authorization_id }}\n"
@@ -280,7 +286,7 @@ def cleanup_workflow(orchestrator_text=None):
 # The Selection-profile hold: the orchestrator's OWN jobs, all of them through the journey (obs and ranch skip themselves for a selection profile, exactly as in the normal chain),
 # then a COMPLETE hold instead of the teardown. The status, cancel, lock-drill and resume operations, the eSignet jobs (a hackathon-small hold does not enable eSignet) and the chain
 # evidence job are not part of it.
-HACKATHON_DROP = ('status', 'cancel', 'resume_checkpoint', 'resume_verify', 'chain_evidence')
+HACKATHON_DROP = ('status', 'cancel', 'resume_checkpoint', 'resume_verify', 'chain_evidence', 'tls_prepare')
 HACKATHON_SUSPENDED = ('teardown_review', 'inventory', 'abandon')
 
 

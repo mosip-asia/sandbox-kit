@@ -109,9 +109,12 @@ INTERNAL_GATEWAY_LABELS = ('admin', 'pmp')
 
 def nginx_configuration(config):
     required = {'account', 'region', 'instance_id', 'private_ip', 'environment', 'domain', 'kind', 'node_ips', 'control_ips', 'public_hosts'}
-    if set(config) != required or not registered_environment(config) or config['kind'] not in ['mosip', 'observation']:
+    if not required <= set(config) or set(config) - required - {'public_applications'} or not registered_environment(config) or config['kind'] not in ['mosip', 'observation']:
         raise ValueError('Unexpected reference NGINX configuration')
     address = private_ipv4(config['private_ip'])
+    applications = config.get('public_applications', [])
+    if not isinstance(applications, list) or (applications and config['kind'] != 'mosip'):
+        raise ValueError('Public applications are supported only on the Main proxy')
     if not config['node_ips'] or not config['control_ips'] or not set(config['control_ips']).issubset(config['node_ips']):
         raise ValueError('Explicit app/control-plane backends required')
     for value in config['node_ips']:
@@ -150,6 +153,12 @@ def nginx_configuration(config):
         public_hosts = [host for host in public_hosts if host not in internal_hosts]
     sources()
     text = (SOURCE / ('nginx/' + config['kind'] + '/nginx.conf.sample')).read_text()
+    # The default bucket can reject valid environment hostnames in fresh
+    # deployments. Allow the full validated DNS-name length on both profiles.
+    marker = '# server_names_hash_bucket_size 64;'
+    if text.count(marker) != 1:
+        raise ValueError('Pinned NGINX template changed; review the server name hash size')
+    text = text.replace(marker, 'server_names_hash_bucket_size 512;')
     if internal_hosts:
         internal_marker = '    server{\n        listen <cluster-nginx-internal-ip>:443 ssl default;'
         if text.count(internal_marker) != 1:
@@ -173,6 +182,13 @@ def nginx_configuration(config):
         text = text.replace(placeholder, value)
     if re.search(r'<[a-z][a-z-]*>', text):
         raise ValueError('Unresolved NGINX template placeholder')
+    if applications:
+        from public_access_routes import render_public_servers
+        public_servers = render_public_servers(config['domain'], address, applications)
+        marker = '\n}\n\nstream {'
+        if text.count(marker) != 1 or text.count('http {') != 1:
+            raise ValueError('Pinned NGINX template changed; review the isolated public listener')
+        text = text.replace(marker, '\n' + public_servers + marker, 1)
     if config['kind'] == 'observation':
         # Rancher's external TLS proxy requires long-lived WebSocket/watch streams.
         # Keep the pinned routes/headers and use its documented LB timeouts.
@@ -197,6 +213,15 @@ def validate_identity(config):
     if not re.fullmatch('i-[0-9a-f]{17}', config['instance_id']):
         raise ValueError('Wrong reference instance/account/region')
     private_ipv4(config['private_ip'])
+
+
+def check_nginx_candidate(candidate):
+    """Report a fixed diagnostic category without exposing arbitrary nginx output."""
+    result = subprocess.run(['nginx', '-t', '-c', str(candidate)], text=True, capture_output=True)
+    if result.returncode:
+        if 'could not build server_names_hash' in result.stderr:
+            raise RuntimeError('nginx configuration test failed: server name hash capacity')
+        raise RuntimeError('nginx configuration test failed: unclassified; inspect protected host failure artifact')
 
 
 def observ_nfs_configuration(config):
@@ -225,6 +250,7 @@ def main():
     parser.add_argument('--lock', type=Path, required=True)
     parser.add_argument('--lock-sha256', required=True)
     parser.add_argument('--helper-sha256', required=True)
+    parser.add_argument('--public-routes-sha256')
     parser.add_argument('--artifact-directory', type=Path)
     parser.add_argument('--source-directory', type=Path, default=SOURCE)
     parser.add_argument('--execute-reviewed-bootstrap', action='store_true')
@@ -241,6 +267,10 @@ def main():
     config = json.loads(args.configuration.read_bytes())
     validate_identity(config)
     sources()
+    if args.kind == 'nginx' and config.get('public_applications'):
+        routes = Path(__file__).with_name('public_access_routes.py')
+        if not args.public_routes_sha256 or not re.fullmatch('[0-9a-f]{64}', args.public_routes_sha256) or sha(routes) != args.public_routes_sha256:
+            raise ValueError('Public route helper differs from the reviewed source')
     if args.kind == 'rke2':
         rke2_configuration(config, '0' * 64)
     elif args.kind == 'nginx':
@@ -295,7 +325,7 @@ def main():
             raise ValueError('Protected reviewed TLS material required')
         candidate = Path('/etc/nginx/kit-candidate.conf')
         candidate.write_text(nginx_configuration(config))
-        command('nginx', '-t', '-c', str(candidate))
+        check_nginx_candidate(candidate)
         candidate.replace('/etc/nginx/nginx.conf')
         command('systemctl', 'enable', '--now', 'nginx')
         # A reload keeps the old configuration when new listeners conflict with

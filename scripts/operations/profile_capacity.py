@@ -114,7 +114,7 @@ class CapacityPlan(SavedPlan):
             raise ValueError('Explicit selection capacity authorization required')
         required = [p for folder in ('terraform/layers/machines', 'terraform/modules/foundation-hosts',
                     'terraform/modules/foundation-storage', 'terraform/modules/host-contract',
-                    'terraform/modules/environment-contract', 'terraform/modules/kit-environments')
+                    'terraform/modules/environment-contract', 'terraform/modules/kit-environments', 'terraform/modules/public-entry')
                     for p in (KIT / folder).glob('*.tf')]
         required += [KIT / name for name in ('upstream-lock.json',
                     'terraform/layers/machines/.terraform.lock.hcl',

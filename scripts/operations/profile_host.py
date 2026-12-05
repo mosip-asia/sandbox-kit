@@ -54,7 +54,7 @@ def rke2_configuration(config, token):
 def nginx_configuration(config):
     required = {'account', 'region', 'instance_id', 'private_ip', 'environment', 'domain', 'kind',
                 'node_ips', 'control_ips', 'public_hosts'}
-    if set(config) != required or not reference_host.registered_environment(config) or config['kind'] != 'mosip':
+    if not required <= set(config) or set(config) - required - {'public_applications'} or not reference_host.registered_environment(config) or config['kind'] != 'mosip':
         raise ValueError('Only selected Main NGINX is supported')
     check_scope(config['account'], config['region'])
     if not re.fullmatch(r'i-[0-9a-f]{17}', config['instance_id']):
@@ -108,6 +108,16 @@ def nginx_configuration(config):
     if text.count(marker) != 1:
         raise ValueError('Pinned NGINX template changed; review the server name hash size')
     text = text.replace(marker, 'server_names_hash_bucket_size 128;')
+    applications = config.get('public_applications', [])
+    if not isinstance(applications, list):
+        raise ValueError('Public applications must be a list')
+    if applications:
+        from public_access_routes import render_public_servers
+        marker = '\n}\n\nstream {'
+        if text.count(marker) != 1 or text.count('http {') != 1:
+            raise ValueError('Pinned NGINX template changed; review the isolated public listener')
+        text = text.replace('server_names_hash_bucket_size 128;', 'server_names_hash_bucket_size 512;')
+        text = text.replace(marker, '\n' + render_public_servers(domain, address, applications) + marker, 1)
     api = '\n'
     for port in (6443, 9345):
         api += '    upstream kit_api_' + str(port) + ' {\n        server ' + node + ':' + str(port) + ';\n    }\n'
@@ -127,6 +137,7 @@ def main():
     parser.add_argument('--lock-sha256', required=True)
     parser.add_argument('--helper-sha256', required=True)
     parser.add_argument('--reference-helper-sha256', required=True)
+    parser.add_argument('--public-routes-sha256')
     parser.add_argument('--artifact-directory', type=Path)
     parser.add_argument('--source-directory', type=Path, required=True)
     parser.add_argument('--execute-reviewed-bootstrap', action='store_true')
@@ -141,6 +152,10 @@ def main():
     if lock['reference_host_bootstrap']['source_manifest_sha256'] != sha(reference_host.SOURCE / 'source-manifest.json'):
         raise ValueError('Pinned host templates differ from the lock')
     config = json.loads(args.configuration.read_bytes())
+    if args.kind == 'nginx' and config.get('public_applications'):
+        helper = Path(reference_host.__file__).with_name('public_access_routes.py')
+        if not args.public_routes_sha256 or not re.fullmatch('[0-9a-f]{64}', args.public_routes_sha256) or sha(helper) != args.public_routes_sha256:
+            raise ValueError('Public route helper differs from the reviewed source')
     if args.kind == 'rke2':
         rke2_configuration(config, '0' * 64)
     else:

@@ -24,7 +24,7 @@ import workflow_graph
 
 WORKFLOWS = KIT / '.github/workflows'
 CONFIG = ke.load()
-RDI, HACKATHON = 'sandboxkit', 'hackathon-small'
+RDI, HACKATHON = ke.reference(CONFIG)['id'], 'hackathon-small'
 
 
 class ClosingJob(unittest.TestCase):
@@ -133,7 +133,8 @@ class DisposalCase(unittest.TestCase):
     def teardown_review(self, environment, **edit):
         tfvars, digest = self.private('machines.tfvars.json', json.dumps({'configuration': {'environment_id': environment}}).encode())
         sources = [p for folder in ('terraform/layers/machines', 'terraform/modules/foundation-hosts', 'terraform/modules/foundation-storage',
-                                    'terraform/modules/host-contract', 'terraform/modules/environment-contract', 'terraform/modules/kit-environments')
+                                    'terraform/modules/host-contract', 'terraform/modules/environment-contract', 'terraform/modules/kit-environments',
+                                    'terraform/modules/public-entry')
                    for p in (KIT / folder).glob('*.tf')]
         sources += list((KIT / 'terraform/profiles/hackathon').glob('*.json')) + list((KIT / 'scripts').rglob('*.py'))
         sources += [KIT / name for name in ('upstream-lock.json', 'terraform/layers/machines/.terraform.lock.hcl', 'sandbox-kit.config.json',

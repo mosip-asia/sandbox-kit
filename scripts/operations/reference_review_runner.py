@@ -295,6 +295,8 @@ def _builders(environment, config, inputs, cache, work, revision, now, git_cache
     import reference_chain_builders as rcb
 
     class Retaining(rcb.Builders):
+        allow_download = False          # the pinned kubectl comes from the prepared cache; never from the network
+
         def git_cache(self):
             if git_cache is None:
                 raise ValueError('The locked source Git cache is required for the schema contracts')

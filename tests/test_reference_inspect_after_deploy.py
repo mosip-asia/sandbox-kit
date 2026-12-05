@@ -30,8 +30,9 @@ sys.path.insert(0, str(KIT / 'scripts/implementation'))
 import reference_first_run as rfr
 import reference_runtime
 import reference_stages
+import kit_environments as ke
 
-ENV = 'sandboxkit'
+ENV = ke.reference()['id']
 KEYCLOAK = 'module.reference[0].module.observation.helm_release.keycloak'
 FIRST_INSTALL = {'variables': {'reference': {'value': {'stage': 'observation'}}},
                  'resource_changes': [{'address': KEYCLOAK, 'mode': 'managed', 'type': 'helm_release',

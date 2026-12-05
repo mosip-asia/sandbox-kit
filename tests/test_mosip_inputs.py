@@ -13,6 +13,10 @@ import unittest
 
 KIT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(KIT / 'scripts/implementation'))
+import kit_environments as ke
+
+REFERENCE = ke.reference()['id']
+DOMAIN = ke.reference()['domain']
 from build_mosip_inputs import compile_mosip, conf_secret_names, selection, sources
 
 

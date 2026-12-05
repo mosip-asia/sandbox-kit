@@ -8,6 +8,10 @@ import unittest
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts/operations'))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts/implementation'))
+import kit_environments as ke
+
+REFERENCE = ke.reference()['id']
 from reference_capacity import validate_capacity, lifecycle, CapacityPlan, KIT, capacity_stage
 from reference_runtime import digest
 from reference_cluster import GROUPS
@@ -59,7 +63,7 @@ class CapacityTests(unittest.TestCase):
         self.addCleanup(patcher.stop)
 
     def plan(self):
-        tags = {'created-by-sandbox-kit': 'true', 'sandbox-kit-environment': 'sandboxkit-sandbox-kit', 'KitEnvironment': 'sandboxkit'}
+        tags = {'created-by-sandbox-kit': 'true', 'sandbox-kit-environment': REFERENCE + '-sandbox-kit', 'KitEnvironment': REFERENCE}
         rows = []
         for kind, count in {'aws_instance': 11, 'aws_ebs_volume': 4, 'aws_volume_attachment': 4,
                             'aws_key_pair': 1, 'aws_security_group': 1}.items():
@@ -105,9 +109,10 @@ class CapacityTests(unittest.TestCase):
                 review[prefix + '_path'], review[prefix + '_sha256'] = put(name, raw)
             files = [p for p in KIT.glob('terraform/**/*.tf')]
             files += [KIT/'upstream-lock.json', KIT/'terraform/layers/machines/.terraform.lock.hcl',
+                      KIT/'sandbox-kit.config.json', KIT/'scripts/implementation/kit_environments.py',
                       *KIT.glob('scripts/operations/*.py'), KIT/'.github/workflows/sandbox-kit-reference-stages.yml']
             review['bound_files'] = [dict(path=str(p),sha256=digest(p.read_bytes()),private=False) for p in files]
-            commands = Mock(environment='sandboxkit')
+            commands = Mock(environment=REFERENCE)
             commands.invoke.return_value = json.dumps(plan).encode()
             saved = CapacityPlan(commands, KIT/'terraform/layers/machines', review)
             saved.verify_binary('test')
@@ -137,12 +142,12 @@ class CapacityTests(unittest.TestCase):
         for group, (count, roles) in GROUPS.items():
             for index in range(1, count + 1):
                 number = len(hosts) + 1; identity = 'i-' + f'{number:017x}'
-                name = f'sandboxkit-{group}-{index}'; ip = f'10.0.1.{number}'
+                name = f'{REFERENCE}-{group}-{index}'; ip = f'10.0.1.{number}'
                 hosts[name] = dict(id=identity, private_ip=ip, public_ipv4=False, roles=list(roles))
                 disks[identity] = [f'vol-{number}']
                 found.append(dict(InstanceId=identity, PrivateIpAddress=ip, State={'Name': 'running'},
                     Tags=[{'Key': k, 'Value': v} for k,v in {'created-by-sandbox-kit':'true',
-                        'sandbox-kit-environment':'sandboxkit-sandbox-kit'}.items()],
+                        'sandbox-kit-environment':REFERENCE + '-sandbox-kit'}.items()],
                     BlockDeviceMappings=[{'Ebs': {'VolumeId': f'vol-{number}'}}]))
         review = dict(approved=True, authorization_id='test', action='pause',
                       capacity_lifecycle_authorized='pause', capacity_apply_allowed=False,

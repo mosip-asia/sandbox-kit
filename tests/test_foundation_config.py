@@ -23,10 +23,13 @@ def fork_config():
     config['dns'].pop('hosted_zone_id', None)  # a fork has its own zone
     for environment in config['environments'].values():
         environment.pop('dns_records', None)
+        environment.pop('public_access', None)
     config['github']['repository'] = 'other-org/other-kit'
     config['dns'] = {'dns_suffix': 'labs.example.invalid'}
     config['shared_base']['id'] = 'forkbase'
-    config['environments'] = {'fork-ref': config['environments']['sandboxkit'], 'fork-hack': config['environments']['hackathon-small']}
+    reference = next(env for env in config['environments'].values() if env['profile'] == 'rdi-reference')
+    hackathon = next(env for env in config['environments'].values() if env['profile'] == 'hackathon')
+    config['environments'] = {'fork-ref': reference, 'fork-hack': hackathon}
     return config
 
 
@@ -72,7 +75,7 @@ class RegisteredIdentity(unittest.TestCase):
             tags = runner.registered()['names']['identity_tags']
             rows = [{'Tags': [{'Key': k, 'Value': v} for k, v in tags.items()]}] * 2
             runner.verify_environment_instances(rows)
-            original = kit_environments.identifiers('sandboxkit')['identity_tags']
+            original = kit_environments.reference_identity()['identity_tags']
             with self.assertRaises(ValueError):
                 runner.verify_environment_instances([{'Tags': [{'Key': k, 'Value': v} for k, v in original.items()]}] * 2)
 

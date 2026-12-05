@@ -101,5 +101,18 @@ class RunnerCapacityTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 runner.prepare(self.environment, self.config, self.store, self.session, '0', Path(directory) / 'out', protected_bucket=self.store.bucket, deployment_generation='g1')
 
+    def test_public_selection_is_deferred_to_its_reviewed_lifecycle(self):
+        handoff = self.state['outputs']['contract']['value']['resource_handoff']
+        handoff['public_subnet_ids'] = {'0': 'subnet-' + '1' * 17, '1': 'subnet-' + '2' * 17}
+        handoff['private_subnet_ids']['1'] = 'subnet-' + '3' * 17
+        with tempfile.TemporaryDirectory() as directory, \
+             patch.object(runner, 'verify_public_network', side_effect=AssertionError('capacity must not plan public entry')) as verify:
+            path = Path(directory) / 'out'
+            runner.prepare(self.environment, self.config, self.store, self.session, '0', path,
+                           protected_bucket=self.store.bucket, deployment_generation='g1')
+            verify.assert_not_called()
+            self.assertNotIn('public_entry', json.loads(path.read_text()),
+                             'ordinary capacity must defer public-entry resources to their reviewed lifecycle')
+
 
 if __name__ == '__main__': unittest.main()

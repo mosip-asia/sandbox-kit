@@ -40,7 +40,7 @@ RUN_ID, CHAIN = '45000000001', 'chain-45000000001'
 GENERATION = 'gen-0123456789abcdef'
 APPLIED = ('planned', 'authorized', 'applying', 'applied')
 VERIFIED = APPLIED + ('verified',)
-RDI, HACKATHON = 'sandboxkit', 'hackathon-small'
+RDI, HACKATHON = ke.reference()['id'], 'hackathon-small'
 TEARDOWN = ('end_teardown_review', 'end_teardown_plan', 'end_teardown_apply', 'end_inventory', 'end_release')
 
 
@@ -168,7 +168,9 @@ class Base(unittest.TestCase):
 
     def graph(self, checkpoint, mosip_state='', operation=None):
         return workflow_graph.simulate(self.workflow, {'operation': operation or self.operation, 'diagnostic': 'none'},
-                                       {'resume_checkpoint': {'mosip_state': mosip_state}}, {'resume_checkpoint': checkpoint})
+                                       {'resume_checkpoint': {'mosip_state': mosip_state},
+                                        'destroy_check': {'teardown': 'true', 'public_entry_enabled': 'false'}},
+                                       {'resume_checkpoint': checkpoint})
 
     def assert_nothing_destructive(self, results):
         for job in TEARDOWN + ('resume_verify',):
@@ -228,6 +230,54 @@ class Held(Base):
 
 
 class InterruptedChain(Base):
+    def test_failed_public_entry_removal_blocks_interrupted_teardown(self):
+        outputs = {'resume_checkpoint': {'mosip_state': 'verified'},
+                   'destroy_check': {'teardown': 'true', 'public_entry_enabled': 'true'}}
+        results = workflow_graph.simulate(self.workflow, {'operation': self.operation, 'diagnostic': 'none'}, outputs,
+                                          {'end_public_entry_remove': 'failure'})
+        self.assertEqual(results['end_public_entry_remove'], 'failure')
+        self.assertEqual(results['end_teardown_review'], 'skipped')
+        self.assertEqual(results['end_teardown_apply'], 'skipped')
+
+    def test_standalone_public_entry_recovery_never_triggers_environment_teardown(self):
+        outputs = {'op_check': {'public_entry_enabled': 'true'}}
+        for operation, job in (('publish-public-entry', 'op_public_entry_publish'),
+                               ('unpublish-public-entry', 'op_public_entry_remove')):
+            with self.subTest(operation=operation):
+                results = workflow_graph.simulate(self.workflow, {'operation': operation, 'diagnostic': 'none'}, outputs, {job: 'failure'})
+                self.assertEqual(results[job], 'failure')
+                for teardown in ('teardown_review', 'teardown_apply', 'end_teardown_review', 'end_teardown_apply'):
+                    self.assertEqual(results[teardown], 'skipped')
+
+    def test_failed_external_probe_triggers_public_cleanup_without_environment_teardown(self):
+        outputs = {'op_check': {'public_entry_enabled': 'true'}}
+        results = workflow_graph.simulate(self.workflow, {'operation': 'publish-public-entry', 'diagnostic': 'none'}, outputs,
+                                          {'op_public_entry_public_probe': 'failure'})
+        self.assertEqual(results['op_public_entry_publish'], 'success')
+        self.assertEqual(results['op_public_entry_public_probe'], 'failure')
+        self.assertEqual(results['op_public_entry_probe_cleanup'], 'success')
+        self.assertEqual(results['end_teardown_review'], 'skipped')
+        self.assertEqual(results['teardown_review'], 'skipped')
+
+    def test_failed_private_probe_triggers_public_cleanup_without_environment_teardown(self):
+        outputs = {'op_check': {'public_entry_enabled': 'true'}}
+        results = workflow_graph.simulate(self.workflow, {'operation': 'publish-public-entry', 'diagnostic': 'none'}, outputs,
+                                          {'op_public_entry_private_probe': 'failure'})
+        self.assertEqual(results['op_public_entry_public_probe'], 'success')
+        self.assertEqual(results['op_public_entry_private_probe'], 'failure')
+        self.assertEqual(results['op_public_entry_probe_cleanup'], 'success')
+        self.assertEqual(results['end_teardown_review'], 'skipped')
+        self.assertEqual(results['teardown_review'], 'skipped')
+
+    def test_cancelled_probe_also_requires_public_cleanup(self):
+        outputs = {'op_check': {'public_entry_enabled': 'true'}}
+        for job in ('op_public_entry_public_probe', 'op_public_entry_private_probe'):
+            with self.subTest(job=job):
+                results = workflow_graph.simulate(self.workflow, {'operation': 'publish-public-entry', 'diagnostic': 'none'},
+                                                  outputs, {job: 'cancelled'})
+                self.assertEqual(results['op_public_entry_probe_cleanup'], 'success')
+                self.assertEqual(results['end_teardown_review'], 'skipped')
+
     def test_a_rehearsal_interrupted_after_the_apply_is_verified_then_torn_down(self):
         for scenario in (hackathon(APPLIED), reference(APPLIED)):
             result, outputs, log = self.run_checkpoint(scenario, started(scenario.environment))
@@ -252,7 +302,8 @@ class InterruptedChain(Base):
 
     def test_a_failed_checkpoint_or_verification_keeps_its_previous_meaning(self):
         self.assert_nothing_destructive(self.graph('failure', 'applied'))
-        results = workflow_graph.simulate(self.workflow, {'operation': self.operation}, {'resume_checkpoint': {'mosip_state': 'applied'}},
+        results = workflow_graph.simulate(self.workflow, {'operation': self.operation}, {'resume_checkpoint': {'mosip_state': 'applied'},
+                                          'destroy_check': {'teardown': 'true', 'public_entry_enabled': 'false'}},
                                           {'resume_verify': 'failure'})
         self.assertEqual(results['end_teardown_apply'], 'success')
 
@@ -285,7 +336,7 @@ class Operations(Base):
     def test_resume_starts_a_paused_deployment_and_reaches_no_teardown(self):
         options = [line.strip()[2:] for line in WORKFLOW.read_text().split('      operation:\n', 1)[1].split('      profile:\n', 1)[0].splitlines()
                    if line.strip().startswith('- ')]
-        self.assertEqual(options, ['deploy', 'status', 'verify', 'pause', 'resume', 'destroy'])
+        self.assertEqual(options, ['deploy', 'status', 'verify', 'pause', 'resume', 'publish-public-entry', 'unpublish-public-entry', 'destroy'])
         self.assert_nothing_destructive(self.graph('success', 'verified', operation='resume'))
 
     def test_the_teardown_jobs_run_only_for_the_explicit_operation(self):

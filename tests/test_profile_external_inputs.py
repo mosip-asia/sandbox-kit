@@ -23,6 +23,7 @@ DIGEST = textwrap.dedent('''
     from build_external_bootstrap import CAPTCHA_KEYS
     from build_reference_iam_contract import client_secret_names
     from collect_upstream_charts import yaml
+    from kit_environments import reference
     lock = json.loads((kit / 'upstream-lock.json').read_bytes())
     chart = next(c for c in lock['charts'] if c['chart'] == 'keycloak-init')
     with tarfile.open(cache / chart['cache_filename']) as archive:

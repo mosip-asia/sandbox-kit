@@ -14,6 +14,8 @@ sys.path.insert(0, str(KIT / 'scripts/operations'))
 sys.path.insert(0, str(KIT / 'scripts/implementation'))
 
 import kit_environments as ke
+
+REFERENCE = ke.reference()['id']
 import esignet_contract as ec
 import build_external_bootstrap as eb
 
@@ -23,13 +25,13 @@ OVERRIDE = 'SPRING_CLOUD_CONFIG_SERVER_OVERRIDES_MOSIP_PREREGISTRATION_CAPTCHA_E
 
 def config_with(**changes):
     config = ke.load()
-    config['environments']['sandboxkit'].update(changes)
+    config['environments'][REFERENCE].update(changes)
     return config
 
 
 class Configuration(unittest.TestCase):
     def test_the_shipped_reference_environment_states_every_off_setting_explicitly(self):
-        raw = json.loads((KIT / 'sandbox-kit.config.json').read_text())['environments']['sandboxkit']
+        raw = json.loads((KIT / 'sandbox-kit.config.json').read_text())['environments'][REFERENCE]
         self.assertEqual((raw['esignet'], raw['mosip_captcha'], raw['optional_groups']), ({'captcha': False}, False, {'esignet': False}))
         self.assertEqual(ke.check(ke.load()), [])
 
@@ -55,7 +57,7 @@ class Configuration(unittest.TestCase):
 
     def test_the_reference_compile_configuration_follows_the_declared_setting(self):
         for declared in (False, True):
-            configuration = ke.reference_kit_configuration('sandboxkit', config=config_with(mosip_captcha=declared))
+            configuration = ke.reference_kit_configuration(REFERENCE, config=config_with(mosip_captcha=declared))
             self.assertEqual(configuration['capabilities'], {'esignet': {'enabled': False}, 'mosip_captcha': {'enabled': declared}})
             self.assertIs(ec.mosip_captcha(configuration), declared)
             self.assertFalse(ec.capability(configuration))                           # the setting never switches eSignet on
@@ -114,7 +116,7 @@ class ConfigServerValues(unittest.TestCase):
         reference = b.selection()['config-server']
         values = b.yaml(files[reference['valuesFile'].replace('$WORKDIR/', 'Helmsman/')])
         _, path = b.package(lock, CACHE, 'config-server')
-        configuration = ke.reference_kit_configuration('sandboxkit')
+        configuration = ke.reference_kit_configuration(REFERENCE)
         configuration['capabilities'] = capabilities
         return compile_inputs(configuration, 'config-server', values, reference.get('set', {}), path, lock), values
 
@@ -144,7 +146,7 @@ class ConfigServerValues(unittest.TestCase):
         reference = b.selection()['config-server']
         _, path = b.package(lock, CACHE, 'config-server')
         _, source = self.compile({'esignet': {'enabled': False}, 'mosip_captcha': {'enabled': False}})
-        configuration = ke.reference_kit_configuration('sandboxkit')
+        configuration = ke.reference_kit_configuration(REFERENCE)
         gone = copy.deepcopy(source)
         gone['extraEnvVars'] = [e for e in gone['extraEnvVars'] if e['name'] != OVERRIDE]
         doubled = copy.deepcopy(source)

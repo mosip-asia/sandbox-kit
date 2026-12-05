@@ -11,7 +11,9 @@ from unittest.mock import patch
 
 KIT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(KIT/'scripts/operations'))
+sys.path.insert(0, str(KIT/'scripts/implementation'))
 import stage_chain
+import kit_environments
 
 
 class Harness(unittest.TestCase):
@@ -36,7 +38,7 @@ class Harness(unittest.TestCase):
         return digest
 
     def args(self, final='deploy', authorization='user-2026-11-11-fresh-rebuild'):
-        return argparse.Namespace(environment='sandboxkit', review=self.reviews['src'], recipe='esignet-phase:1x2x'+'0'*64, final=final, authorization=authorization,
+        return argparse.Namespace(environment=kit_environments.reference()['id'], review=self.reviews['src'], recipe='esignet-phase:1x2x'+'0'*64, final=final, authorization=authorization,
                                   chain_id='chain-4290',
                                   run_id='4290', runner_temp=str(self.temp), role='arn:aws:iam::1:role/r', account='1', region='r', bucket='b')
 
@@ -85,6 +87,223 @@ class Harness(unittest.TestCase):
 
 
 class Chain(Harness):
+    def test_public_entry_smoke_runs_reviewed_create_and_cleanup_in_one_chain(self):
+        import os
+        args = self.args(final='smoke-public-entry')
+        args.recipe = 'public-entry-smoke'
+        chain = stage_chain.Chain(args, run=self.fake_run)
+        sequence = []
+        def review(step, action, sha, recipe):
+            sequence.append((step, action, recipe))
+            result = {'review_sha256': ('%064x' % step), 'plan_sha256': 'f' * 64 if action == 'approve-review' else None}
+            chain.results.append(result)
+            return result['review_sha256']
+        def stage(step, action, sha, **kwargs):
+            sequence.append((step, action, kwargs.get('chain_stage'), kwargs.get('chain_attempt')))
+            chain.results.append({'outputs_run_id': str(step).zfill(6)})
+        with patch.dict(os.environ, {'KIT_PUBLIC_ENTRY_SMOKE_SOURCE_CIDR': '8.8.4.4/32'}), \
+                patch.object(chain, 'review_step', side_effect=review), \
+                patch.object(chain, 'stage_step', side_effect=stage), \
+                patch.object(chain, 'gate_smoke', side_effect=lambda *values: sequence.append(('gate', values[0], values[-1]))), \
+                patch.object(chain, 'mark_smoke', side_effect=lambda *values: sequence.append(('mark', *values))):
+            chain.execute()
+        self.assertIn((2, 'plan', 'public-entry', 1), sequence)
+        self.assertIn((7, 'plan', 'public-entry', 2), sequence)
+        self.assertIn(('gate', 'deploy', 1), sequence)
+        self.assertIn(('gate', 'cleanup', 2), sequence)
+        self.assertEqual(sequence[-2:], [('mark', 'applied', 2), ('mark', 'verified', 2)])
+
+    def test_failed_create_still_runs_the_separate_reviewed_cleanup_attempt(self):
+        import os
+        args = self.args(final='smoke-public-entry')
+        args.recipe = 'public-entry-smoke'
+        chain = stage_chain.Chain(args, run=self.fake_run)
+        sequence = []
+        def review(step, action, sha, recipe):
+            sequence.append((step, action, recipe))
+            result = {'review_sha256': ('%064x' % step), 'plan_sha256': 'f' * 64 if action == 'approve-review' else None}
+            chain.results.append(result)
+            return result['review_sha256']
+        def stage(step, action, sha, **kwargs):
+            sequence.append((step, action, kwargs.get('chain_stage'), kwargs.get('chain_attempt')))
+            if action == 'deploy':
+                raise RuntimeError('post-apply verification failed')
+            chain.results.append({'outputs_run_id': str(step).zfill(6)})
+        with patch.dict(os.environ, {'KIT_PUBLIC_ENTRY_SMOKE_SOURCE_CIDR': '8.8.4.4/32'}), \
+                patch.object(chain, 'review_step', side_effect=review), \
+                patch.object(chain, 'stage_step', side_effect=stage), \
+                patch.object(chain, 'gate_smoke', side_effect=lambda *values: sequence.append(('gate', values[0], values[-1]))), \
+                patch.object(chain, 'mark_smoke', side_effect=lambda *values: sequence.append(('mark', *values))):
+            with self.assertRaisesRegex(RuntimeError, 'cleanup attempt completed'):
+                chain.execute()
+        self.assertIn(('mark', 'failed', 1), sequence)
+        self.assertIn((7, 'plan', 'public-entry', 2), sequence)
+        self.assertIn(('gate', 'cleanup', 2), sequence)
+        self.assertEqual(sequence[-2:], [('mark', 'applied', 2), ('mark', 'verified', 2)])
+
+    def publication(self, final, recipe, fail=None):
+        """Run a production public-entry final action with every step stubbed; `fail` names (step action, attempt) pairs that raise."""
+        args = self.args(final=final)
+        args.recipe = recipe
+        chain = stage_chain.Chain(args, run=self.fake_run)
+        sequence = []
+        attempt = {'now': 1}
+        def review(step, action, sha, recipe):
+            sequence.append((step, action, recipe))
+            result = {'review_sha256': ('%064x' % step), 'plan_sha256': 'f' * 64 if action == 'approve-review' else None}
+            chain.results.append(result)
+            return result['review_sha256']
+        def stage(step, action, sha, **kwargs):
+            sequence.append((step, action, kwargs.get('chain_attempt')))
+            if fail and (action, attempt['now']) in fail:
+                raise RuntimeError('stage failed')
+            chain.results.append({'outputs_run_id': str(step).zfill(6)})
+        def gate(action, sha, plan_sha, issued_at, number):
+            attempt['now'] = number
+            sequence.append(('gate', action, number))
+        def next_attempt():  # what the chain state would hold: one more than the attempts whose plan was recorded
+            return max([item[2] for item in sequence if len(item) == 3 and item[1] == 'plan'] or [0]) + 1
+        patches = (patch.object(chain, 'next_public_entry_attempt', side_effect=next_attempt),
+                   patch.object(chain, 'review_step', side_effect=review), patch.object(chain, 'stage_step', side_effect=stage),
+                   patch.object(chain, 'gate_smoke', side_effect=gate),
+                   patch.object(chain, 'mark_smoke', side_effect=lambda *values: sequence.append(('mark', *values))))
+        return chain, sequence, patches
+
+    def run_publication(self, final='publish-public-entry', recipe='public-entry-publish', fail=None):
+        import public_entry_probe
+        chain, sequence, patches = self.publication(final, recipe, fail)
+        error = None
+        with patches[0], patches[1], patches[2], patches[3], patches[4], \
+                patch.object(public_entry_probe, 'verify', return_value={'public_routes_passed': 4, 'public_addresses_checked': 1}):
+            try:
+                chain.execute()
+            except Exception as caught:
+                error = caught
+        return sequence, error
+
+    def test_publish_runs_prepare_then_a_preflighted_publish_as_two_reviewed_attempts(self):
+        sequence, error = self.run_publication()
+        self.assertIsNone(error)
+        recipes = [item[2] for item in sequence if len(item) == 3 and item[1] == 'prepare-review']
+        self.assertEqual(recipes, ['public-entry-prepare:4290', 'stage-execution:000002', 'public-entry-publish:4290', 'stage-execution:000007'])
+        self.assertEqual([item for item in sequence if item[0] == 'gate'], [('gate', 'deploy', 1), ('gate', 'deploy', 2)])
+        self.assertIn((10, 'verify', None), sequence)  # the read-only live preflight runs before the publish gate
+        self.assertLess(sequence.index((10, 'verify', None)), sequence.index(('gate', 'deploy', 2)))
+        self.assertEqual(sequence[-2:], [('mark', 'applied', 2), ('mark', 'verified', 2)])
+        self.assertNotIn(('gate', 'cleanup', 3), sequence)
+
+    def test_a_failed_publish_always_attempts_the_reviewed_removal_of_the_whole_entry(self):
+        for failing in ({('deploy', 1)}, {('deploy', 2)}):  # a failed prepare apply and a failed publish apply both leave something to remove
+            with self.subTest(failing=failing):
+                sequence, error = self.run_publication(fail=failing)
+                self.assertRegex(str(error), 'reviewed entry removal completed')
+                self.assertIn((40, 'prepare-review', 'public-entry-destroy:4290'), sequence)  # from the ordinary review, in a new attempt
+                number = 2 if failing == {('deploy', 1)} else 4  # after unpublish if publication began
+                self.assertIn(('gate', 'cleanup', number), sequence)
+                self.assertEqual(sequence[-2:], [('mark', 'applied', number), ('mark', 'verified', number)])
+                recipes = [item[2] for item in sequence if len(item) == 3 and item[1] == 'prepare-review']
+                self.assertEqual('public-entry-unpublish' in recipes, failing == {('deploy', 2)})
+
+    def test_a_failure_before_any_apply_has_nothing_to_unpublish(self):
+        sequence, error = self.run_publication(fail={('plan', 1)})
+        self.assertRegex(str(error), 'stage failed|did not complete')
+        self.assertNotIn(('gate', 'cleanup', 3), sequence)
+        self.assertNotIn(('mark', 'applying', 1), sequence)
+
+    def test_failed_publish_preflight_ends_its_plan_before_removal(self):
+        sequence, error = self.run_publication(fail={('verify', 1)})
+        self.assertRegex(str(error), 'reviewed entry removal completed')
+        self.assertIn(('mark', 'failed', 2), sequence)
+        self.assertLess(sequence.index(('mark', 'failed', 2)), sequence.index(('gate', 'cleanup', 3)))
+
+    def test_a_failed_removal_after_a_failed_publish_names_the_recovery_action(self):
+        sequence, error = self.run_publication(fail={('deploy', 2), ('cleanup', 4)})
+        self.assertRegex(str(error), 'run destroy-public-entry')
+        self.assertIn(('mark', 'failed', 4), sequence)
+
+    def test_failed_unpublish_still_attempts_entry_removal(self):
+        sequence, error = self.run_publication(fail={('deploy', 2), ('cleanup', 3)})
+        self.assertRegex(str(error), 'reviewed entry removal completed')
+        self.assertIn(('mark', 'failed', 3), sequence)
+        self.assertIn(('gate', 'cleanup', 4), sequence)
+
+    def test_failed_post_publication_probe_attempts_unpublish_and_removal(self):
+        import public_entry_probe
+        chain, sequence, patches = self.publication('publish-public-entry', 'public-entry-publish')
+        with patches[0], patches[1], patches[2], patches[3], patches[4], \
+                patch.object(public_entry_probe, 'verify', side_effect=ValueError('probe failed')), \
+                patch.object(public_entry_probe.time, 'sleep'):
+            with self.assertRaisesRegex(RuntimeError, 'reviewed entry removal completed'):
+                chain.execute()
+        self.assertIn(('gate', 'cleanup', 3), sequence)
+        self.assertIn(('gate', 'cleanup', 4), sequence)
+        self.assertNotIn(('mark', 'verified', 2), sequence)
+
+    def test_destroy_is_a_single_reviewed_cleanup_attempt_from_the_ordinary_review_and_needs_its_recipe(self):
+        sequence, error = self.run_publication(final='destroy-public-entry', recipe='public-entry-destroy')
+        self.assertIsNone(error)
+        self.assertEqual([item[2] for item in sequence if len(item) == 3 and item[1] == 'prepare-review'][0], 'public-entry-destroy:4290')
+        self.assertEqual([item for item in sequence if item[0] == 'gate'], [('gate', 'cleanup', 1)])
+        sequence, error = self.run_publication(final='destroy-public-entry', recipe='public-entry-unpublish')
+        self.assertRegex(str(error), 'Entry removal requires')
+
+    def test_unpublish_is_a_single_reviewed_cleanup_attempt_and_needs_its_recipe(self):
+        sequence, error = self.run_publication(final='unpublish-public-entry', recipe='public-entry-unpublish')
+        self.assertIsNone(error)
+        self.assertEqual([item for item in sequence if item[0] == 'gate'], [('gate', 'cleanup', 1)])
+        sequence, error = self.run_publication(final='unpublish-public-entry', recipe='public-entry-smoke-cleanup')
+        self.assertRegex(str(error), 'Unpublish requires')
+
+    def test_removal_closes_published_entry_before_destroying_it(self):
+        import public_entry_status
+        chain, sequence, patches = self.publication('remove-public-entry', 'public-entry-remove')
+        with patches[0], patches[1], patches[2], patches[3], patches[4], \
+                patch.object(public_entry_status, 'read', return_value=(None, [], None, False)), \
+                patch.object(public_entry_status, 'classify', return_value=('published', '')):
+            chain.execute()
+        recipes = [item[2] for item in sequence if len(item) == 3 and item[1] == 'prepare-review']
+        self.assertEqual(recipes[0], 'public-entry-close:4290')
+        self.assertIn('public-entry-destroy:4290', recipes)
+        self.assertLess(recipes.index('public-entry-close:4290'), recipes.index('public-entry-destroy:4290'))
+
+    def test_removal_does_not_destroy_if_unpublish_fails(self):
+        import public_entry_status
+        chain, sequence, patches = self.publication('remove-public-entry', 'public-entry-remove', {('cleanup', 1)})
+        with patches[0], patches[1], patches[2], patches[3], patches[4], \
+                patch.object(public_entry_status, 'read', return_value=(None, [], None, False)), \
+                patch.object(public_entry_status, 'classify', return_value=('published', '')):
+            with self.assertRaisesRegex(RuntimeError, 'did not complete'):
+                chain.execute()
+        self.assertNotIn('public-entry-destroy:4290', [item[2] for item in sequence if len(item) == 3 and item[1] == 'prepare-review'])
+
+    def test_create_status_failure_still_runs_reviewed_cleanup(self):
+        import os
+        args = self.args(final='smoke-public-entry')
+        args.recipe = 'public-entry-smoke'
+        chain = stage_chain.Chain(args, run=self.fake_run)
+        sequence = []
+        def review(step, action, sha, recipe):
+            sequence.append((step, action, recipe))
+            result = {'review_sha256': ('%064x' % step), 'plan_sha256': 'f' * 64 if action == 'approve-review' else None}
+            chain.results.append(result)
+            return result['review_sha256']
+        def stage(step, action, sha, **kwargs):
+            sequence.append((step, action, kwargs.get('chain_stage'), kwargs.get('chain_attempt')))
+            chain.results.append({'outputs_run_id': str(step).zfill(6)})
+        def marker(status, attempt):
+            sequence.append(('mark', status, attempt))
+            if status == 'applied' and attempt == 1:
+                raise RuntimeError('marker unavailable')
+        with patch.dict(os.environ, {'KIT_PUBLIC_ENTRY_SMOKE_SOURCE_CIDR': '8.8.4.4/32'}), \
+                patch.object(chain, 'review_step', side_effect=review), \
+                patch.object(chain, 'stage_step', side_effect=stage), \
+                patch.object(chain, 'gate_smoke', side_effect=lambda *values: sequence.append(('gate', values[0], values[-1]))), \
+                patch.object(chain, 'mark_smoke', side_effect=marker):
+            with self.assertRaisesRegex(RuntimeError, 'cleanup attempt completed'):
+                chain.execute()
+        self.assertIn((7, 'plan', 'public-entry', 2), sequence)
+        self.assertIn(('gate', 'cleanup', 2), sequence)
+
     def test_capability_chain_runs_each_guarded_step_with_the_next_recipe(self):
         _, results = self.chain()
         actions = [c[0] for c in self.calls]

@@ -152,7 +152,7 @@ class Wiring(unittest.TestCase):
 
     def test_every_step_that_runs_the_check_from_python_has_the_token(self):
         import re
-        scripts = re.compile(r'(chain_authorization_dispatch|chain_cancel|orchestrator_preflight)\.py|deployment_lifecycle\.py (destroy-check|operation-check)')
+        scripts = re.compile(r'(?<!test_)(chain_authorization_dispatch|chain_cancel|orchestrator_preflight)\.py|deployment_lifecycle\.py (destroy-check|operation-check)')
         found = 0
         for name, workflow in self.workflows().items():
             for job_name, job in workflow['jobs'].items():

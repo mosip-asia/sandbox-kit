@@ -21,7 +21,7 @@ import site_catalog
 import sites_summary
 
 CONFIG = ke.load()
-RDI, HACKATHON = 'sandboxkit', 'hackathon-small'
+RDI, HACKATHON = ke.reference(CONFIG)['id'], 'hackathon-small'
 NOW = dt.datetime(2026, 12, 1, tzinfo=dt.timezone.utc)
 # One recognisable value per generated secret, in the places the Kit's generator puts them.
 BUNDLE = {'external_generated': {'keycloak_admin_password': 'MAIN' * 10, 'bootstrap': {'minio_root_user': 'kituser', 'minio_root_password': 'MINIO' * 8}},
@@ -120,12 +120,12 @@ class Publication(unittest.TestCase):
     def test_each_generated_sign_in_is_written_to_its_fixed_place_and_replaced_for_the_next_deployment(self):
         store = Store()
         self.assertEqual(publish(store, RDI), ['iam', 'iam-observ', 'rancher', 'minio', 'grafana'])
-        rancher = json.loads(store.objects['environments/sandboxkit/credentials/rancher.json'][0])
+        rancher = json.loads(store.objects['environments/' + RDI + '/credentials/rancher.json'][0])
         self.assertEqual((rancher['username'], rancher['password'], rancher['deployment_generation']), ('admin', 'RNCH' * 10, 'gen-1'))
-        self.assertEqual(json.loads(store.objects['environments/sandboxkit/credentials/minio.json'][0])['username'], 'kituser')
-        self.assertEqual(json.loads(store.objects['environments/sandboxkit/credentials/iam.json'][0])['password'], 'MAIN' * 10)
+        self.assertEqual(json.loads(store.objects['environments/' + RDI + '/credentials/minio.json'][0])['username'], 'kituser')
+        self.assertEqual(json.loads(store.objects['environments/' + RDI + '/credentials/iam.json'][0])['password'], 'MAIN' * 10)
         publish(store, RDI, 'gen-2')
-        self.assertEqual(json.loads(store.objects['environments/sandboxkit/credentials/iam.json'][0])['deployment_generation'], 'gen-2')
+        self.assertEqual(json.loads(store.objects['environments/' + RDI + '/credentials/iam.json'][0])['deployment_generation'], 'gen-2')
         self.assertEqual(len(store.puts), 10)
 
     def test_a_selection_publishes_only_what_its_bundle_holds(self):

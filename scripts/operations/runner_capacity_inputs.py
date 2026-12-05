@@ -6,11 +6,75 @@ calling this module. No plan, apply, or authorization is performed here.
 import json
 import os
 from pathlib import Path
+import re
 import subprocess
 import tempfile
 
 import runner_machine_tfvars as machines
 import kit_environments as ke
+
+
+def verify_public_network(config, handoff, ec2):
+    """Verify public subnets and their live Internet Gateway routes without making changes."""
+    subnet_ids = machines.public_subnet_ids(config, handoff)
+    try:
+        vpc = handoff['vpc_id']
+        declared_zones = config['network']['availability_zones']
+        declared_cidrs = config['network']['public_subnet_cidrs']
+        if (len(declared_zones) != len(subnet_ids) or len(declared_cidrs) != len(subnet_ids) or
+                not isinstance(vpc, str) or not re.fullmatch(r'vpc-(?:[0-9a-f]{8}|[0-9a-f]{17})', vpc)):
+            raise ValueError()
+        rows = ec2.describe_subnets(SubnetIds=subnet_ids)['Subnets']
+        if len(rows) != len(subnet_ids) or {row['SubnetId'] for row in rows} != set(subnet_ids):
+            raise ValueError()
+        by_id = {row['SubnetId']: row for row in rows}
+        for index, subnet_id in enumerate(subnet_ids):
+            subnet = by_id[subnet_id]
+            if (subnet['VpcId'] != vpc or subnet['State'] != 'available' or
+                    subnet['AvailabilityZone'] != declared_zones[index] or subnet['CidrBlock'] != declared_cidrs[index]):
+                raise ValueError()
+        tables, token, tokens = [], None, set()
+        while True:
+            request = {'Filters': [{'Name': 'vpc-id', 'Values': [vpc]}]}
+            if token:
+                request['NextToken'] = token
+            page = ec2.describe_route_tables(**request)
+            tables.extend(page['RouteTables'])
+            token = page.get('NextToken')
+            if not token:
+                break
+            if not isinstance(token, str) or token in tokens:
+                raise ValueError()
+            tokens.add(token)
+        routes = {}
+        for table in tables:
+            if table['VpcId'] != vpc:
+                raise ValueError()
+            for association in table.get('Associations', []):
+                subnet_id = association.get('SubnetId')
+                if subnet_id in subnet_ids:
+                    if subnet_id in routes or association.get('AssociationState', {}).get('State') != 'associated':
+                        raise ValueError()
+                    routes[subnet_id] = table.get('Routes', [])
+        if set(routes) != set(subnet_ids):
+            raise ValueError()
+        gateways = set()
+        for subnet_id in subnet_ids:
+            default = [route for route in routes[subnet_id] if route.get('DestinationCidrBlock') == '0.0.0.0/0']
+            if (len(default) != 1 or default[0].get('State') != 'active' or
+                    not re.fullmatch(r'igw-(?:[0-9a-f]{8}|[0-9a-f]{17})', str(default[0].get('GatewayId', '')))):
+                raise ValueError()
+            gateways.add(default[0]['GatewayId'])
+        if len(gateways) != 1:
+            raise ValueError()
+        gateway_id = gateways.pop()
+        attached = ec2.describe_internet_gateways(InternetGatewayIds=[gateway_id])['InternetGateways']
+        if (len(attached) != 1 or attached[0]['InternetGatewayId'] != gateway_id or
+                not any(row.get('VpcId') == vpc and row.get('State') == 'available' for row in attached[0].get('Attachments', []))):
+            raise ValueError()
+        return subnet_ids
+    except (KeyError, TypeError, IndexError, ValueError):
+        raise ValueError('Public subnets or their Internet Gateway routes differ from the shared base') from None
 
 
 def _keypair():

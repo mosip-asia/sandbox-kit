@@ -11,6 +11,9 @@ sys.path.insert(0, str(KIT / 'scripts/operations'))
 sys.path.insert(0, str(KIT / 'scripts/implementation'))
 import compile_reference_inputs as cri
 import kit_machines as km
+import kit_environments as ke
+
+REFERENCE = ke.reference()['id']
 import reference_credentials as rc
 import reference_template as rt
 
@@ -70,7 +73,7 @@ class Services(unittest.TestCase):
 class AgainstTheRetainedReview(unittest.TestCase):
     def test_bound_files_and_bootstrap_sections_match_the_retained_platform_review(self):
         import registered_config
-        enabled = registered_config.patched(sandboxkit={'mosip_captcha': True})      # the retained review and its credentials were made with CAPTCHA on
+        enabled = registered_config.patched(**{REFERENCE.replace('-', '_'): {'mosip_captcha': True}})      # the retained review and its credentials were made with CAPTCHA on
         enabled.start()
         self.addCleanup(enabled.stop)
         retained = json.loads(RETAINED.read_text())['stages']['platform']
@@ -81,9 +84,9 @@ class AgainstTheRetainedReview(unittest.TestCase):
             path = Path(folder) / 'external.json'
             path.write_text(json.dumps(external)); path.chmod(0o600)
             compiled = Path(folder) / 'compiled'
-            cri.compile_inputs('sandboxkit', compiled, CACHE, KIT / 'upstream-lock.json', 'c-aaaaa', True,
+            cri.compile_inputs(REFERENCE, compiled, CACHE, KIT / 'upstream-lock.json', 'c-aaaaa', True,
                                observation_credentials=CREDENTIALS / 'observation.json', external_credentials=path, git_cache=KIT / 'private/locked-source-git')
-            review, files = rt.platform_review('sandboxkit', km.contract_configuration('sandboxkit'), compiled, lock, record, CACHE,
+            review, files = rt.platform_review(REFERENCE, km.contract_configuration(REFERENCE), compiled, lock, record, CACHE,
                                                b'{"cluster_id": "c-aaaaa"}', path.read_bytes(),
                                                retained['bootstrap']['kubernetes']['kubectl']['sha256'], b'digest',
                                                (KIT / 'terraform/upstream/rancher-http-artifacts.json').read_bytes(), 'abc',
@@ -127,9 +130,9 @@ class MosipAgainstTheRetainedReview(unittest.TestCase):
             credentials = Path(folder) / 'mosip.json'
             credentials.write_bytes((CREDENTIALS / 'mosip.json').read_bytes()); credentials.chmod(0o600)
             compiled = Path(folder) / 'compiled'
-            cri.compile_inputs('sandboxkit', compiled, CACHE, KIT / 'upstream-lock.json', 'c-aaaaa', True,
+            cri.compile_inputs(REFERENCE, compiled, CACHE, KIT / 'upstream-lock.json', 'c-aaaaa', True,
                                mosip_credentials=credentials, git_cache=KIT / 'private/locked-source-git')
-            review, files = rt.mosip_review('sandboxkit', km.contract_configuration('sandboxkit'), compiled, lock, CACHE, b'{"cluster_id": "c-aaaaa"}', contract,
+            review, files = rt.mosip_review(REFERENCE, km.contract_configuration(REFERENCE), compiled, lock, CACHE, b'{"cluster_id": "c-aaaaa"}', contract,
                                             retained['bootstrap']['kubernetes']['kubectl']['sha256'], b'digest', 'abc',
                                             datetime.datetime.now(datetime.timezone.utc), workload_contract=WORKLOAD_CONTRACT,
                                             observation_workload_contract=OBSERVATION_WORKLOAD_CONTRACT)
@@ -155,7 +158,7 @@ class MosipAgainstTheRetainedReview(unittest.TestCase):
 
     def test_mosip_review_requires_a_separate_observation_contract(self):
         with self.assertRaisesRegex(ValueError, 'Observation workload contract'):
-            rt.mosip_review('sandboxkit', {}, '.', {}, '.', b'', b'', 'k' * 64, b'', 'abc', None,
+            rt.mosip_review(REFERENCE, {}, '.', {}, '.', b'', b'', 'k' * 64, b'', 'abc', None,
                             workload_contract=WORKLOAD_CONTRACT)
 
     def test_observation_contract_is_rendered_from_compiled_inputs_and_locked_charts(self):
@@ -172,7 +175,7 @@ class MosipAgainstTheRetainedReview(unittest.TestCase):
                 (inputs / (name + '.json')).write_text(json.dumps({'namespace': namespaces[name], 'values': {'name': name}, 'sets': {}}))
                 (cache / (digests[name] + '.tgz')).write_bytes(b'locked-chart-' + name.encode())
             builder = Builders.__new__(Builders)
-            builder.environment, builder.cache = 'sandboxkit', [cache]
+            builder.environment, builder.cache = REFERENCE, [cache]
             builder.lock = lambda: {'charts': [{'uses': [{'layer': 'external', 'release': 'keycloak'}],
                                                'sha256': digests['keycloak']}]}
             builder.observation_record = lambda: {'charts': [{'name': name, 'sha256': digests[name]}
@@ -199,8 +202,8 @@ class ObservationAgainstTheRetainedReview(unittest.TestCase):
         lock = json.loads((KIT / 'upstream-lock.json').read_text())
         record = json.loads((KIT / 'terraform/upstream/observation-artifacts.json').read_text())
         compiled = Path(folder) / 'compiled'
-        cri.compile_inputs('sandboxkit', compiled, CACHE, KIT / 'upstream-lock.json', 'c-m-fixture', True, observation_credentials=CREDENTIALS / 'observation.json')
-        return rt.observation_review('sandboxkit', km.contract_configuration('sandboxkit'), compiled, lock, record, CACHE,
+        cri.compile_inputs(REFERENCE, compiled, CACHE, KIT / 'upstream-lock.json', 'c-m-fixture', True, observation_credentials=CREDENTIALS / 'observation.json')
+        return rt.observation_review(REFERENCE, km.contract_configuration(REFERENCE), compiled, lock, record, CACHE,
                                      (CREDENTIALS / 'observation.json').read_bytes(), 'k' * 64, b'digest',
                                      (KIT / 'terraform/upstream/rancher-http-artifacts.json').read_bytes(),
                                      rt.digest((KIT / 'upstream-lock.json').read_bytes()), 'abc', datetime.datetime.now(datetime.timezone.utc))
@@ -296,7 +299,7 @@ class RancherAgainstTheRetainedReview(unittest.TestCase):
     def build(self):
         retained = json.loads(RETAINED_RANCHER.read_text())['stages']['rancher']
         read = lambda name: (PRODUCTION / name).read_bytes()
-        review, files = rt.rancher_review('sandboxkit', CACHE, read('credentials/main.json'), read('credentials/rancher-runtime.json'),
+        review, files = rt.rancher_review(REFERENCE, CACHE, read('credentials/main.json'), read('credentials/rancher-runtime.json'),
                                           read('rancher/saml-signing.key'), read('rancher/saml-signing.crt'),
                                           retained['bootstrap']['kubernetes']['kubectl']['sha256'], b'digest',
                                           (KIT / 'terraform/upstream/rancher-http-artifacts.json').read_bytes(),
@@ -388,7 +391,7 @@ class HostsReview(unittest.TestCase):
 
     def build(self, folder, **changes):
         lock = fixture_lock(folder)
-        arguments = dict(environment='sandboxkit', ssh_key=SSH, tls=TLS, vpc_id='vpc-0123456789abcdef0', public_hosts=['api.' + DOMAIN],
+        arguments = dict(environment=REFERENCE, ssh_key=SSH, tls=TLS, vpc_id='vpc-0123456789abcdef0', public_hosts=['api.' + DOMAIN],
                          domain=DOMAIN, lock=lock, search_directories=[folder], revision='abc', now=self.NOW)
         arguments.update(changes)
         return rt.hosts_review(**arguments)
@@ -412,7 +415,7 @@ class HostsReview(unittest.TestCase):
             lock = fixture_lock(folder)
             (Path(folder) / 'rke2/install.sh').write_bytes(b'tampered')
             with self.assertRaisesRegex(ValueError, 'No verified file'):
-                rt.hosts_review('sandboxkit', SSH, TLS, 'vpc-0123456789abcdef0', ['api.' + DOMAIN], DOMAIN, lock, [folder], 'abc', self.NOW)
+                rt.hosts_review(REFERENCE, SSH, TLS, 'vpc-0123456789abcdef0', ['api.' + DOMAIN], DOMAIN, lock, [folder], 'abc', self.NOW)
 
     def test_refuses_wrong_inputs(self):
         for label, change in {'missing certificate': dict(tls={k: v for k, v in TLS.items() if k != 'tls/observ.crt'}),

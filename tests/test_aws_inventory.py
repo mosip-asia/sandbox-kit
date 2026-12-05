@@ -80,17 +80,19 @@ class InventoryTests(unittest.TestCase):
     def test_two_environments_sharing_a_leading_word_do_not_claim_each_others_key_pair(self):
         # The key pair is `sandboxkit-<environment>-foundation`: a prefix test on the id made `sandboxkit` own the
         # `sandboxkit-hackathon-small-foundation` pair too (the earlier mis-attribution).
-        one, other = 'sandboxkit', 'hackathon-small'
-        self.assertEqual(ke.foundation_key_name(one), 'sandboxkit-sandboxkit-foundation')
-        self.assertEqual(ke.foundation_key_name(other), 'sandboxkit-hackathon-small-foundation')
-        pairs = {'KeyPairs': [{'KeyName': 'sandboxkit-sandboxkit-foundation'}, {'KeyName': 'sandboxkit-hackathon-small-foundation'}]}
-        for environment, expected in ((one, ['sandboxkit-sandboxkit-foundation']), (other, ['sandboxkit-hackathon-small-foundation'])):
+        import copy
+        one, other = 'fixture', 'fixture-other'
+        config = copy.deepcopy(CONFIG)
+        config['environments'][one] = copy.deepcopy(CONFIG['environments'][ENV])
+        config['environments'][other] = copy.deepcopy(CONFIG['environments'][ENV])
+        pairs = {'KeyPairs': [{'KeyName': ke.foundation_key_name(one)}, {'KeyName': ke.foundation_key_name(other)}]}
+        for environment in (one, other):
             with self.subTest(environment=environment):
-                result = aws_inventory.inventory(environment, CONFIG, fake(**{'describe-key-pairs': pairs}))
-                self.assertEqual(result['owned']['key_pairs'], expected)
+                result = aws_inventory.inventory(environment, config, fake(**{'describe-key-pairs': pairs}))
+                self.assertEqual(result['owned']['key_pairs'], [ke.foundation_key_name(environment)])
         tagged = {'KeyPairs': [{'KeyName': 'renamed', 'Tags': [{'Key': 'KitEnvironment', 'Value': one}]}]}
-        self.assertEqual(aws_inventory.inventory(one, CONFIG, fake(**{'describe-key-pairs': tagged}))['owned']['key_pairs'], ['renamed'])
-        self.assertEqual(aws_inventory.inventory(other, CONFIG, fake(**{'describe-key-pairs': tagged}))['owned']['key_pairs'], [])
+        self.assertEqual(aws_inventory.inventory(one, config, fake(**{'describe-key-pairs': tagged}))['owned']['key_pairs'], ['renamed'])
+        self.assertEqual(aws_inventory.inventory(other, config, fake(**{'describe-key-pairs': tagged}))['owned']['key_pairs'], [])
 
     def test_a_failed_read_is_never_reported_as_clean(self):
         def aws(*args):

@@ -9,6 +9,12 @@ import unittest
 
 KIT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(KIT / 'scripts/implementation'))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts/implementation'))
+import kit_environments as ke
+
+REFERENCE = ke.reference()['id']
+DOMAIN = ke.reference()['domain']
+SELECTION_DOMAIN = ke.environment('hackathon-small')['domain']
 from build_observation_inputs import compile_inputs, source_files, SOURCE
 
 

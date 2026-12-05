@@ -80,7 +80,8 @@
       "tags": {
         "Purpose": "student-reference"
       },
-      "dns_records": true
+      "dns_records": true,
+      "public_access": {"applications": ["register-id", "iam"]}
     },
     "hackathon-small": {
       "profile": "hackathon",

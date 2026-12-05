@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "dns": { "dns_suffix": "labs.example.invalid", "hosted_zone_id": "Z1234567890ABC" },
+  "aws": { "account_id": "111122223333", "region": "eu-west-1" },
+  "github": { "repository": "example/kit" },
+  "capacity": { "vcpu_quota": 96 },
+  "environments": {
+    "fork-ref": {
+      "profile": "rdi-reference", "size": "full", "dns_records": true,
+      "public_access": { "applications": ["register-id"] }
+    }
+  }
+}

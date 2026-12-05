@@ -40,6 +40,32 @@ variable "foundation" {
   default = null
 }
 
+# Supplied only by the reviewed public-entry lifecycle after validating the
+# shared-base handoff. Publishing is a later, separately reviewed step.
+variable "public_entry" {
+  type = object({
+    public_subnet_ids = list(string)
+    publish_dns       = bool
+    smoke_source_cidr = optional(string)
+    vpc_id            = optional(string)
+  })
+  default = null
+  validation {
+    condition     = var.public_entry == null || var.foundation != null || var.public_entry.smoke_source_cidr != null
+    error_message = "Only the DNS-free permission smoke can run without a concrete foundation."
+  }
+  validation {
+    condition     = var.public_entry == null || (local.public_enabled && try(local.environment.profile == "rdi-reference" && local.environment.dns_records, false))
+    error_message = "A reviewed public entry requires the registered RDI application allowlist and managed DNS."
+  }
+}
+
+locals {
+  environment          = try(module.kit.environments[var.configuration.environment_id], null)
+  public_enabled       = length(try(local.environment.public_applications, [])) > 0
+  public_entry_enabled = local.public_enabled && var.public_entry != null
+}
+
 resource "aws_key_pair" "foundation" {
   count      = var.foundation == null ? 0 : 1
   key_name   = "sandboxkit-${var.configuration.environment_id}-foundation"
@@ -81,6 +107,10 @@ resource "aws_security_group" "foundation" {
       condition     = try(module.kit.environments[var.configuration.environment_id].profile == var.configuration.profile && module.kit.environments[var.configuration.environment_id].domain == "${var.configuration.environment_id}.${var.configuration.dns_suffix}", false) && can(cidrnetmask(var.foundation.vpn_cidr)) && can(regex("^(10\\.|172\\.(1[6-9]|2[0-9]|3[01])\\.|192\\.168\\.).*/32$", var.foundation.vpn_cidr))
       error_message = "The foundation is restricted to an environment declared in sandbox-kit.config.json, with its declared profile and domain, and the shared WireGuard host's translated private /32 source."
     }
+    precondition {
+      condition     = !local.public_enabled || try(local.environment.profile == "rdi-reference" && local.environment.dns_records == true, false)
+      error_message = "Public entry currently requires the RDI profile and managed environment DNS."
+    }
   }
 }
 
@@ -95,9 +125,25 @@ module "foundation" {
   placement = { for group in keys(var.configuration.environment_vms) : group => {
     subnet_id          = var.foundation.private_subnet_id
     availability_zone  = var.foundation.availability_zone
-    security_group_ids = [aws_security_group.foundation[0].id]
+    security_group_ids = concat([aws_security_group.foundation[0].id], local.public_entry_enabled && try(var.public_entry.smoke_source_cidr, null) == null && group == "main-support" ? [module.public_entry.support_security_group_id] : [])
     public_ipv4        = false
   } }
+}
+
+module "public_entry" {
+  source              = "../../modules/public-entry"
+  applications        = local.public_entry_enabled ? local.environment.public_applications : []
+  publish_dns         = try(var.public_entry.publish_dns, false)
+  smoke_source_cidr   = try(var.public_entry.smoke_source_cidr, null)
+  environment_id      = var.configuration.environment_id
+  profile             = var.configuration.profile
+  dns_suffix          = var.configuration.dns_suffix
+  public_zone_id      = try(module.kit.dns.hosted_zone_id, "")
+  vpc_id              = try(var.foundation.vpc_id, var.public_entry.vpc_id, "")
+  public_subnet_ids   = try(var.public_entry.public_subnet_ids, [])
+  support_instance_id = try(module.foundation[0].inventory.hosts["${var.configuration.environment_id}-main-support-1"].id, "")
+  support_private_ip  = try(module.foundation[0].inventory.hosts["${var.configuration.environment_id}-main-support-1"].private_ip, "")
+  tags                = module.environment.contract.tags
 }
 
 # The environment's DNS names point at its support hosts' private addresses, so pods and operators resolve every
@@ -106,7 +152,6 @@ module "foundation" {
 # sandbox-kit.config.json (dns.hosted_zone_id and environments.<id>.dns_records), and removed with the machines.
 # allow_overwrite adopts records an operator made by hand before the Kit managed them.
 locals {
-  environment = try(module.kit.environments[var.configuration.environment_id], null)
   dns_managed = var.foundation != null && try(local.environment.dns_records, false)
   dns_names = local.dns_managed ? { for name in local.environment.dns_names :
     (name == local.environment.domain ? "apex" : startswith(name, "*.") ? "wildcard" : split(".", name)[0]) => {

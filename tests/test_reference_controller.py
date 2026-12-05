@@ -16,6 +16,10 @@ from unittest.mock import patch
 
 KIT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(KIT / 'scripts/operations'))
+sys.path.insert(0, str(KIT / 'scripts/implementation'))
+import kit_environments as ke
+
+REFERENCE = ke.reference()['id']
 from reference_checkpoint_store import CheckpointStore
 from reference_collectors import KubernetesCollector
 from reference_controller import (ProductionController, OperationJournal, PlanOwner,
@@ -34,7 +38,7 @@ class Controller(unittest.TestCase):
         gate.start(); self.addCleanup(gate.stop)
         self.temp = tempfile.TemporaryDirectory(); self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name).resolve()
-        self.guard = patch.dict(os.environ, KIT_OPERATION_GUARD='environment/sandboxkit')
+        self.guard = patch.dict(os.environ, KIT_OPERATION_GUARD='environment/' + REFERENCE)
         self.guard.start(); self.addCleanup(self.guard.stop)
         self.now = datetime.datetime.now(datetime.timezone.utc)
         self.expiry = self.now + datetime.timedelta(hours=1)
@@ -46,13 +50,13 @@ class Controller(unittest.TestCase):
         self.fail_report_upload = False
         self.storage = {'profile': 'fixture', 'region': 'ap-south-1', 'account_id': '123456789012',
             'bucket': 'reviewed-fixture-bucket', 'kms_key_arn': 'arn:aws:kms:ap-south-1:123456789012:key/fixture-key',
-            'environment': 'sandboxkit', 'operation_id': 'controller-fixture',
+            'environment': REFERENCE, 'operation_id': 'controller-fixture',
             'retain_until': (self.now + datetime.timedelta(days=1)).isoformat(),
-            'prefix': 'environments/sandboxkit/checkpoints/controller-fixture/'}
+            'prefix': 'environments/' + REFERENCE + '/checkpoints/controller-fixture/'}
         self.files = self.root / 'inputs'; self.files.mkdir(mode=0o700)
         self.source = {name: sha((KIT / name).read_bytes()) for name in sorted(SOURCE_FILES)}
         self.lock = self.put('lock.json', b'{"fixture":"not-a-production-lock"}')
-        self.binding = {'environment': 'sandboxkit', 'operation_id': 'controller-fixture',
+        self.binding = {'environment': REFERENCE, 'operation_id': 'controller-fixture',
                         'source_sha256': sha(canonical(self.source)), 'lock_sha256': self.lock['sha256']}
         self.kubeconfigs = {cluster: self.put(cluster + '.kubeconfig', ('fixture-' + cluster).encode()) for cluster in ('main', 'observ')}
         self.contract = {'schema_version': 1, 'version': 'reviewed-image-contract', 'cluster': 'main', 'cluster_uid': 'fixture-main-uid',
@@ -68,7 +72,7 @@ class Controller(unittest.TestCase):
             if name == 'cleanup':
                 resource = {'mode': 'managed', 'address': address, 'type': 'aws_instance', 'change': {
                     'actions': ['delete'], 'before': {'id': 'i-fixture', 'tags': {
-                        'created-by-sandbox-kit': 'true', 'sandbox-kit-environment': 'sandboxkit-sandbox-kit'}}, 'after': None}}
+                        'created-by-sandbox-kit': 'true', 'sandbox-kit-environment': REFERENCE + '-sandbox-kit'}}, 'after': None}}
             else:
                 resource = {'mode': 'managed', 'address': address, 'type': 'helm_release', 'change': {
                     'actions': ['create'], 'before': None, 'after': {'name': name}}}
@@ -90,7 +94,7 @@ class Controller(unittest.TestCase):
         self.new_runner += 1
         work = self.root / ('runner-' + str(self.new_runner)); work.mkdir(mode=0o700)
         def commands(name, expiry):
-            return Commands(work / name, expiry.isoformat(), 'sandboxkit', run=self.run_command, now=lambda: self.now)
+            return Commands(work / name, expiry.isoformat(), REFERENCE, run=self.run_command, now=lambda: self.now)
         deploy = commands('deploy', self.expiry - datetime.timedelta(minutes=5))
         cleanup = commands('cleanup', self.expiry)
         store = CheckpointStore(commands('storage', self.expiry), self.storage)
@@ -318,7 +322,7 @@ class Controller(unittest.TestCase):
         value = {'approved': True, 'authorization_id': 'separately-reviewed-offline-fixture',
             'controller_review_sha256': self.review_file['sha256'],
             'last_reference': self.controller.journal.records[-1],
-            'environment': 'sandboxkit', 'operation_id': self.binding['operation_id'],
+            'environment': REFERENCE, 'operation_id': self.binding['operation_id'],
             'disposal_not_started': True, 'expires_at': self.expiry.isoformat()}
         controller.resume_review = self.put('resume-review.json', canonical(value))
 

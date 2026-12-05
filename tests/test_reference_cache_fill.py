@@ -20,11 +20,12 @@ sys.path.insert(0, str(KIT / 'scripts/implementation'))
 
 import artifact_cache as ac
 import reference_review_runner as rrr
+import kit_environments as ke
 from test_artifact_acquisition import Store
 
 import hashlib as real_hashlib
 
-ENV = 'sandboxkit'
+ENV = ke.reference()['id']
 CSI = 'b629c5fa9543223339952d9f7c478189c2e8f8695846f513b8d2a45ded7a5ac9'
 
 

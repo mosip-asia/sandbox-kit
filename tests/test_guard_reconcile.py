@@ -8,12 +8,14 @@ import unittest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts/operations'))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts/implementation'))
 from guard_reconcile import lock_is_this_guards, ORCHESTRATOR, RETAINED, WORKFLOW, active_other_jobs, fetch_jobs, reconcile, reconcile_same_run, when
-from kit_environments import identifiers
+from kit_environments import identifiers, reference
 
-GUARD = identifiers('sandboxkit')['guard_key']
+REFERENCE = reference()['id']
+
+GUARD = identifiers(REFERENCE)['guard_key']
 
 UTC = datetime.timezone.utc
-LOCK = 'environments/sandboxkit/mosip/terraform.tfstate.tflock'
+LOCK = 'environments/' + REFERENCE + '/mosip/terraform.tfstate.tflock'
 
 
 class GuardReconcile(unittest.TestCase):
@@ -27,7 +29,7 @@ class GuardReconcile(unittest.TestCase):
         run = {'id': 42918277418, 'status': 'completed', 'path': WORKFLOW, 'repository': {'full_name': 'org/kit'},
                'run_started_at': '2026-11-10T22:40:00Z', 'updated_at': '2026-11-11T00:20:00Z'}
         lock = {'ID': 'lock-id', 'Who': 'runner@runnervm', 'Created': '2026-11-10T22:55:37.7Z',
-                'Path': 'bucket/environments/sandboxkit/mosip/terraform.tfstate'}
+                'Path': 'bucket/environments/' + REFERENCE + '/mosip/terraform.tfstate'}
         guard_body = json.dumps({'run_id': '42918277418', 'repository': 'org/kit', 'terraform_who': 'runner@runnervm', 'runner_name': 'GitHub Actions 7'})
         store = {GUARD: {'etag': '"g"', 'modified': datetime.datetime(2026, 11, 10, 22, 51, tzinfo=UTC), 'body': guard_body},
                  LOCK: {'etag': '"l"', 'modified': datetime.datetime(2026, 11, 10, 22, 55, tzinfo=UTC), 'body': json.dumps(lock)}}
@@ -37,7 +39,7 @@ class GuardReconcile(unittest.TestCase):
     HOSTED_JOBS = [{'name': 'mosip_apply / apply', 'status': 'completed', 'runner_name': 'GitHub Actions 7', 'runner_group_name': 'GitHub Actions',
                     'started_at': '2026-11-10T22:41:00Z', 'completed_at': '2026-11-10T23:10:00Z'}]
 
-    def call(self, run, store, log='...\n' + RETAINED + '\n', stage='mosip', current=1, environment='sandboxkit', jobs=None):
+    def call(self, run, store, log='...\n' + RETAINED + '\n', stage='mosip', current=1, environment=REFERENCE, jobs=None):
         return reconcile(stage, run, 'org/kit', current, log, store.get, lambda key, etag: self.deleted.append((key, etag)), environment,
                          self.HOSTED_JOBS if jobs is None else jobs)
 
@@ -62,7 +64,7 @@ class GuardReconcile(unittest.TestCase):
             'no-guard': lambda run, store, lock: store.pop(GUARD),
             'old-lock': lambda run, store, lock: store[LOCK].update(body=json.dumps(dict(lock, Created='2026-11-09T01:00:00Z'))),
             'local-lock': lambda run, store, lock: store[LOCK].update(body=json.dumps(dict(lock, Who='someone@laptop'))),
-            'other-state': lambda run, store, lock: store[LOCK].update(body=json.dumps(dict(lock, Path='bucket/environments/sandboxkit/platform/terraform.tfstate'))),
+            'other-state': lambda run, store, lock: store[LOCK].update(body=json.dumps(dict(lock, Path='bucket/environments/' + REFERENCE + '/platform/terraform.tfstate'))),
         }
         for name, change in cases.items():
             run, store, lock = self.fixture(); change(run, store, lock)
@@ -70,7 +72,7 @@ class GuardReconcile(unittest.TestCase):
                 self.call(run, store, current=1 if name != 'own-run' else 1)
             self.assertEqual(self.deleted, [])
         run, store, _ = self.fixture()
-        with self.assertRaises(ValueError): self.call(run, store, log='Guard released: environment/sandboxkit')
+        with self.assertRaises(ValueError): self.call(run, store, log='Guard released: environment/' + REFERENCE)
         self.assertEqual(self.deleted, [])
 
 
@@ -82,7 +84,7 @@ class GuardReconcile(unittest.TestCase):
             lock, Path='bucket/environments/hackathon-small/mosip/terraform.tfstate')))}
         self.call(run, store, environment='hackathon-small')
         self.assertEqual(self.deleted, [(lock_key, '"l"'), (guard, '"g"')])
-        self.assertNotIn('sandboxkit', json.dumps(self.deleted))
+        self.assertNotIn(REFERENCE, json.dumps(self.deleted))
 
     def test_the_wrong_environments_objects_are_never_touched(self):
         run, store, _ = self.fixture()
@@ -96,8 +98,8 @@ class GuardReconcile(unittest.TestCase):
         import guard_reconcile
         from unittest.mock import patch
         from kit_environments import operation_scope
-        scope = operation_scope('sandboxkit')
-        base = ['guard_reconcile.py', '--environment', 'sandboxkit', '--bucket', scope['bucket'], '--account', scope['account'],
+        scope = operation_scope(REFERENCE)
+        base = ['guard_reconcile.py', '--environment', REFERENCE, '--bucket', scope['bucket'], '--account', scope['account'],
                 '--repository', scope['repository'], '--current-run', '1', '--owner-run', '2', '--stage', 'mosip', '--output', 'out.json']
         for flag, bad in [('--bucket', 'other-bucket'), ('--account', '111122223333'), ('--repository', 'x/y'), ('--environment', 'unregistered')]:
             argv = list(base); argv[argv.index(flag) + 1] = bad
@@ -110,7 +112,7 @@ class GuardReconcile(unittest.TestCase):
 class SameRunReconcile(unittest.TestCase):
     """A job of the orchestrator run that was cancelled mid-apply; the closing teardown job clears what it left."""
     NOW = datetime.datetime(2026, 11, 21, 12, 0, tzinfo=UTC)
-    STATE = identifiers('sandboxkit')['state_prefix']
+    STATE = identifiers(REFERENCE)['state_prefix']
 
     def fixture(self):
         run = {'id': 77, 'path': ORCHESTRATOR, 'repository': {'full_name': 'org/kit'}, 'run_started_at': '2026-11-21T10:00:00Z'}
@@ -129,7 +131,7 @@ class SameRunReconcile(unittest.TestCase):
 
     def call(self, run, jobs, store, **kw):
         return reconcile_same_run(run, jobs, kw.get('repository', 'org/kit'), kw.get('current', 77), 'teardown_apply',
-                                  kw.get('environment', 'sandboxkit'), store.get, lambda key, etag: self.deleted.append((key, etag)), self.NOW)
+                                  kw.get('environment', REFERENCE), store.get, lambda key, etag: self.deleted.append((key, etag)), self.NOW)
 
     def test_releases_the_lock_then_the_guard_when_only_the_closing_job_is_running(self):
         run, jobs, store, lock_key = self.fixture()

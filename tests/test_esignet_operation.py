@@ -18,6 +18,10 @@ from esignet_capacity import admit, quantity, database_requirements
 from esignet_lifecycle import protect_retained
 from esignet_lifecycle import integration_targets, INTEGRATION_TARGETS, artifact_copy_targets, selected_artifact_copy_targets, WRAPPER_KEY, WRAPPER_URL
 from reference_runtime import assert_plan
+import kit_environments as ke
+
+REFERENCE = ke.reference()['id']
+DOMAIN = ke.reference()['domain']
 from reference_stages import run_stages
 from reference_first_run import initialize_stage, InitializationRecord
 
@@ -42,7 +46,7 @@ class IAMRecovery(unittest.TestCase):
         op.action = action
         op.config = {'iam_recovery_allowed': allowed, 'main_credentials': {}, 'http': {}}
         op.obj = lambda *args, **kwargs: {'keycloak_admin_user': 'admin', 'keycloak_admin_password': 'fixture'}
-        op.commands = types.SimpleNamespace(environment='sandboxkit', work=Path(directory))
+        op.commands = types.SimpleNamespace(environment=REFERENCE, work=Path(directory))
         op.repair_iam_admin = Mock()
         return op
 
@@ -92,32 +96,32 @@ class IAMRecovery(unittest.TestCase):
 
 class Presence(unittest.TestCase):
     def setUp(self):
-        self.labels = {'created-by-sandbox-kit': 'true', 'sandbox-kit-environment': 'sandboxkit-sandbox-kit'}
+        self.labels = {'created-by-sandbox-kit': 'true', 'sandbox-kit-environment': REFERENCE + '-sandbox-kit'}
         self.ns = {'metadata': {'name': 'esignet', 'uid': 'namespace-generation', 'labels': self.labels}}
         self.owners = {('kubernetes_namespace_v1', 'esignet'): 'namespace-generation'}
 
     def test_absent_and_drift_are_distinct(self):
-        self.assertEqual(classify_presence({}, set(), None, [], 'sandboxkit'), 'absent')
-        self.assertEqual(classify_presence(self.owners, set(), None, [], 'sandboxkit'), 'drifted')
+        self.assertEqual(classify_presence({}, set(), None, [], REFERENCE), 'absent')
+        self.assertEqual(classify_presence(self.owners, set(), None, [], REFERENCE), 'drifted')
 
     def test_namespace_labels_never_authorize_adoption(self):
-        self.assertEqual(classify_presence({}, set(), self.ns, [], 'sandboxkit'), 'foreign')
+        self.assertEqual(classify_presence({}, set(), self.ns, [], REFERENCE), 'foreign')
         wrong = copy.deepcopy(self.ns); wrong['metadata']['uid'] = 'other'
-        self.assertEqual(classify_presence(self.owners, set(), wrong, [], 'sandboxkit'), 'foreign')
+        self.assertEqual(classify_presence(self.owners, set(), wrong, [], REFERENCE), 'foreign')
         wrong = copy.deepcopy(self.ns); wrong['metadata']['labels'] = {}
-        self.assertEqual(classify_presence(self.owners, set(), wrong, [], 'sandboxkit'), 'foreign')
+        self.assertEqual(classify_presence(self.owners, set(), wrong, [], REFERENCE), 'foreign')
 
     def test_owned_retained_partial_and_complete_are_distinct(self):
         for releases, expected in [(set(), 'retained_owned'), ({'esignet'}, 'partial_owned'), (RELEASES, 'present_owned')]:
             objects = [{'kind': 'Secret', 'type': 'helm.sh/release.v1', 'metadata': {'labels': {'owner': 'helm', 'name': name}}} for name in releases]
-            self.assertEqual(classify_presence(self.owners, releases, self.ns, objects, 'sandboxkit'), expected)
-        self.assertEqual(classify_presence(self.owners, RELEASES, self.ns, [], 'sandboxkit'), 'drifted')
+            self.assertEqual(classify_presence(self.owners, releases, self.ns, objects, REFERENCE), expected)
+        self.assertEqual(classify_presence(self.owners, RELEASES, self.ns, [], REFERENCE), 'drifted')
 
     def test_unknown_resource_and_unknown_helm_release_block(self):
         obj = {'kind': 'Secret', 'metadata': {'name': 'unmanaged', 'labels': {}}}
-        self.assertEqual(classify_presence(self.owners, RELEASES, self.ns, [obj], 'sandboxkit'), 'foreign')
+        self.assertEqual(classify_presence(self.owners, RELEASES, self.ns, [obj], REFERENCE), 'foreign')
         obj = {'kind': 'Secret', 'type': 'helm.sh/release.v1', 'metadata': {'labels': {'owner': 'helm', 'name': 'foreign-release'}}}
-        self.assertEqual(classify_presence(self.owners, RELEASES, self.ns, [obj], 'sandboxkit'), 'foreign')
+        self.assertEqual(classify_presence(self.owners, RELEASES, self.ns, [obj], REFERENCE), 'foreign')
 
     def test_namespace_controller_defaults_need_matching_cluster_references(self):
         objects = [
@@ -128,7 +132,7 @@ class Presence(unittest.TestCase):
                         'metadata': {'name': 'default', 'namespace': 'esignet'}})
         references = {(o['kind'], o['metadata']['name']): copy.deepcopy(o) for o in objects}
         for o in references.values(): o['metadata']['namespace'] = 'default'
-        classify = lambda rows, refs: classify_presence(self.owners, set(), self.ns, rows, 'sandboxkit', refs)
+        classify = lambda rows, refs: classify_presence(self.owners, set(), self.ns, rows, REFERENCE, refs)
         self.assertEqual(classify(objects, references), 'retained_owned')
         self.assertEqual(classify(objects, {}), 'foreign')
         changed = copy.deepcopy(objects); changed[0]['data']['ca.crt'] = 'untrusted-ca'
@@ -143,44 +147,44 @@ class Presence(unittest.TestCase):
     def test_retained_pvc_missing_or_uid_changed_is_drift(self):
         owners = dict(self.owners, **{})
         owners[('kubernetes_persistent_volume_claim_v1', 'kit-esignet-signing')] = 'original-pvc'
-        self.assertEqual(classify_presence(owners, set(), self.ns, [], 'sandboxkit'), 'drifted')
+        self.assertEqual(classify_presence(owners, set(), self.ns, [], REFERENCE), 'drifted')
         obj = {'kind': 'PersistentVolumeClaim', 'metadata': {'name': 'kit-esignet-signing', 'uid': 'replacement', 'labels': self.labels}}
-        self.assertEqual(classify_presence(owners, set(), self.ns, [obj], 'sandboxkit'), 'drifted')
+        self.assertEqual(classify_presence(owners, set(), self.ns, [obj], REFERENCE), 'drifted')
 
     def test_typed_manifest_matches_the_owned_route_and_detects_drift(self):
         route = {'apiVersion': 'networking.istio.io/v1alpha3', 'kind': 'VirtualService',
                  'metadata': {'name': 'kit-esignet', 'namespace': 'esignet', 'labels': self.labels},
                  'spec': {'hosts': ['esignet.example'], 'http': [{'route': []}]}}
-        state = {'lineage': 'original', 'outputs': {'contract': {'value': {'environment_id': 'sandboxkit',
-                 'state_keys': {'mosip': 'environments/sandboxkit/mosip/terraform.tfstate'}}}},
+        state = {'lineage': 'original', 'outputs': {'contract': {'value': {'environment_id': REFERENCE,
+                 'state_keys': {'mosip': 'environments/' + REFERENCE + '/mosip/terraform.tfstate'}}}},
                  'resources': [{'mode': 'managed', 'module': 'module.esignet[0]', 'type': 'kubernetes_manifest',
                                 'instances': [{'attributes': {'manifest': {'type': ['object', {}], 'value': route}}}]}]}
-        owners, releases = state_inventory(state, 'sandboxkit', 'original')
+        owners, releases = state_inventory(state, REFERENCE, 'original')
         owners.update(self.owners)
         live = copy.deepcopy(route); live['metadata']['uid'] = 'route-uid'
         live['apiVersion'] = 'networking.istio.io/v1'
-        self.assertEqual(classify_presence(owners, releases, self.ns, [live], 'sandboxkit'), 'retained_owned')
+        self.assertEqual(classify_presence(owners, releases, self.ns, [live], REFERENCE), 'retained_owned')
         live['spec']['hosts'] = ['other.example']
-        self.assertEqual(classify_presence(owners, releases, self.ns, [live], 'sandboxkit'), 'drifted')
+        self.assertEqual(classify_presence(owners, releases, self.ns, [live], REFERENCE), 'drifted')
         live = copy.deepcopy(route); live['metadata']['ownerReferences'] = [{'name': 'other'}]
-        self.assertEqual(classify_presence(owners, releases, self.ns, [live], 'sandboxkit'), 'drifted')
+        self.assertEqual(classify_presence(owners, releases, self.ns, [live], REFERENCE), 'drifted')
         gateway = {'apiVersion': 'networking.istio.io/v1alpha3', 'kind': 'Gateway',
                    'metadata': {'name': 'kit-esignet-gateway', 'namespace': 'esignet', 'labels': self.labels},
                    'spec': {'selector': {'istio': 'ingressgateway'}}}
         state['resources'].append({'mode': 'managed', 'module': 'module.esignet[0]', 'type': 'kubernetes_manifest',
                                    'instances': [{'attributes': {'manifest': {'type': ['object', {}], 'value': gateway}}}]})
-        owners, releases = state_inventory(state, 'sandboxkit', 'original'); owners.update(self.owners)
-        self.assertEqual(classify_presence(owners, releases, self.ns, [route, gateway], 'sandboxkit'), 'retained_owned')
+        owners, releases = state_inventory(state, REFERENCE, 'original'); owners.update(self.owners)
+        self.assertEqual(classify_presence(owners, releases, self.ns, [route, gateway], REFERENCE), 'retained_owned')
         gateway = copy.deepcopy(gateway); gateway['spec']['selector']['istio'] = 'other'
-        self.assertEqual(classify_presence(owners, releases, self.ns, [route, gateway], 'sandboxkit'), 'drifted')
+        self.assertEqual(classify_presence(owners, releases, self.ns, [route, gateway], REFERENCE), 'drifted')
 
     def test_state_must_be_the_existing_mosip_lineage(self):
-        state = {'lineage': 'original', 'outputs': {'contract': {'value': {'environment_id': 'sandboxkit',
-                  'state_keys': {'mosip': 'environments/sandboxkit/mosip/terraform.tfstate'}}}}, 'resources': []}
-        self.assertEqual(state_inventory(state, 'sandboxkit', 'original'), ({}, set()))
-        with self.assertRaises(ValueError): state_inventory(state, 'sandboxkit', 'another')
+        state = {'lineage': 'original', 'outputs': {'contract': {'value': {'environment_id': REFERENCE,
+                  'state_keys': {'mosip': 'environments/' + REFERENCE + '/mosip/terraform.tfstate'}}}}, 'resources': []}
+        self.assertEqual(state_inventory(state, REFERENCE, 'original'), ({}, set()))
+        with self.assertRaises(ValueError): state_inventory(state, REFERENCE, 'another')
         state['outputs']['contract']['value']['environment_id'] = 'other'
-        with self.assertRaises(ValueError): state_inventory(state, 'sandboxkit', 'original')
+        with self.assertRaises(ValueError): state_inventory(state, REFERENCE, 'original')
 
 
 class PhasePolicy(unittest.TestCase):
@@ -197,9 +201,9 @@ class PhasePolicy(unittest.TestCase):
             if scope == 'shared_releases':
                 assert_plan(plan, targets, environment=environment, integration_plan_targets=targets)
                 assert_phase_plan(plan, 'integration', environment)
-                with self.assertRaises(ValueError): assert_phase_plan(plan, 'integration', 'sandboxkit')
+                with self.assertRaises(ValueError): assert_phase_plan(plan, 'integration', REFERENCE)
                 with self.assertRaises(ValueError):
-                    assert_plan(plan, targets, environment='sandboxkit', integration_plan_targets=targets)
+                    assert_plan(plan, targets, environment=REFERENCE, integration_plan_targets=targets)
             else:
                 self.assertEqual(len(targets), 10)
             with self.assertRaises(ValueError):
@@ -322,12 +326,12 @@ class PhasePolicy(unittest.TestCase):
 
     def test_converged_owned_phase_does_not_reapply(self):
         operation = Operation.__new__(Operation)
-        operation.phase = 'storage'; operation.commands = types.SimpleNamespace(environment='sandboxkit')
+        operation.phase = 'storage'; operation.commands = types.SimpleNamespace(environment=REFERENCE)
         operation.config = {'baseline_contract': {'path': 'fixture', 'sha256': 'f'*64}, 'lock': {'path': 'locked'}}
         operation.kube = object(); operation.read = lambda *a, **k: b''
         operation.inspect = lambda: {'power_state': 'running', 'presence': 'retained_owned', 'execution_allowed': True}
         decoded = {'resource_changes': [], 'variables': {
-            'configuration': {'value': {'environment_id': 'sandboxkit', 'capabilities': {'esignet': {'enabled': True}}}},
+            'configuration': {'value': {'environment_id': REFERENCE, 'capabilities': {'esignet': {'enabled': True}}}},
             'esignet': {'value': {'stage': 'storage', 'lock_path': 'locked'}}}}
         operation.plan = types.SimpleNamespace(verify_binary=lambda phase: decoded, apply=lambda phase: self.fail('Converged phase was reapplied'))
         with patch('esignet_operation.ReleaseCollector'):
@@ -336,11 +340,11 @@ class PhasePolicy(unittest.TestCase):
 
     def test_saved_plan_variables_must_enable_the_right_stage(self):
         decoded = {'variables': {
-            'configuration': {'value': {'environment_id': 'sandboxkit', 'capabilities': {'esignet': {'enabled': False}}}},
+            'configuration': {'value': {'environment_id': REFERENCE, 'capabilities': {'esignet': {'enabled': False}}}},
             'esignet': {'value': {'stage': 'services', 'lock_path': 'locked'}}}}
-        with self.assertRaises(ValueError): assert_phase_inputs(decoded, 'storage', 'sandboxkit', {'path': 'locked'})
+        with self.assertRaises(ValueError): assert_phase_inputs(decoded, 'storage', REFERENCE, {'path': 'locked'})
         decoded['variables']['configuration']['value']['capabilities']['esignet']['enabled'] = True
-        with self.assertRaises(ValueError): assert_phase_inputs(decoded, 'storage', 'sandboxkit', {'path': 'locked'})
+        with self.assertRaises(ValueError): assert_phase_inputs(decoded, 'storage', REFERENCE, {'path': 'locked'})
 
 
 class Capacity(unittest.TestCase):
@@ -398,7 +402,7 @@ class Capacity(unittest.TestCase):
             return nodes if args == ['get', 'nodes'] else pods
         operation = Operation.__new__(Operation)
         operation.phase = 'database'; operation.config = {'baseline_contract': {'path': 'fixture', 'sha256': 'f'*64}, 'lock': {'sha256': 'f'*64}}
-        operation.commands = types.SimpleNamespace(environment='sandboxkit')
+        operation.commands = types.SimpleNamespace(environment=REFERENCE)
         operation.inspect = lambda: {'execution_allowed': True}
         operation.read = lambda record: b'{}'
         operation.kube = types.SimpleNamespace(obj=obj)
@@ -422,7 +426,7 @@ class Capacity(unittest.TestCase):
 class DurableInitialization(unittest.TestCase):
     def database_operation(self, jobs):
         operation = Operation.__new__(Operation)
-        operation.phase = 'database'; operation.commands = types.SimpleNamespace(environment='sandboxkit')
+        operation.phase = 'database'; operation.commands = types.SimpleNamespace(environment=REFERENCE)
         operation.config = {'schema_contract': {}}; operation.database = object()
         operation.obj = lambda record,private=False: {'fixture': True}
         operation.version = lambda: 'fixture-version'
@@ -432,7 +436,7 @@ class DurableInitialization(unittest.TestCase):
     def database_job(self, status, uid='original-job'):
         return {'metadata': {'name': 'db-esignet-init-job', 'namespace': 'esignet', 'uid': uid,
             'annotations': {'meta.helm.sh/release-name': 'postgres-init-esignet'},
-            'labels': {'sandbox-kit-environment': 'sandboxkit-sandbox-kit'}}, 'status': status}
+            'labels': {'sandbox-kit-environment': REFERENCE + '-sandbox-kit'}}, 'status': status}
 
     def test_schema_verification_waits_for_actual_database_job_completion(self):
         pending = self.database_job({'active': 1})
@@ -462,7 +466,7 @@ class DurableInitialization(unittest.TestCase):
     def test_separate_esignet_receipt_survives_runner_restart(self):
         persisted = {}; applies = []
         class Record:
-            environment = 'sandboxkit'
+            environment = REFERENCE
             stage = 'esignet-database'
             def __init__(self, root): self.path = root/'receipt.json'
             def restore(self):
@@ -473,7 +477,7 @@ class DurableInitialization(unittest.TestCase):
             def apply(self, phase): applies.append(phase)
             def verify_binary(self, phase): return {'resource_changes': []}
         def verify(): return json.dumps({'status': 'verified', 'applied_version': 'source-version'}).encode()
-        with tempfile.TemporaryDirectory() as temp, patch.dict(os.environ, {'KIT_OPERATION_GUARD': 'environment/sandboxkit'}):
+        with tempfile.TemporaryDirectory() as temp, patch.dict(os.environ, {'KIT_OPERATION_GUARD': 'environment/' + REFERENCE}):
             root = Path(temp).resolve()
             first = root/'first'; first.mkdir(mode=0o700)
             result = initialize_stage('deploy', Plan(), Record(first), 'source-version', 'f'*64, lambda: True, verify)
@@ -484,7 +488,7 @@ class DurableInitialization(unittest.TestCase):
             self.assertFalse(result['initialized']); self.assertEqual(len(applies), 1)
 
     def test_new_receipt_names_do_not_replace_baseline_receipts(self):
-        commands = types.SimpleNamespace(work=Path('/private/tmp'), environment='sandboxkit')
+        commands = types.SimpleNamespace(work=Path('/private/tmp'), environment=REFERENCE)
         records = [InitializationRecord(commands, stage, 'f'*64) for stage in ('mosip', 'esignet-database', 'esignet-partner')]
         self.assertEqual(len({r.key for r in records}), 3)
 
@@ -532,7 +536,7 @@ class TemporaryUserCleanup(unittest.TestCase):
         op.iam_collector = lambda: iam
         op.partner_database, op.kube, op.state_owners = object(), object(), {}
         folder = tempfile.TemporaryDirectory(); self.addCleanup(folder.cleanup)
-        op.commands = types.SimpleNamespace(environment='sandboxkit', work=Path(folder.name))
+        op.commands = types.SimpleNamespace(environment=REFERENCE, work=Path(folder.name))
         def licence(*args):
             if not licence_ok: raise ValueError('Native MISP key is empty or unissued')
             return {}
@@ -572,7 +576,7 @@ class ConfigConsumerRefresh(unittest.TestCase):
             return {'items': [{'status': {'phase': 'Running', 'startTime': start}}]}
         op.kube = types.SimpleNamespace(obj=obj, call=lambda c, a: calls.append(a), kubectl='/k', kubeconfigs={'main': {'path': '/main'}})
         folder = tempfile.TemporaryDirectory(); self.addCleanup(folder.cleanup)
-        op.commands = types.SimpleNamespace(environment='sandboxkit', work=Path(folder.name), invoke=lambda phase, argv, timeout=None: invoked.append(argv))
+        op.commands = types.SimpleNamespace(environment=REFERENCE, work=Path(folder.name), invoke=lambda phase, argv, timeout=None: invoked.append(argv))
         return op, calls, invoked
 
     def test_restarts_only_consumers_started_before_the_config_server(self):

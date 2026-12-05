@@ -6,6 +6,9 @@ import types
 import unittest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'scripts/operations'))
 from rancher_runtime import collect, HOST, LABELS
+from kit_environments import reference
+
+REFERENCE = reference()['id']
 
 class RuntimeHandoff(unittest.TestCase):
     def http(self, foreign=False, first=False):
@@ -24,7 +27,7 @@ class RuntimeHandoff(unittest.TestCase):
             def get(self,url,**kw):
                 calls.append(('GET',url,kw))
                 if '/settings/server-url' in url:return response(data={'value':HOST})
-                if '/clusters?' in url:return response(data={'data':[{'id':'c-real123','name':'sandboxkit','labels':{} if foreign else LABELS}]})
+                if '/clusters?' in url:return response(data={'data':[{'id':'c-real123','name':REFERENCE,'labels':{} if foreign else LABELS}]})
                 if 'clusterregistrationtokens?' in url:return response(data={'data':[{'id':'c-real123:default-token','name':'default-token','clusterId':'c-real123','manifestUrl':HOST+'/v3/import/actual-id.yaml'}]})
                 if '/import/' in url:return response(content=manifest)
                 raise AssertionError(url)

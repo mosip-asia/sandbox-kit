@@ -12,7 +12,7 @@ import kit_environments
 import reference_cluster
 import reference_host
 import reference_transport
-from test_reference_cluster import inventory
+from test_reference_cluster import inventory, REFERENCE
 
 ORIGINAL = ('999900001111', 'ap-south-1', 'fixture-profile', 'fixture.invalid', 'mosip-asia', 'sandboxkit')
 
@@ -25,16 +25,19 @@ def fork_config():
     config['dns'].pop('hosted_zone_id', None)  # a fork has its own zone
     for environment in config['environments'].values():
         environment.pop('dns_records', None)
+        environment.pop('public_access', None)
     config['github']['repository'] = 'other-org/other-kit'
     config['dns'] = {'dns_suffix': 'labs.example.invalid'}
     config['shared_base']['id'] = 'forkbase'
-    config['environments'] = {'fork-ref': config['environments']['sandboxkit'], 'fork-hack': config['environments']['hackathon-small']}
+    reference = next(env for env in config['environments'].values() if env['profile'] == 'rdi-reference')
+    hackathon = next(env for env in config['environments'].values() if env['profile'] == 'hackathon')
+    config['environments'] = {'fork-ref': reference, 'fork-hack': hackathon}
     return config
 
 
 def renamed(inv, env_id):
     return {'vm_count': inv['vm_count'],
-            'hosts': {name.replace('sandboxkit-', env_id + '-', 1): host for name, host in inv['hosts'].items()}}
+            'hosts': {name.replace(REFERENCE + '-', env_id + '-', 1): host for name, host in inv['hosts'].items()}}
 
 
 class ReferenceIdentity(unittest.TestCase):

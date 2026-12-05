@@ -2,7 +2,7 @@
 mock_provider "aws" {}
 
 variables {
-  configuration = jsondecode(file("../../modules/environment-contract/test-fixtures/hackathon-small.json")).configuration
+  configuration = merge(jsondecode(file("../../modules/environment-contract/test-fixtures/hackathon-small.json")).configuration, { dns_suffix = jsondecode(file("../../../sandbox-kit.config.json")).dns.dns_suffix })
   foundation = {
     vpc_id            = "vpc-00000000000000000"
     private_subnet_id = "subnet-00000000000000000"
@@ -39,7 +39,7 @@ run "dns_records_follow_the_declaration" {
 run "profile_must_match_the_declaration" {
   command = plan
   variables {
-    configuration = merge(jsondecode(file("../../modules/environment-contract/test-fixtures/hackathon-small.json")).configuration, { profile = "rdi-reference" })
+    configuration = merge(jsondecode(file("../../modules/environment-contract/test-fixtures/hackathon-small.json")).configuration, { profile = "rdi-reference", dns_suffix = jsondecode(file("../../../sandbox-kit.config.json")).dns.dns_suffix })
   }
   expect_failures = [aws_security_group.foundation]
 }

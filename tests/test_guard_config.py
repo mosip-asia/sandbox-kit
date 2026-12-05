@@ -25,7 +25,9 @@ def fork_config():
         environment.pop('dns_records', None)
     config['github']['repository'] = 'other-org/other-kit'
     config['shared_base']['id'] = 'forkbase'
-    config['environments'] = {'fork-ref': config['environments']['sandboxkit'], 'fork-hack': config['environments']['hackathon-small']}
+    reference = next(env for env in config['environments'].values() if env['profile'] == 'rdi-reference')
+    hackathon = next(env for env in config['environments'].values() if env['profile'] == 'hackathon')
+    config['environments'] = {'fork-ref': reference, 'fork-hack': hackathon}
     return config
 
 

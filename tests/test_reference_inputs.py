@@ -8,6 +8,11 @@ from unittest.mock import patch
 
 KIT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(KIT / 'scripts/operations'))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts/implementation'))
+import kit_environments as ke
+
+REFERENCE = ke.reference()['id']
+DOMAIN = ke.reference()['domain']
 import reference_inputs
 from reference_inputs import GROUPS, build_tfvars, write_tfvars, verify_tfvars_artifact
 

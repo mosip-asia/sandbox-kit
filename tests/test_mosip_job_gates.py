@@ -92,7 +92,9 @@ class Gates(unittest.TestCase):
         import sys
         import tempfile
         sys.path.insert(0, str(KIT / 'scripts/operations'))
+        sys.path.insert(0, str(KIT / 'scripts/implementation'))
         import reference_collectors
+        from kit_environments import reference
         gate = (KIT / 'terraform/modules/job-gate/main.tf').read_text()
         policy = re.search(r'"helm\.sh/hook-delete-policy" = "([^"]+)"', gate).group(1).split(',')
         self.assertIn('before-hook-creation', policy)
@@ -111,7 +113,8 @@ class Gates(unittest.TestCase):
             path.write_bytes(contract)
             path.chmod(0o600)
             report = Cluster(None, '/unused', {'main': {}, 'observ': {}}).reject_unexpected_workloads(
-                str(path), hashlib.sha256(contract).hexdigest(), 'main', reference_collectors.reference_kit_workloads('sandboxkit', 'main'))
+                str(path), hashlib.sha256(contract).hexdigest(), 'main', reference_collectors.reference_kit_workloads(
+                    reference()['id'], 'main'))
         self.assertEqual(report['owned_count'], 0, report['owned'])
 
     def test_a_gate_is_never_taken_for_a_destructive_initializer(self):

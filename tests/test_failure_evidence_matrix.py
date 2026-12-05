@@ -24,13 +24,15 @@ import chain_abandon
 import cluster_phase_diagnostics as cpd
 import credential_redaction
 import kit_environments as ke
+
+REFERENCE = ke.reference()['id']
 import workflow_graph as graph
 
 WORKFLOWS = KIT / '.github/workflows'
 ORCHESTRATOR = graph.load(WORKFLOWS / 'sandbox-kit-orchestrator.yml')
 FAILURE_LINE = 'RuntimeError: Main IAM token handoff failed (token HTTP 404 via envoy; realm HTTP 404 via nginx)'
 TAIL = ['line %d ordinary diagnostic text exit 137 at 10.100.0.%d' % (n, n % 250) for n in range(120)]
-LOG = '\n'.join(['Guard acquired: environment/sandboxkit'] + TAIL + ['Error: Provider produced inconsistent result: a=1 p=2 s=4 u=6', FAILURE_LINE, 'Guard released'])
+LOG = '\n'.join(['Guard acquired: environment/' + REFERENCE] + TAIL + ['Error: Provider produced inconsistent result: a=1 p=2 s=4 u=6', FAILURE_LINE, 'Guard released'])
 
 
 def steps(workflow_file):
@@ -112,7 +114,7 @@ class Wiring(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
         self.root = Path(self.tmp.name)
 
-    def run_main(self, stage, flag, environment='sandboxkit', action=None, logs=None):
+    def run_main(self, stage, flag, environment=REFERENCE, action=None, logs=None):
         work = Path(tempfile.mkdtemp(dir=self.root))
         for name, text in (logs if logs is not None else {'stage.log': LOG, 'init-machines.log': 'terraform init: ' + FAILURE_LINE}).items():
             (work / name).write_text(text)
@@ -130,7 +132,7 @@ class Wiring(unittest.TestCase):
         return out.getvalue(), retained, stores
 
     def test_every_stage_prints_the_failure_text_and_retains_under_its_own_stage_in_both_profiles_and_both_modes(self):
-        for environment in ('sandboxkit', 'hackathon-small'):                           # rdi-reference and the hackathon profile
+        for environment in (REFERENCE, 'hackathon-small'):                           # rdi-reference and the hackathon profile
             for stage in self.STAGES:
                 for flag in (None, False, True):
                     with self.subTest(environment=environment, stage=stage, flag=flag):
@@ -152,7 +154,7 @@ class Wiring(unittest.TestCase):
 
     def test_the_verify_action_retains_under_mosip_verify_and_not_under_the_apply_diagnostics_key(self):
         _, retained, _ = self.run_main('mosip', True, action='verify')
-        self.assertEqual(retained['_call'], ('sandboxkit', 'chain-1', 'mosip', 2, 'verify'))
+        self.assertEqual(retained['_call'], (REFERENCE, 'chain-1', 'mosip', 2, 'verify'))
 
     def test_the_teardown_failure_beyond_the_old_forty_line_tail_is_now_shown_and_retained(self):
         """The workflow printed the last 40 lines of stage.log; a Terraform error earlier in a long destroy log was lost from the display."""
@@ -173,7 +175,7 @@ class JourneysInventoryRelease(unittest.TestCase):
         diagnostics = [{'step': 'Admin page', 'host': 'admin.example.org', 'candidates': [{'url': 'https://admin.example.org/admin-ui/', 'status': 404}]},
                        {'step': 'Pre-registration page', 'host': 'prereg.example.org', 'candidates': [{'url': 'https://prereg.example.org/pre-registration-ui/', 'status': 200}]},
                        {'step': 'Keycloak admin sign-in', 'host': 'iam.example.org', 'candidates': [{'url': 'https://iam.example.org/auth/admin/', 'status': 404}]}]
-        record = journey.journey_record('sandboxkit', 'chain-1', 'example.org', {'prereg_page_loaded': True}, diagnostics,
+        record = journey.journey_record(REFERENCE, 'chain-1', 'example.org', {'prereg_page_loaded': True}, diagnostics,
                                         ['admin page answered 404 password=hunter2 x', 'Keycloak sign-in form not presented (404)'])
         statuses = {site['site']: [c['status'] for c in site['candidates']] for site in record['sites']}
         self.assertEqual(statuses, {'Admin page': [404], 'Pre-registration page': [200], 'keycloak_admin_console': [404]})
@@ -188,17 +190,17 @@ class JourneysInventoryRelease(unittest.TestCase):
             if args[1] == 'describe-volumes':
                 raise RuntimeError('AWS read failed: ec2 describe-volumes')
             return {'Reservations': [], 'SecurityGroups': [], 'KeyPairs': [], 'Addresses': [], 'NatGateways': []}
-        result = aws_inventory.inventory('sandboxkit', ke.load(), aws)
+        result = aws_inventory.inventory(REFERENCE, ke.load(), aws)
         self.assertFalse(result['complete'])
         self.assertFalse(result['listing_complete'])
         self.assertEqual(result['errors'], ['volumes: AWS read failed: ec2 describe-volumes'])
-        self.assertEqual(aws_inventory.inventory('sandboxkit', ke.load(), lambda *a: {'Reservations': [], 'Volumes': [], 'SecurityGroups': [], 'KeyPairs': [], 'Addresses': [], 'NatGateways': [], 'ResourceRecordSets': []})['complete'], True)
+        self.assertEqual(aws_inventory.inventory(REFERENCE, ke.load(), lambda *a: {'Reservations': [], 'Volumes': [], 'SecurityGroups': [], 'KeyPairs': [], 'Addresses': [], 'NatGateways': [], 'ResourceRecordSets': []})['complete'], True)
 
     def test_a_refused_release_says_the_phase_in_one_fixed_label(self):
         with self.assertRaises(SystemExit):
             with mock.patch.object(chain_abandon, 'run', side_effect=chain_abandon.AbandonFailure('stages_present')), contextlib.redirect_stderr(io.StringIO()) as err:
                 try:
-                    chain_abandon.main(['--environment', 'sandboxkit', '--chain-id', 'chain-1'])
+                    chain_abandon.main(['--environment', REFERENCE, '--chain-id', 'chain-1'])
                 finally:
                     self.assertIn('stages_present', err.getvalue())
 
@@ -214,7 +216,7 @@ class BothProfiles(unittest.TestCase):
         base = {'account': '999900001111', 'region': 'ap-south-1', 'instance_id': 'i-' + '1' * 17, 'private_ip': '10.30.1.20', 'kind': 'mosip',
                 'node_ips': ['10.30.1.10'], 'control_ips': ['10.30.1.10']}
         rendered = {}
-        for label, environment, renderer in (('rdi-reference', 'sandboxkit', reference_host), ('hackathon', 'hackathon-small', profile_host)):
+        for label, environment, renderer in (('rdi-reference', REFERENCE, reference_host), ('hackathon', 'hackathon-small', profile_host)):
             domain = ke.environment(environment)['domain']
             hosts = [name + '.' + domain for name in ('api', 'prereg', 'pmp', 'admin', 'iam')]
             rendered[label] = (domain, renderer.nginx_configuration(dict(base, environment=environment, domain=domain, public_hosts=hosts)))
@@ -246,7 +248,7 @@ class BothProfiles(unittest.TestCase):
         self.assertIn('iam', hosts_review_runner.PUBLIC_LABELS)
 
     def test_the_diagnostics_switch_and_the_new_failure_steps_are_shared_by_both_profiles(self):
-        profiles = {ke.environment(name)['profile'] for name in ('sandboxkit', 'hackathon-small')}
+        profiles = {ke.environment(name)['profile'] for name in (REFERENCE, 'hackathon-small')}
         self.assertEqual(len(profiles), 2)                                            # the two profiles really differ
         for workflow in ('sandbox-kit-chain-capacity-apply.yml', 'sandbox-kit-chain-cluster-verify.yml', 'sandbox-kit-chain-cluster-apply.yml'):
             text = (WORKFLOWS / workflow).read_text()

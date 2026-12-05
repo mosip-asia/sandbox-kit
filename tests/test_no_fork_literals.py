@@ -120,7 +120,8 @@ class NoForkLiterals(unittest.TestCase):
         for environment in config['environments'].values():
             environment.pop('dns_records', None)
         config['dns'] = {'dns_suffix': 'labs.example.invalid'}
-        config['environments'] = {'fork-ref': config['environments']['sandboxkit']}
+        reference = next(env for env in config['environments'].values() if env['profile'] == 'rdi-reference')
+        config['environments'] = {'fork-ref': reference}
         values = literals(config)
         self.assertTrue({'111122223333', 'eu-west-1', 'forkprofile', 'labs.example.invalid', 'fork-ref'} <= values)
         self.assertFalse({'999900001111', 'ap-south-1', 'sandboxkit'} & values - {config['shared_base']['id']})

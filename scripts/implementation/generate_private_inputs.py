@@ -36,6 +36,18 @@ def bootstrap(config, github_owner_id, github_repository_id, vpc_id=None, privat
               'bucket_name': config['aws']['state_bucket'], 'github_repository': config['github']['repository'],
               'github_branch': config['github']['branch'], 'environment_ids': list(config['environments']),
               'shared_base_id': config['shared_base']['id']}
+    public_environments = [(env_id, env.get('public_access', {}).get('applications', []))
+                           for env_id, env in config['environments'].items()
+                           if env.get('public_access', {}).get('applications')]
+    if public_environments:
+        reference_id = next((env_id for env_id, env in config['environments'].items()
+                             if env.get('profile') == 'rdi-reference'), None)
+        if (len(public_environments) != 1 or public_environments[0][0] != reference_id or
+                set(public_environments[0][1]) != {'register-id', 'iam'} or
+                reference_id is None):
+            raise ValueError('Bootstrap public-entry permissions require the sole registered RDI register-id and iam selection')
+        result['enable_reference_public_entry_permissions'] = True
+        result['enable_reference_public_entry_dns'] = True
     if vpc_id or private_subnet_id:
         if not (vpc_id and private_subnet_id):
             raise ValueError('Supply both the foundation VPC and the private subnet')

@@ -34,7 +34,9 @@ OPERATION_LIFETIME = dt.timedelta(hours=24)             # one run's work; a late
 DESTROY_STAGES = {'teardown': ['plan', 'teardown']}
 OPERATION_STAGES = {'pause': {'pause': ['plan', 'pause']},
                     'resume': {'resume': ['plan', 'resume'], 'vpn-journey': ['journey']},
-                    'verify': {'vpn-journey': ['journey']}}
+                    'verify': {'vpn-journey': ['journey']},
+                    'publish-public-entry': {'public-entry': ['cleanup', 'deploy', 'plan'], 'vpn-journey': ['journey']},
+                    'unpublish-public-entry': {'public-entry': ['cleanup', 'plan']}}
 EVIDENCE_ACTION = {'vpn-journey': 'journey'}           # the retained intent that burns an attempt number; every other stage uploads a plan
 ORCHESTRATOR_PATH = '.github/workflows/sandbox-kit-orchestrator.yml'
 # How an open teardown attempt of a dead run is ended, so that a new reviewed attempt may start. `applied` is open too: the survivor audit did not record `verified`.
@@ -232,6 +234,16 @@ def operation_authorization(environment, config, *, stages, run_id, actions, now
     return record
 
 
+def public_entry_selected(environment, config):
+    apps = ke.selected_public_applications(environment, config)
+    return (ke.environment(environment, config)['profile'] == 'rdi-reference' and len(apps) == 2 and
+            set(apps) == {'register-id', 'iam'})
+
+
+def public_entry_attempted(state):
+    return bool(state['stages'].get('public-entry'))
+
+
 def _checked_deployment(environment, *, run_id, actions, event, config, store):
     """The dispatch is this repository's, for a registered environment, by an authorized operator. Returns (dispatch context, deployment)."""
     if (environment not in config.get('environments', {}) or actions.get('repository') != config['github']['repository'] or
@@ -278,7 +290,7 @@ def verification_inputs(state, read_json):
 def operation_check(environment, operation, *, run_id, actions, event, config, store, collectors, instances, reconcile_guard, read_json_for, now, config_path=None):
     """Everything `pause`, `resume` or `verify` needs before its first job: a completed deployment nothing else is working on. What a dead run left open is ended and
     this run gets its own 24-hour authorization for that operation only: the host change of `pause` or `resume`, and the browser journey that ends `resume` and `verify`."""
-    if operation not in ('pause', 'resume', 'verify'):
+    if operation not in OPERATION_STAGES:
         raise LifecycleRefused('operation')
     context, found = _checked_deployment(environment, run_id=run_id, actions=actions, event=event, config=config, store=store)
     if found['deployment'] != 'held':
@@ -293,15 +305,32 @@ def operation_check(environment, operation, *, run_id, actions, event, config, s
             raise LifecycleRefused('already_paused')
         if operation == 'resume' and current_power == 'running':
             raise LifecycleRefused('already_running')
-    result = {'chain_id': found['chain_id'], 'authorization_id': '', 'mosip_attempt': '', 'mosip_review_sha256': '', 'mosip_bundle_sha256': '', 'settled': []}
-    if operation == 'verify' and power(instances()) != 'running':
+    result = {'chain_id': found['chain_id'], 'authorization_id': '', 'mosip_attempt': '', 'mosip_review_sha256': '', 'mosip_bundle_sha256': '',
+              'capacity_review_sha256': '', 'capacity_attempt': '', 'hosts_attempt': '', 'public_entry_enabled': False, 'settled': []}
+    if operation in ('verify', 'publish-public-entry', 'unpublish-public-entry') and power(instances()) != 'running':
         raise LifecycleRefused('not_running')
-    if operation in ('verify', 'resume'):                     # resume ends with a verification
+    if operation in ('verify', 'resume', 'publish-public-entry'):                     # these end with a browser verification
         result.update(verification_inputs(state, read_json_for(found['chain_id'])))
-    authorization = operation_authorization(environment, config, stages=OPERATION_STAGES[operation], run_id=run_id, actions=actions, now=now,
+    stages = dict(OPERATION_STAGES[operation])
+    public_operation = operation in ('publish-public-entry', 'unpublish-public-entry')
+    if public_operation and not public_entry_selected(environment, config):
+        raise LifecycleRefused('configuration')
+    if public_entry_selected(environment, config) and (public_operation or (operation in ('pause', 'resume') and public_entry_attempted(state))):
+        try:
+            capacity = deployment_store.resolve(state, read_json_for(found['chain_id']), collectors.capacity_review_retained, ('capacity',))
+        except deployment_store.DevPathError:
+            raise LifecycleRefused('no_capacity_review') from None
+        hosts_attempt = len(state['stages'].get('hosts', []))
+        if not hosts_attempt:
+            raise LifecycleRefused('no_capacity_review')
+        result.update(capacity_review_sha256=capacity['bundle_sha256'], capacity_attempt=capacity['attempts']['capacity'],
+                      hosts_attempt=hosts_attempt, public_entry_enabled=True)
+        stages['public-entry'] = ['cleanup', 'plan'] if operation in ('pause', 'unpublish-public-entry') else ['cleanup', 'deploy', 'plan']
+    authorization = operation_authorization(environment, config, stages=stages, run_id=run_id, actions=actions, now=now,
                                             config_path=config_path)
     store.create(authorization, context, now)
-    for stage in ('pause', 'resume', 'vpn-journey'):
+    settle_public = operation in ('pause', 'resume', 'publish-public-entry', 'unpublish-public-entry') and public_entry_selected(environment, config)
+    for stage in ('pause', 'resume', 'vpn-journey') + (('public-entry',) if settle_public else ()):
         result['settled'] += settle_open(environment, found, store, stage)
     result['authorization_id'] = authorization['id']
     return result
@@ -316,7 +345,7 @@ def destroy_check(environment, *, confirm, run_id, actions, event, config, store
         raise LifecycleRefused('confirmation')
     context, found = _checked_deployment(environment, run_id=run_id, actions=actions, event=event, config=config, store=store)
     nothing = {'deployment': found['deployment'], 'chain_id': found.get('chain_id', ''), 'authorization_id': '', 'teardown': False, 'release': False,
-               'bundle_sha256': '', 'settled': []}
+               'bundle_sha256': '', 'capacity_attempt': '', 'public_entry_enabled': False, 'settled': []}
     if found['deployment'] != 'held':
         return nothing
     state = found['state']
@@ -330,14 +359,20 @@ def destroy_check(environment, *, confirm, run_id, actions, event, config, store
             raise LifecycleRefused('no_capacity_review') from None
     if collectors.state_locks():
         raise LifecycleRefused('state_lock_held')
-    authorization = operation_authorization(environment, config, stages=DESTROY_STAGES, run_id=run_id, actions=actions, now=now, config_path=config_path)
+    stages = dict(DESTROY_STAGES)
+    if teardown and public_entry_selected(environment, config) and public_entry_attempted(state):
+        stages['public-entry'] = ['cleanup', 'plan']
+    authorization = operation_authorization(environment, config, stages=stages, run_id=run_id, actions=actions, now=now, config_path=config_path)
     store.create(authorization, context, now)
     if state is None:
         # Finish what the dead deploy run started, with the values it took ownership under, so the ordinary release can record the end of this chain.
         found['chain'].create(found['chain_id'], found['owner']['deployment_generation'], found['owner']['revision'])
     settled = settle_open(environment, found, store, 'teardown') if teardown else []
+    if teardown and public_entry_selected(environment, config):
+        settled += settle_open(environment, found, store, 'public-entry')
     return {'deployment': 'held', 'chain_id': found['chain_id'], 'authorization_id': authorization['id'], 'teardown': teardown, 'release': True,
-            'bundle_sha256': bundle, 'settled': settled}
+            'bundle_sha256': bundle, 'capacity_attempt': len(state['stages'].get('capacity', [])) if teardown else '',
+            'public_entry_enabled': teardown and 'public-entry' in stages, 'settled': settled}
 
 
 def instance_reader(environment, config):
@@ -449,8 +484,10 @@ def main(argv=None):
             output = env.get('GITHUB_OUTPUT')
             if output:
                 with open(output, 'a', encoding='utf-8') as stream:
-                    for name in ('chain_id', 'authorization_id', 'mosip_attempt', 'mosip_review_sha256', 'mosip_bundle_sha256'):
+                    for name in ('chain_id', 'authorization_id', 'mosip_attempt', 'mosip_review_sha256', 'mosip_bundle_sha256',
+                                 'capacity_review_sha256', 'capacity_attempt', 'hosts_attempt'):
                         stream.write('%s=%s\n' % (name, result[name]))
+                    stream.write('public_entry_enabled=%s\n' % str(result['public_entry_enabled']).lower())
         else:
             if env.get('GITHUB_RUN_ATTEMPT', '1') != '1':
                 raise LifecycleRefused('rerun')
@@ -470,9 +507,9 @@ def main(argv=None):
             output = env.get('GITHUB_OUTPUT')
             if output:
                 with open(output, 'a', encoding='utf-8') as stream:
-                    for name in ('chain_id', 'authorization_id', 'bundle_sha256'):
+                    for name in ('chain_id', 'authorization_id', 'bundle_sha256', 'capacity_attempt'):
                         stream.write('%s=%s\n' % (name, result[name]))
-                    for name in ('teardown', 'release'):
+                    for name in ('teardown', 'release', 'public_entry_enabled'):
                         stream.write('%s=%s\n' % (name, str(result[name]).lower()))
     except LifecycleRefused as refusal:
         parser.error('Refused (%s): %s' % (refusal.code, refusal))

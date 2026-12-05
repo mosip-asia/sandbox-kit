@@ -7,6 +7,7 @@ run-name: Small VPN journey | ${{ inputs.environment }} | ${{ inputs.chain_id }}
       environment: { required: true, type: string }
       chain_id: { required: true, type: string }
       review_sha256: { required: true, type: string }
+      public_entry_probe: { required: false, type: boolean, default: false }
       continuation_authorization_id:
         description: Development continuation only. The continuation's own authorization id; empty for every normal run
         required: false
@@ -85,6 +86,18 @@ jobs:
           "$RUNNER_TEMP/journey-venv/bin/python" -m playwright install --with-deps chromium >> "$RUNNER_TEMP/journey-install.log" 2>&1
           printf '%s\n' "$KIT_WIREGUARD_CONFIG" > "$RUNNER_TEMP/kit-reference.conf"
           sudo wg-quick up "$RUNNER_TEMP/kit-reference.conf" > "$RUNNER_TEMP/journey-network.log" 2>&1
+      - name: Configure the reviewed private application names
+        if: inputs.public_entry_probe
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          ! grep -q '# sandbox-kit-public-entry$' /etc/hosts
+          python3 scripts/operations/public_entry_private_probe.py --environment "$ENVIRONMENT" --chain-id "$CHAIN_ID" --mode hosts > "$RUNNER_TEMP/public-entry-hosts"
+          sudo sh -c 'printf "\n" >> /etc/hosts; cat "$1" >> /etc/hosts' sh "$RUNNER_TEMP/public-entry-hosts"
+      - name: Verify private DNS and HTTPS over the VPN
+        if: inputs.public_entry_probe
+        run: python3 scripts/operations/public_entry_private_probe.py --environment "$ENVIRONMENT" --chain-id "$CHAIN_ID" --mode verify
       - name: "Load the default pages and sign in to Keycloak admin"
         id: journey
         env:
@@ -129,4 +142,7 @@ jobs:
           if sudo test -f "$RUNNER_TEMP/kit-reference.conf"; then
             sudo wg-quick down "$RUNNER_TEMP/kit-reference.conf" >/dev/null 2>&1 || true
           fi
-          rm -rf "$RUNNER_TEMP/journey-venv" "$RUNNER_TEMP/kit-reference.conf" "$RUNNER_TEMP/journey-result.json"
+          if test -f "$RUNNER_TEMP/public-entry-hosts"; then
+            sudo sed -i '/# sandbox-kit-public-entry$/d' /etc/hosts
+          fi
+          rm -rf "$RUNNER_TEMP/journey-venv" "$RUNNER_TEMP/kit-reference.conf" "$RUNNER_TEMP/journey-result.json" "$RUNNER_TEMP/public-entry-hosts"

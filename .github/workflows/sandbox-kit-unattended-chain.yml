@@ -87,6 +87,7 @@ jobs:
         run: echo "authorization_id=$KIT_AUTHORIZATION_ID" >> "$GITHUB_OUTPUT"
 
   preflight:
+    if: inputs.lifecycle_scope != 'public-entry-smoke'
     needs: authorize
     uses: ./.github/workflows/sandbox-kit-chain-preflight.yml
     with:
@@ -105,6 +106,10 @@ jobs:
       mode: populate
 
   start:
+    if: >-
+      always() && !cancelled() && needs.authorize.result == 'success' &&
+      (inputs.lifecycle_scope == 'public-entry-smoke' ||
+       (needs.preflight.result == 'success' && needs.artifact_prepare.result == 'success'))
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     needs: [authorize, preflight, artifact_prepare]
@@ -159,8 +164,9 @@ jobs:
         run: python3 scripts/operations/chain_start.py --environment "$KIT_ENVIRONMENT" --lifecycle-scope "$KIT_LIFECYCLE_SCOPE" --authorization-id "$KIT_AUTHORIZATION_ID"
 
   credentials:
+    if: inputs.lifecycle_scope != 'public-entry-smoke'
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 20
     needs: [authorize, start]
     env:
       KIT_ENVIRONMENT: ${{ inputs.environment }}
@@ -203,7 +209,7 @@ jobs:
 
   stop-until-ready:
     needs: [authorize, preflight, start, credentials]
-    if: always() && inputs.authorization_id == ''
+    if: always() && inputs.authorization_id == '' && inputs.lifecycle_scope != 'public-entry-smoke'
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     steps:

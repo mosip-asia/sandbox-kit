@@ -11,6 +11,11 @@ import unittest
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts/operations'))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts/implementation'))
+import kit_environments as ke
+
+REFERENCE = ke.reference()['id']
+DOMAIN = ke.reference()['domain']
 from reference_first_run import initialize_stage, InitializationRecord, FirstRun, handoff_lock_accepted, handoff_acceptable
 from reference_runtime import digest
 
@@ -19,7 +24,7 @@ class FirstInitialization(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory(); self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name).resolve(); self.root.chmod(0o700)
-        self.guard = patch.dict(os.environ, KIT_OPERATION_GUARD='environment/sandboxkit')
+        self.guard = patch.dict(os.environ, KIT_OPERATION_GUARD='environment/' + REFERENCE)
         self.guard.start(); self.addCleanup(self.guard.stop)
         self.remote = None; self.applies = 0; self.writes = 0
         self.fail_apply = False; self.fail_verify = False; self.fail_publish = False
@@ -30,7 +35,7 @@ class FirstInitialization(unittest.TestCase):
         directory = self.root / str(len(list(self.root.iterdir()))); directory.mkdir(mode=0o700)
         outer = self
         class Record:
-            environment = 'sandboxkit'
+            environment = REFERENCE
             stage = 'platform'
             path = directory / 'receipt.json'
             def restore(self):
@@ -58,10 +63,10 @@ class FirstInitialization(unittest.TestCase):
     def test_scoped_obs_repair_keeps_original_inputs_and_updates_verified_binding(self):
         from reference_first_run import initialize_stage
         path = self.root/'obs-record.json'
-        old = {'environment':'sandboxkit','version':'old-reviewed-source','inputs_sha256':self.inputs}
+        old = {'environment':REFERENCE,'version':'old-reviewed-source','inputs_sha256':self.inputs}
         original = json.dumps({'binding':old,'status':'started'}).encode()
         class Record:
-            environment = 'sandboxkit'
+            environment = REFERENCE
             stage = 'observation'
             def restore(record): path.write_bytes(original)
             def publish(record): pass
@@ -80,10 +85,10 @@ class FirstInitialization(unittest.TestCase):
     def test_partner_recovery_runs_only_from_started_receipt(self):
         from reference_first_run import initialize_stage
         path = self.root / 'partner-receipt.json'
-        binding = {'environment': 'sandboxkit', 'version': 'source-version', 'inputs_sha256': self.inputs}
+        binding = {'environment': REFERENCE, 'version': 'source-version', 'inputs_sha256': self.inputs}
         path.write_text(json.dumps({'binding': binding, 'status': 'started'}))
         class Record:
-            environment = 'sandboxkit'
+            environment = REFERENCE
             stage = 'esignet-partner'
             def restore(record): pass
             def publish(record): pass
@@ -150,9 +155,9 @@ class FirstInitialization(unittest.TestCase):
 
 class RecordTransport(unittest.TestCase):
     def test_only_explicit_missing_key_is_absent_not_denied_or_timeout(self):
-        with tempfile.TemporaryDirectory() as folder, patch.dict(os.environ, KIT_OPERATION_GUARD='environment/sandboxkit'):
+        with tempfile.TemporaryDirectory() as folder, patch.dict(os.environ, KIT_OPERATION_GUARD='environment/' + REFERENCE):
             now = datetime.datetime.now(datetime.timezone.utc)
-            commands = types.SimpleNamespace(environment='sandboxkit', work=Path(folder).resolve(), now=lambda: now, expiry=now+datetime.timedelta(hours=1))
+            commands = types.SimpleNamespace(environment=REFERENCE, work=Path(folder).resolve(), now=lambda: now, expiry=now+datetime.timedelta(hours=1))
             for error in (b'(AccessDenied)', b'(RequestTimeout)', b'network failure'):
                 record = InitializationRecord(commands, 'platform', 'a'*64,
                     run=lambda *a, **kw: subprocess.CompletedProcess(a, 1, b'', error))
@@ -162,12 +167,12 @@ class RecordTransport(unittest.TestCase):
             record.restore(); self.assertFalse(record.path.exists())
 
     def test_publication_uses_bucket_owner_encryption_and_conditional_write(self):
-        with tempfile.TemporaryDirectory() as folder, patch.dict(os.environ, KIT_OPERATION_GUARD='environment/sandboxkit'):
+        with tempfile.TemporaryDirectory() as folder, patch.dict(os.environ, KIT_OPERATION_GUARD='environment/' + REFERENCE):
             now=datetime.datetime.now(datetime.timezone.utc); calls=[]
             def run(args, **kwargs):
                 calls.append(args)
                 return subprocess.CompletedProcess(args, 0, b'{"ETag":"retained"}', b'')
-            record=InitializationRecord(types.SimpleNamespace(environment='sandboxkit', work=Path(folder).resolve(), now=lambda:now,
+            record=InitializationRecord(types.SimpleNamespace(environment=REFERENCE, work=Path(folder).resolve(), now=lambda:now,
                 expiry=now+datetime.timedelta(hours=1)), 'mosip', 'a'*64, run=run)
             record.path.write_text('{}'); record.publish(); record.publish()
             self.assertIn('--if-none-match', calls[0]); self.assertIn('--if-match', calls[1])
@@ -193,7 +198,7 @@ class EgressProbe(unittest.TestCase):
                 adapter=FirstRun.__new__(FirstRun); calls=[]
                 def invoke(*args, **kwargs):
                     if fail: raise RuntimeError('probe timeout')
-                adapter.commands=types.SimpleNamespace(environment='sandboxkit', work=Path(folder).resolve(),invoke=invoke)
+                adapter.commands=types.SimpleNamespace(environment=REFERENCE, work=Path(folder).resolve(),invoke=invoke)
                 adapter.lock={'reference_image_manifests':[{'repository':'rancher/shell','tag_or_digest':'v0.1.23',
                     'registry':'docker.io','linux_amd64_digest':'sha256:'+'a'*64}]}
                 adapter.kube=types.SimpleNamespace(kubectl='kubectl',kubeconfigs={'main':{'path':'/private/config'}},
@@ -223,7 +228,7 @@ class TransportReconnect(unittest.TestCase):
         for wrong in (False,True):
             with self.subTest(wrong=wrong), tempfile.TemporaryDirectory() as folder:
                 adapter=FirstRun.__new__(FirstRun);calls=[];work=Path(folder)
-                adapter.commands=types.SimpleNamespace(environment='sandboxkit', work=work,invoke=lambda *a,**kw:None)
+                adapter.commands=types.SimpleNamespace(environment=REFERENCE, work=work,invoke=lambda *a,**kw:None)
                 adapter.config={'restart_server_uid':'observ-uid','restart_agent_uid':'main-uid'}
                 adapter.refresh_rancher_runtime=lambda **kwargs:None
                 adapter.inspect_rancher=lambda:(work/'rancher-cluster-status.json').write_text('{"state":"unavailable"}')
@@ -245,7 +250,7 @@ class AgentFeatureRecovery(unittest.TestCase):
         from test_rancher_agent_ownership import agent
         with tempfile.TemporaryDirectory() as folder:
             adapter=FirstRun.__new__(FirstRun); work=Path(folder); reads=[]
-            adapter.commands=types.SimpleNamespace(environment='sandboxkit', work=work)
+            adapter.commands=types.SimpleNamespace(environment=REFERENCE, work=work)
             adapter.config={'restart_agent_uid':'main-uid','restart_server_uid':'observ-uid','token':{},'registration':{}}
             adapter.refresh_rancher_runtime=lambda **kwargs:None
             adapter.inspect_rancher=lambda:(work/'rancher-cluster-status.json').write_text('{"state":"unavailable"}')
@@ -264,7 +269,7 @@ class AgentFeatureRecovery(unittest.TestCase):
         from test_rancher_agent_ownership import agent
         with tempfile.TemporaryDirectory() as folder:
             adapter=FirstRun.__new__(FirstRun);work=Path(folder)
-            adapter.commands=types.SimpleNamespace(environment='sandboxkit', work=work);adapter.config={'restart_agent_uid':'other-uid'}
+            adapter.commands=types.SimpleNamespace(environment=REFERENCE, work=work);adapter.config={'restart_agent_uid':'other-uid'}
             adapter.refresh_rancher_runtime=lambda **kwargs:None
             adapter.inspect_rancher=lambda:(work/'rancher-cluster-status.json').write_text('{"state":"unavailable"}')
             adapter.read_rancher_agent=lambda:agent(False)
@@ -276,7 +281,7 @@ class AgentFeatureRecovery(unittest.TestCase):
         from test_rancher_agent_ownership import agent
         with tempfile.TemporaryDirectory() as folder:
             adapter=FirstRun.__new__(FirstRun);work=Path(folder)
-            adapter.commands=types.SimpleNamespace(environment='sandboxkit', work=work);adapter.config={'agent_features_only':True}
+            adapter.commands=types.SimpleNamespace(environment=REFERENCE, work=work);adapter.config={'agent_features_only':True}
             adapter.refresh_rancher_runtime=lambda **kwargs:None
             adapter.inspect_rancher=lambda:(work/'rancher-cluster-status.json').write_text('{"state":"unavailable"}')
             adapter.read_rancher_agent=lambda:agent()
@@ -350,7 +355,7 @@ class UnstartedMosipRecovery(unittest.TestCase):
     def completion(self):
         adapter=FirstRun.__new__(FirstRun);adapter.stage='mosip'
         directory=tempfile.TemporaryDirectory();self.addCleanup(directory.cleanup)
-        adapter.commands=types.SimpleNamespace(environment='sandboxkit', work=Path(directory.name))
+        adapter.commands=types.SimpleNamespace(environment=REFERENCE, work=Path(directory.name))
         self.deleted=[]
         cluster={('secrets','regproc'):[{'type':'helm.sh/release.v1','metadata':{'name':'sh.helm.release.v1.regproc-group1.v1'}}],
                  ('jobs','regproc'):[{'metadata':{'name':'regproc-group1-init','annotations':{
@@ -359,7 +364,7 @@ class UnstartedMosipRecovery(unittest.TestCase):
         def obj(cluster_name,args):return {'items':cluster.get((args[1],args[3]),[])}
         def call(cluster_name,args):
             if args[0]=='delete':self.deleted.append(args[1:4]);return ''
-            return json.dumps({'metadata':{'labels':{'created-by-sandbox-kit':'true','sandbox-kit-environment':'sandboxkit-sandbox-kit'}}}) if args[4]=='global' else ''
+            return json.dumps({'metadata':{'labels':{'created-by-sandbox-kit':'true','sandbox-kit-environment':REFERENCE + '-sandbox-kit'}}}) if args[4]=='global' else ''
         adapter.kube=types.SimpleNamespace(obj=obj,call=call)
         adapter.refresh_keymanager_after_keygen=lambda:None
         rows=[{'mode':'managed','type':'helm_release','address':'module.applications[0].module.masterdata_loader.helm_release.app',
@@ -556,7 +561,7 @@ class MosipWorkloadVerification(unittest.TestCase):
             adapter.config = {'workload_contract': records['main'],
                               'observation_workload_contract': records['observ']}
             adapter.bound = {(str(Path(row['path']).absolute()), row['sha256']) for row in records.values()}
-            adapter.commands = types.SimpleNamespace(work=work, environment='sandboxkit')
+            adapter.commands = types.SimpleNamespace(work=work, environment=REFERENCE)
             adapter.kube = object()
             adapter.uids = {'main': 'uid-main', 'observ': 'uid-observ'}
             adapter.version = 'reviewed-version'

@@ -48,7 +48,7 @@ DEPLOY_SHA, LATER_SHA = 'a' * 40, 'b' * 40
 NOW = dt.datetime.now(dt.timezone.utc)
 LONG_AGO = NOW - dt.timedelta(days=45)                                # far past the 72 hour deploy authorization and any run retention
 CHAIN, GENERATION = 'chain-45000000001', 'gen-0123456789abcdef'
-RDI, HACKATHON = 'sandboxkit', 'hackathon-small'
+RDI, HACKATHON = ke.reference()['id'], 'hackathon-small'
 APPLIED = ('authorized', 'applying', 'applied')
 
 
@@ -342,6 +342,17 @@ class Case(unittest.TestCase):
 
 
 class Destroy(Case):
+    def test_destroy_reconciles_public_entry_and_authorizes_cleanup_before_teardown(self):
+        deployment = Deployment(RDI)
+        for status in ('planned', 'authorized', 'applying'):
+            deployment.transition('public-entry', 1, status)
+        result = deployment.check()
+        authorization = deployment.store.read(result['authorization_id'])[0]
+        self.assertEqual(authorization['stages']['public-entry'], ['cleanup', 'plan'])
+        self.assertTrue(result['public_entry_enabled'])
+        self.assertEqual(result['capacity_attempt'], 1)
+        self.assertEqual(deployment.state()['stages']['public-entry'][-1][-1], 'failed')
+
     def test_after_the_deploy_authorization_expired_the_ordinary_gate_refuses_and_destroy_completes(self):
         for environment in (HACKATHON, RDI):
             deployment = Deployment(environment)

@@ -14,6 +14,10 @@ from urllib.parse import unquote
 
 KIT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(KIT/'scripts/operations'))
+sys.path.insert(0, str(KIT/'scripts/implementation'))
+from kit_environments import reference
+
+REFERENCE = reference()['id']
 from esignet_iam import apply, collect, plan
 from esignet_operation import Operation, assert_phase_plan
 from reference_iam import IAMCollector, ORIGIN
@@ -82,17 +86,17 @@ class Repair(unittest.TestCase):
         root = Path(self.temp.name).resolve(); root.chmod(0o700)
         self.token = root/'token'; self.token.write_text('protected-token'); self.token.chmod(0o600)
         self.now = datetime.datetime.now(datetime.timezone.utc)
-        self.commands = types.SimpleNamespace(environment='sandboxkit', work=root,
+        self.commands = types.SimpleNamespace(environment=REFERENCE, work=root,
             now=lambda: self.now, expiry=self.now+datetime.timedelta(minutes=10))
         self.http = HTTP()
         self.collector = IAMCollector(self.http, self.commands, self.token,
             hashlib.sha256(self.token.read_bytes()).hexdigest())
-        self.guard = patch.dict(os.environ, KIT_OPERATION_GUARD='environment/sandboxkit')
+        self.guard = patch.dict(os.environ, KIT_OPERATION_GUARD='environment/' + REFERENCE)
         self.guard.start(); self.addCleanup(self.guard.stop)
         self.before = collect(self.collector, CONTRACT)
-        self.reviewed = plan(self.before, CONTRACT, 'sandboxkit')
+        self.reviewed = plan(self.before, CONTRACT, REFERENCE)
     def run_apply(self, reviewed=None, allowed=True):
-        return apply(self.collector, CONTRACT, reviewed or self.reviewed, 'sandboxkit', allowed=allowed)
+        return apply(self.collector, CONTRACT, reviewed or self.reviewed, REFERENCE, allowed=allowed)
     def test_exact_three_additions_preserve_every_retained_field(self):
         self.assertEqual(len(self.reviewed['actions']), 3)
         self.assertNotIn('never-in-plan', json.dumps(self.reviewed))
@@ -101,7 +105,7 @@ class Repair(unittest.TestCase):
         self.assertFalse(result['terraform_applied'])
         self.assertEqual([w[0] for w in self.http.writes], ['POST', 'PUT', 'PUT'])
         self.assertNotIn('client-secret', ' '.join(self.http.reads))
-        self.assertEqual(plan(collect(self.collector, CONTRACT), CONTRACT, 'sandboxkit')['actions'], [])
+        self.assertEqual(plan(collect(self.collector, CONTRACT), CONTRACT, REFERENCE)['actions'], [])
         journal = self.commands.work/'esignet-iam-writes.jsonl'
         self.assertEqual(len(journal.read_text().splitlines()), 6)
         self.assertEqual(journal.stat().st_mode & 0o777, 0o600)
@@ -139,7 +143,7 @@ class Repair(unittest.TestCase):
         self.assertIn('sending_binding_otp', self.http.scopes)
         with self.assertRaises(ValueError): self.run_apply()
         self.assertEqual(len(self.http.writes), 2)
-        remaining = plan(collect(self.collector, CONTRACT), CONTRACT, 'sandboxkit')
+        remaining = plan(collect(self.collector, CONTRACT), CONTRACT, REFERENCE)
         self.assertEqual(len(remaining['actions']), 2)
         # A new reviewed operation has a distinct protected command ledger.
         work = self.commands.work/'next-operation'; work.mkdir(mode=0o700); self.commands.work = work
@@ -148,7 +152,7 @@ class Repair(unittest.TestCase):
     def test_guard_expiry_and_token_tampering_block_writes(self):
         for mode in ('guard', 'expiry', 'token'):
             with self.subTest(mode=mode):
-                with patch.dict(os.environ, KIT_OPERATION_GUARD='foreign' if mode == 'guard' else 'environment/sandboxkit'):
+                with patch.dict(os.environ, KIT_OPERATION_GUARD='foreign' if mode == 'guard' else 'environment/' + REFERENCE):
                     self.commands.expiry = self.now if mode == 'expiry' else self.now+datetime.timedelta(minutes=10)
                     self.token.write_text('tampered' if mode == 'token' else 'protected-token')
                     with self.assertRaises(ValueError): self.run_apply()

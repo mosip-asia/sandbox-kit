@@ -74,8 +74,24 @@ class Builders:
     def configuration(self):
         return kit_machines.contract_configuration(self.environment, self.config)
 
+    # The operator path may fall back to the pinned download; the chain's builders set this to False, so a kubectl that the artifact
+    # preparation did not place in the cache is a refusal and never a download.
+    allow_download = True
+    _kubectl = None
+
     def kubectl(self):
-        return rt.kubectl_tool(self.cache, download=True)
+        """The pinned kubectl, found by content (size and SHA-256) in the cache directories; read once per builders instance.
+
+        Chain jobs fill the cache from the protected store, where the artifact preparation stored the pinned bytes, so this does not touch
+        the network. Only an operator-run builder (`allow_download`) may fetch the pinned URL, and that too is digest-checked."""
+        if self._kubectl is None:
+            try:
+                self._kubectl = rt.kubectl_tool(self.cache, download=False)
+            except ValueError:
+                if not self.allow_download:
+                    raise ValueError('The pinned kubectl is not in the prepared artifact cache; the chain prepares it before capacity') from None
+                self._kubectl = rt.kubectl_tool(self.cache, download=True)
+        return self._kubectl
 
     def compile(self, name, **options):
         output = self.work / ('compiled-' + name)

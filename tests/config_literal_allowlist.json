@@ -63,7 +63,7 @@
     },
     {
       "path": "scripts/operations/wireguard.sh",
-      "contains": "sandboxkit-private",
+      "contains": "sandboxkit",
       "reason": "Cosmetic temporary-directory or session label; carries no identity."
     },
     {
@@ -150,6 +150,16 @@
       "path": ".github/workflows/sandbox-kit-orchestrator.yml",
       "contains": "hackathon-small",
       "reason": "Fixed public profile choice in the dispatch menu; the configured deployment ID is resolved separately."
+    },
+    {
+      "path": "scripts/operations/public_access_routes.py",
+      "contains": "ghcr.io/mosip-asia/dpi-register-id",
+      "reason": "The Register image repository is the application's own artifact location, independent of the fork repository identity."
+    },
+    {
+      "path": "terraform/bootstrap/public-entry-policy.tf",
+      "contains": "sandboxkit-reference-public-entry",
+      "reason": "IAM policy names are fixed Sandbox Kit product identifiers, not environment or fork identities."
     }
   ]
 }

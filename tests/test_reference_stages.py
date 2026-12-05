@@ -5,17 +5,114 @@ import json
 import os
 import tempfile
 from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts/operations'))
-from reference_stages import run_stages
-from reference_stages import prepare_bundle_tools
+from reference_stages import plan_stage, run_stages, prepare_bundle_tools, validate_stage_review_selection
 from reference_runtime import digest
 import subprocess
 
 
+class PublicEntryPlanDispatch(unittest.TestCase):
+    def test_create_and_cleanup_use_dedicated_validator(self):
+        for action, change in [('smoke-create', 'create'), ('smoke-cleanup', 'delete'), ('prepare', 'create'),
+                               ('publish', 'create'), ('unpublish', 'delete'), ('destroy', 'delete')]:
+            with self.subTest(action=action), tempfile.TemporaryDirectory() as folder:
+                work = Path(folder).resolve()
+                tfvars = work / 'inputs.json'
+                tfvars.write_bytes(b'{}')
+                tfvars.chmod(0o600)
+                address = 'module.public_entry[0].aws_lb.entry'
+                plan = {'resource_changes': [{
+                    'address': address, 'mode': 'managed', 'type': 'aws_lb',
+                    'change': {'actions': [change]},
+                }]}
+                def terraform(label, args):
+                    if label == 'capacity-plan':
+                        (work / 'prepared.tfplan').write_bytes(b'plan')
+                    return json.dumps(plan).encode()
+
+                commands = SimpleNamespace(work=work, environment='sandboxkit', invoke=Mock(side_effect=terraform))
+                review = {'public_entry_action': action, 'capacity_apply_allowed': False,
+                          'bound_files': [], 'tfvars_path': str(tfvars), 'tfvars_sha256': digest(b'{}')}
+                with patch('reference_capacity.validate_public_entry_review') as validate:
+                    candidate = plan_stage('capacity', review, commands, 'prepared')['capacity']
+                validate.assert_called_once_with(candidate, plan, {}, require_approved=False)
+                self.assertEqual(candidate['allowed_addresses'], [address])
+
+
+class StageReviewSelection(unittest.TestCase):
+    def test_publication_workflow_connects_the_private_network_and_retains_host_inputs(self):
+        workflow = (Path(__file__).resolve().parents[1] / '.github/workflows/sandbox-kit-reference-stages.yml').read_text()
+        network = workflow.split('- name: Connect private cluster network', 1)[1].split('- name:', 1)[0]
+        self.assertIn("inputs.final_action == 'publish-public-entry'", network)
+        self.assertIn("steps.restore_review.outputs.private_entry == 'true'", network)
+        self.assertIn("startsWith(inputs.recipe, 'public-entry-publish:')", network)
+        self.assertIn('--file foundation-inventory.json', workflow)
+        self.assertIn('--file host-handoff.json', workflow)
+        self.assertIn('--file hosts/main.kubeconfig', workflow)
+
+    def test_production_chains_require_the_correct_starting_review(self):
+        ordinary = {'stages': {'capacity': {}}}
+        published = {'stages': {'capacity': {'public_entry_action': 'publish', 'approved': True}}}
+        for recipe in ('public-entry-publish', 'public-entry-destroy'):
+            self.assertIsNone(validate_stage_review_selection(ordinary, 'public-entry', 'chain', recipe))
+            with self.assertRaisesRegex(ValueError, 'ordinary capacity review'):
+                validate_stage_review_selection(published, 'public-entry', 'chain', recipe)
+        self.assertIsNone(validate_stage_review_selection(published, 'public-entry', 'chain', 'public-entry-unpublish'))
+        with self.assertRaisesRegex(ValueError, 'approved publish review'):
+            validate_stage_review_selection(ordinary, 'public-entry', 'chain', 'public-entry-unpublish')
+        prepared = {'stages': {'capacity': {'public_entry_action': 'prepare', 'approved': True}}}
+        self.assertIsNone(validate_stage_review_selection(ordinary, 'public-entry', 'prepare-review', 'public-entry-prepare:123'))
+        self.assertIsNone(validate_stage_review_selection(prepared, 'public-entry', 'prepare-review', 'public-entry-publish:123'))
+        self.assertIsNone(validate_stage_review_selection(published, 'public-entry', 'deploy'))
+        with self.assertRaisesRegex(ValueError, 'approved previous phase'):
+            validate_stage_review_selection(ordinary, 'public-entry', 'prepare-review', 'public-entry-publish:123')
+
+    def test_public_entry_chain_starts_from_ordinary_capacity_review(self):
+        ordinary = {'stages': {'capacity': {}}}
+        self.assertIsNone(validate_stage_review_selection(ordinary, 'public-entry', 'chain', 'public-entry-smoke'))
+        self.assertIsNone(validate_stage_review_selection(ordinary, 'public-entry', 'prepare-review', 'public-entry-smoke-create'))
+        dedicated = {'stages': {'capacity': {'public_entry_action': 'smoke-create'}}}
+        self.assertIsNone(validate_stage_review_selection(dedicated, 'public-entry', 'prepare-review', 'stage-execution:run'))
+        approved_create = {'stages': {'capacity': {'public_entry_action': 'smoke-create', 'approved': True}}}
+        self.assertIsNone(validate_stage_review_selection(approved_create, 'public-entry', 'prepare-review',
+                                                          'public-entry-smoke-cleanup'))
+        with self.assertRaisesRegex(ValueError, 'approved smoke-create review'):
+            validate_stage_review_selection(dedicated, 'public-entry', 'prepare-review',
+                                            'public-entry-smoke-cleanup')
+        with self.assertRaisesRegex(ValueError, 'ordinary capacity review'):
+            validate_stage_review_selection(dedicated, 'public-entry', 'chain', 'public-entry-smoke')
+        with self.assertRaisesRegex(ValueError, 'smoke recipe'):
+            validate_stage_review_selection(ordinary, 'public-entry', 'chain', 'other-recipe')
+        with self.assertRaisesRegex(ValueError, 'ordinary capacity review'):
+            validate_stage_review_selection(dedicated, 'public-entry', 'prepare-review', 'public-entry-smoke-create')
+
+    def test_executable_public_entry_actions_require_dedicated_review(self):
+        dedicated = {'stages': {'capacity': {'public_entry_action': 'smoke-create'}}}
+        self.assertIsNone(validate_stage_review_selection(dedicated, 'public-entry', 'deploy'))
+        with self.assertRaisesRegex(ValueError, 'Dedicated public-entry review'):
+            validate_stage_review_selection({'stages': {'capacity': {}}}, 'public-entry', 'deploy')
+
+
 class BundleTools(unittest.TestCase):
+    def test_publication_tool_is_restored_only_after_its_digest_is_checked(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp).resolve()
+            tool = root / 'kubectl'
+            tool.write_text('tool')
+            tool.chmod(0o600)
+            row = {'path': str(tool), 'sha256': digest(tool.read_bytes()), 'private': False}
+            review = {'stages': {'capacity': {'bound_files': [row], 'public_entry_register': {'kubectl': str(tool)}}}}
+            prepare_bundle_tools(review, root)
+            self.assertEqual(tool.stat().st_mode & 0o777, 0o700)
+            tool.chmod(0o600)
+            tool.write_text('tampered')
+            with self.assertRaises(ValueError):
+                prepare_bundle_tools(review, root)
+            self.assertEqual(tool.stat().st_mode & 0o777, 0o600)
+
     def review(self, tool):
         record = {'path': str(tool), 'sha256': digest(tool.read_bytes())}
         stage = {'bootstrap': {'kubernetes': {'kubectl': record}},
@@ -115,7 +212,7 @@ class Stages(unittest.TestCase):
         self.assertFalse(any(call[0] == 'apply' for call in self.calls))
 
     def test_hosts_verify_only_preflights_and_deploy_or_inspect_call_existing_cli(self):
-        from unittest.mock import patch
+        from unittest.mock import Mock, patch
         calls=[]
         commands=SimpleNamespace(environment='sandboxkit',invoke=lambda phase,args,**kwargs:calls.append((phase,args)))
         with patch('reference_stages.host_arguments',return_value=['existing-transport']):
@@ -398,7 +495,7 @@ class PlanTimeAdapterCheck(unittest.TestCase):
                 self.assertEqual(self.built, [])
 
     def test_a_recovery_must_keep_the_initializer_inputs_and_environment_of_its_record(self):
-        from unittest.mock import patch
+        from unittest.mock import Mock, patch
         recovery = dict(self.review, mosip_completion_recovery=True)
         good = {'environment': 'sandboxkit', 'version': 'v', 'inputs_sha256': 'a' * 64}
         with patch.object(self.rs, 'initialization_inputs', return_value='a' * 64):

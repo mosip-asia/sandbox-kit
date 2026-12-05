@@ -20,6 +20,20 @@ class OrchestratorWorkflowGraphTests(unittest.TestCase):
     def setUp(self):
         self.workflow = normalize(WORKFLOW.read_text(encoding='utf-8'))
 
+    def test_public_entry_is_isolated_from_deploy_teardown_and_gates_later_removal(self):
+        def job(name):
+            return re.search(r'(?ms)^  ' + name + r':\n.*?(?=^  [a-z_]+:\n|\Z)', self.workflow).group(0)
+        self.assertIn('needs.keep_deployment.result == \'success\'', job('public_entry_publish'))
+        for name in ('teardown_review', 'teardown_plan', 'teardown_apply'):
+            self.assertNotIn('public_entry_publish', job(name))
+        self.assertIn('needs.end_public_entry_remove.result == \'success\'', job('end_teardown_review'))
+        self.assertIn('needs.op_public_entry_remove.result == \'success\'', job('op_review'))
+        self.assertIn('needs.op_verify.result == \'success\'', job('op_public_entry_publish'))
+        self.assertIn('needs.public_entry_public_probe.result == \'failure\'', job('public_entry_probe_cleanup'))
+        self.assertIn('needs.op_public_entry_public_probe.result == \'failure\'', job('op_public_entry_probe_cleanup'))
+        for name in ('public_entry_public_probe', 'op_public_entry_public_probe'):
+            self.assertNotIn('wg-quick up', job(name))
+
     def test_start_is_one_reusable_chain_and_orders_platform_before_mosip(self):
         self.assertIn("if: inputs.operation == 'start'", self.workflow)
         self.assertIn('id: authorize', self.workflow)

@@ -38,6 +38,7 @@ class RunnerMachineInputsTests(unittest.TestCase):
         self.assertEqual(result['foundation']['private_subnet_id'], 'subnet-0123456789abcdef0')
         self.assertEqual(result['foundation']['availability_zone'], self.zone)
         self.assertEqual(result['foundation']['ssh_public_key'], KEY)
+        self.assertNotIn('public_entry', result, 'ordinary capacity defers public entry to its dedicated review')
 
     def test_rejects_missing_or_mismatched_handoff(self):
         cases = [{}, {'contract': {'sensitive': True, 'value': self.outputs['contract']['value']}}]

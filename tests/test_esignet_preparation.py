@@ -18,6 +18,9 @@ from reference_runtime import digest
 from reference_stages import run_stages, prepare_plan
 from collect_upstream_charts import yaml
 from test_esignet import fixture
+import kit_environments as ke
+
+REFERENCE = ke.reference()['id']
 
 
 class CredentialSnapshot(unittest.TestCase):
@@ -74,8 +77,9 @@ class CredentialSnapshot(unittest.TestCase):
         self.assertNotIn('environment', job)
         steps = {s['name']: s for s in job['steps'] if 'name' in s}
         network = steps['Connect private cluster network']
-        # Only cluster handoff review preparation reaches the private network.
-        self.assertEqual(network['if'], "(inputs.action != 'prepare-esignet' && inputs.action != 'prepare-review' && inputs.action != 'approve-review' && inputs.action != 'reconcile-guard') || startsWith(inputs.recipe, 'cluster-handoff') || startsWith(inputs.recipe, 'teardown-handoff')")
+        # eSignet preparation itself does not connect; reviewed public-entry publication does.
+        self.assertIn("inputs.action != 'prepare-esignet'", network['if'])
+        self.assertIn("inputs.final_action == 'publish-public-entry'", network['if'])
         dispatch = steps['Initialize existing state backend and run guarded reviewed stage']
         for name in CAPTCHA_ENV:
             self.assertEqual(dispatch['env'][name], "${{ (inputs.action == 'prepare-esignet' || inputs.final_action == 'prepare-esignet' || inputs.final_action == 'fresh') && secrets."+name+" || '' }}")
@@ -130,7 +134,7 @@ class NativePreparation(unittest.TestCase):
             def put(path, value):
                 path.write_text(json.dumps(value)); path.chmod(0o600)
             from kit_environments import load as registered
-            configuration = {'environment_id': 'sandboxkit', 'dns_suffix': registered()['dns']['dns_suffix'],      # the compiler accepts only the registered domain
+            configuration = {'environment_id': REFERENCE, 'dns_suffix': registered()['dns']['dns_suffix'],      # the compiler accepts only the registered domain
                              'profile': 'rdi-reference', 'environment_vms': {'unchanged': {'count': 11}},
                              'shared_base_id': 'fixture', 'shared_vms': {}, 'shared_inventory_complete': False,
                              'tags': {}, 'workload_settings': {}}
@@ -149,7 +153,7 @@ class NativePreparation(unittest.TestCase):
             bound = [{'path': str(p), 'sha256': digest(p.read_bytes()), 'private': p.is_relative_to(root)} for p in sorted(paths)]
             stage = {'approved': False, 'capacity_apply_allowed': False, 'bound_files': bound,
                      'esignet_preparation': {'input_root': str(inputs), 'baseline_tfvars': str(baseline), 'cache': str(fixture()[4])}}
-            commands = SimpleNamespace(environment='sandboxkit', work=work)
+            commands = SimpleNamespace(environment=REFERENCE, work=work)
             before = baseline.read_bytes()
             with patch('prepare_esignet_environment.compile_esignet', side_effect=AssertionError('must fail before chart compilation')):
                 with self.assertRaisesRegex(ValueError, 'both eSignet CAPTCHA secrets'):

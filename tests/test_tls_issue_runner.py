@@ -13,6 +13,19 @@ import tls_store
 
 
 class IssueTests(unittest.TestCase):
+    def test_certificate_source_requires_a_complete_pair_or_uses_dns_issuance(self):
+        default = lambda: (b'issued-cert', b'issued-key')
+        source, supplied = runner.certificate_source({}, default)
+        self.assertFalse(supplied)
+        self.assertIs(source, default)
+        for incomplete in ({'TLS_CERT': 'cert'}, {'TLS_KEY': 'key'}):
+            with self.subTest(incomplete=list(incomplete)), self.assertRaises(tls_store.TlsRefused) as caught:
+                runner.certificate_source(incomplete, default)
+            self.assertEqual(caught.exception.code, 'SuppliedIncomplete')
+        source, supplied = runner.certificate_source({'TLS_CERT': 'cert', 'TLS_KEY': 'key'}, default)
+        self.assertTrue(supplied)
+        self.assertEqual(source(), (b'cert', b'key'))
+
     def test_command_names_apex_and_wildcard_the_chosen_server_and_private_directories(self):
         command = runner.certbot_command('e1.example.org', 'staging', '/tmp/x', ['--register-unsafely-without-email'])
         self.assertIn('--dns-route53', command)

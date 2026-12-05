@@ -9,6 +9,9 @@ import unittest
 KIT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(KIT/'scripts/operations'), str(KIT/'scripts/implementation')]
 import review_preparation as rp
+import kit_environments as ke
+
+REFERENCE = ke.reference()['id']
 
 sha = lambda data: hashlib.sha256(data).hexdigest()
 B, G = rp.BUNDLE, rp.GENERATED
@@ -31,7 +34,7 @@ class Store:
         self.reviews, self.runs = {}, {}
 
     def review(self, stage, files):
-        raw = json.dumps({'environment': 'sandboxkit', 'kit_revision': 'old', 'expires_at': 'x', 'stages': {'mosip': stage}}).encode()
+        raw = json.dumps({'environment': REFERENCE, 'kit_revision': 'old', 'expires_at': 'x', 'stages': {'mosip': stage}}).encode()
         digest = sha(raw)
         self.reviews[digest] = dict(files, **{'stage.json': raw})
         return digest
@@ -69,7 +72,7 @@ class EsignetRebuild(unittest.TestCase):
                           'bootstrap-inputs/credentials/main.json': b'{}'}
         for name, raw in compiler_files.items():
             (self.bundle/name).parent.mkdir(parents=True, exist_ok=True); (self.bundle/name).write_bytes(raw)
-        self.compiler = {'environment': 'sandboxkit', 'kit_revision': 'new', 'expires_at': 'x', 'stages': {'mosip': {
+        self.compiler = {'environment': REFERENCE, 'kit_revision': 'new', 'expires_at': 'x', 'stages': {'mosip': {
             'approved': False, 'capacity_apply_allowed': False, 'bound_files': bound(compiler_files),
             'esignet_preparation': {'input_root': B+'bootstrap-inputs', 'baseline_tfvars': B+'mosip.tfvars.json', 'cache': B+'charts',
                                     'retained_seed': B+'bootstrap-inputs/retained-seed.json',
@@ -110,7 +113,7 @@ class EsignetRebuild(unittest.TestCase):
         compiler = self.compiled()
         lock = b'{"new-lock":1}'
         tfvars = json.dumps({'esignet': {'lock_path': G+'extended-lock.json', 'stage': phase}}).encode()
-        candidate = {'environment': 'sandboxkit', 'kit_revision': 'new', 'stages': {'mosip': {
+        candidate = {'environment': REFERENCE, 'kit_revision': 'new', 'stages': {'mosip': {
             'approved': False, 'capacity_apply_allowed': False,
             'capability': {'name': 'esignet', 'phase': phase, 'lock': {'path': G+'extended-lock.json', 'sha256': sha(lock)},
                            'main_credentials': {'path': B+'bootstrap-inputs/credentials/main.json', 'sha256': sha(b'{}')}},
@@ -218,7 +221,7 @@ class PlanExecutionRebind(unittest.TestCase):
                                      {'path': B+'prepared-plan.json', 'sha256': sha(b'old-json'), 'private': True}],
                      'plan_sha256': sha(b'new-plan'), 'plan_json_sha256': sha(plan_json)}
             (run/'prepared.tfplan').write_bytes(b'new-plan'); (run/'prepared-plan.json').write_bytes(plan_json)
-            (run/'proposed-stage.json').write_bytes(json.dumps({'environment': 'sandboxkit', 'kit_revision': 'r', 'expires_at': 'x', 'stages': {'mosip': stage}}).encode())
+            (run/'proposed-stage.json').write_bytes(json.dumps({'environment': REFERENCE, 'kit_revision': 'r', 'expires_at': 'x', 'stages': {'mosip': stage}}).encode())
             fetch = lambda name, target: target.write_bytes((run/name).read_bytes())
             with patch('esignet_operation.assert_phase_plan'), patch('esignet_operation.assert_phase_inputs'), \
                     patch('esignet_operation.initializer_scope', lambda phase: contextlib.nullcontext()), patch('reference_runtime.assert_plan'):
@@ -233,11 +236,11 @@ class JourneyStateGeneration(unittest.TestCase):
     def test_state_is_kept_per_cluster_generation(self):
         import esignet_journey
         with tempfile.TemporaryDirectory() as folder:
-            commands = type('C', (), {'work': Path(folder), 'environment': 'sandboxkit'})()
+            commands = type('C', (), {'work': Path(folder), 'environment': REFERENCE})()
             calls = []
             run = lambda argv, **kw: calls.append(argv) or type('R', (), {'returncode': 1, 'stderr': b'(NoSuchKey)'})()
             state = esignet_journey.State(commands, 'a'*64, run=run)
             self.assertEqual(state.load(), {})
-            self.assertIn('environments/sandboxkit/journey/'+'a'*64+'/state.json', calls[0])
+            self.assertIn('environments/' + REFERENCE + '/journey/'+'a'*64+'/state.json', calls[0])
             with self.assertRaises(ValueError):
                 esignet_journey.State(commands, None)

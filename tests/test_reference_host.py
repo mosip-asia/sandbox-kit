@@ -10,12 +10,24 @@ from unittest.mock import patch
 
 KIT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(KIT / 'scripts/operations'))
-from reference_host import rke2_configuration, nginx_configuration, observ_nfs_configuration, sources
+from reference_host import rke2_configuration, nginx_configuration, observ_nfs_configuration, sources, check_nginx_candidate
 from foundation_rke2 import verified_artifacts
 import reference_host
 
 
 class ReferenceHost(unittest.TestCase):
+    def test_nginx_failure_reports_only_fixed_categories(self):
+        from types import SimpleNamespace
+        for stderr, message in [('could not build server_names_hash; secret-value', 'server name hash capacity'),
+                                ('unexpected secret-value', 'unclassified')]:
+            with self.subTest(message=message), patch.object(reference_host.subprocess, 'run', return_value=SimpleNamespace(returncode=1, stderr=stderr)):
+                with self.assertRaises(RuntimeError) as caught:
+                    check_nginx_candidate('/tmp/candidate')
+                self.assertIn(message, str(caught.exception))
+                self.assertNotIn('secret-value', str(caught.exception))
+        with patch.object(reference_host.subprocess, 'run', return_value=SimpleNamespace(returncode=0, stderr='')):
+            check_nginx_candidate('/tmp/candidate')
+
     def test_host_uses_upstream_manifest_without_manual_helper_pin(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

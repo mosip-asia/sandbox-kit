@@ -43,31 +43,39 @@ def run(environment, authorization_id, *, config=None, store=None, state_factory
         secret_factory=None, lock_bytes=None, workdir=None, publisher=None):
     phase = 'configuration'
     try:
+        print('Credential phase: configuration', flush=True)
         config = config or ke.load()
         store = store or dispatch.authorization_store(environment, config)
         record, _, _ = store.read(authorization_id)
         chain_id = record['id']
         phase = 'chain_state'
+        print('Credential phase: chain_state', flush=True)
         common = (store.client, store.bucket, store.account_id, store.kms_key_arn, environment)
         verifier = {'storage_protection_verifier': store.storage_protection_verifier}
         state, _, _ = (state_factory or chain_state_store.ChainStateStore)(*common, chain_id, **verifier).read()
         phase = 'ownership'
+        print('Credential phase: ownership', flush=True)
         (ownership or chain_ownership.ChainOwnership(*common, **verifier)).require_owner(
             chain_id=chain_id, deployment_generation=state['deployment_generation'],
             revision=state['revision'], authorization_id=authorization_id)
         phase = 'charts'
+        print('Credential phase: charts', flush=True)
         lock_bytes = lock_bytes or (KIT / 'upstream-lock.json').read_bytes()
         lock = json.loads(lock_bytes)
         with tempfile.TemporaryDirectory(prefix='chain-credentials-', dir=workdir) as directory:
             os.chmod(directory, 0o700)
-            artifact_cache.materialize_charts(store.client, store.bucket, store.account_id, environment, lock, directory)
+            artifact_cache.materialize_charts(store.client, store.bucket, store.account_id, environment, lock, directory,
+                                              chart_names={'conf-secrets', 'keycloak-init'})
             phase = 'generate_and_retain'
+            print('Credential phase: generate_and_retain', flush=True)
             secrets = (secret_factory or chain_secret_store.ChainSecretStore)(
                 *common, state['deployment_generation'], **verifier)
             _, version = runner_credentials.generate_and_retain(secrets, lock, directory)
             phase = 'saml_signing'
+            print('Credential phase: saml_signing', flush=True)
             _, saml_version = runner_saml.generate_and_retain(secrets)
         # A convenience copy of the website sign-ins at fixed places. The generated bundle above stays the source; a failure here is reported and stops nothing.
+        print('Credential phase: publish_sign_ins', flush=True)
         try:
             published = (publisher or publish_sign_ins)(environment, config, store, chain_id, state['deployment_generation'], secrets)
         except Exception as error:

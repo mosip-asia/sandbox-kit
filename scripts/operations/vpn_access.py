@@ -7,6 +7,7 @@ writes the settings the person needs. No private key is received, generated or p
 """
 import argparse
 import base64
+import ipaddress
 import json
 import os
 from pathlib import Path
@@ -160,9 +161,15 @@ def summary(answer, environment, config, endpoint=None):
                   'Expires **%s** (UTC). Run `add` again with the same key to extend it, or `revoke` to end it now.' % answer['expires_at'], '',
                   'In the WireGuard app choose **Add empty tunnel** (or edit the tunnel whose key you submitted), keep its `PrivateKey` line and add the rest:', '',
                   '```ini', client_settings(answer, endpoint, config), '```', '',
-                  'This reaches only the web hosts of `%s` on TCP 443. Site names under `%s` resolve through public DNS to private addresses; if a name does not resolve, '
-                  'your DNS resolver may be blocking private answers.' % (environment, domain),
+                  'This reaches only the web hosts of `%s` on TCP 443.' % environment,
                   'The settings are not secret on their own: they work only with the private key on your device.']
+        if answer.get('private_web_address'):
+            lines += ['', 'For private access to Register and IAM, add these two entries to the device hosts file. The VPN routes HTTPS to the Main support host but does not route DNS queries to a VPC resolver:', '',
+                      '```text', '%s register.%s iam.%s' % (answer['private_web_address'], domain, domain), '```', '',
+                      'Without these entries, those names resolve to the public listener when published; the IAM admin console and other private routes will not be available there.',
+                      'Use this only while connected to this environment’s VPN. Remove the entries when the Main support address changes or the device no longer uses this VPN.']
+        else:
+            lines += ['Site names under `%s` resolve through public DNS to private addresses. A resolver may block private answers.' % domain]
     elif action == 'list':
         lines += ['| Person | Device | Address | Expires (UTC) | Requested by |', '| --- | --- | --- | --- | --- |']
         lines += ['| %(person)s | %(device)s | %(address)s | %(expires_at)s | %(requested_by)s |' % row for row in answer['peers']] or ['| none | | | | |']
@@ -201,7 +208,18 @@ def run(operation, environment, *, person='', device='', public_key='', hours=''
     if operation in ('add', 'replace'):
         request['destinations'] = destinations(environment, config, aws)
     instance, endpoint = gateway_host(config, aws)
-    return ask_gateway(instance, request, aws, sleep=sleep), endpoint
+    answer = ask_gateway(instance, request, aws, sleep=sleep)
+    selection = config['environments'][environment].get('public_access', {}).get('applications', [])
+    if operation in ('add', 'replace') and set(selection) == ke.PUBLIC_APPLICATIONS:
+        names = web_host_names(environment, config)
+        support = environment + '-main-support-1'
+        if support not in names:
+            raise AccessRefused('environment_not_deployed')
+        address = ipaddress.IPv4Address(request['destinations'][names.index(support)])
+        if str(address) not in answer['destinations']:
+            raise AccessRefused('gateway_answer')
+        answer['private_web_address'] = str(address)
+    return answer, endpoint
 
 
 def main(argv=None):

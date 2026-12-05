@@ -25,6 +25,7 @@ from reference_host import nginx_configuration
 KIT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(KIT / 'scripts/implementation'))
 from kit_environments import host_name, load as load_config, reference_identity
+import kit_environments as ke
 ROOT = '/home/ubuntu/kit-reference'
 
 
@@ -36,12 +37,13 @@ def sha(path):
 
 
 def source_hashes():
-    names=['reference_transport.py','reference_execution.py','reference_acceptance.py','reference_inputs.py','reference_cluster.py','reference_host.py','foundation_runner.py','foundation_support.py',
+    names=['reference_transport.py','reference_execution.py','reference_acceptance.py','reference_inputs.py','reference_cluster.py','reference_host.py','public_access_routes.py','foundation_runner.py','foundation_support.py',
            'foundation_rke2.py','install_locked_os.py','aws_session.py','with_guard.py',
            'reference_runtime.py','reference_collectors.py','reference_isolation.py','reference_initialization.py','reference_checkpoints.py','reference_checkpoint_store.py','reference_postgres.py','reference_bootstrap.py','reference_iam.py','rancher_http.py','rancher_integration.py']
     paths=[KIT/'scripts/operations'/name for name in names]
     paths += [p for p in (KIT/'terraform/upstream/infra-foundation').rglob('*') if p.is_file()]
-    paths += [KIT/'terraform/os-package-payloads.json',KIT/'terraform/os-package-lock.json']
+    paths += [KIT/'terraform/os-package-payloads.json', KIT/'terraform/os-package-lock.json',
+              KIT/'sandbox-kit.config.json', KIT/'scripts/implementation/kit_environments.py']
     return {str(p.relative_to(KIT)):sha(p) for p in sorted(paths)}
 
 
@@ -93,7 +95,14 @@ def nginx_config(hosts,review,cluster):
     name=host_name(ref['id'],cluster,'support');host=hosts[name]
     nodes=[h['private_ip'] for n,h in sorted(hosts.items()) if n.startswith(ref['id']+'-'+cluster+'-') and '-support-' not in n]
     controls=[h['private_ip'] for n,h in sorted(hosts.items()) if n.startswith(ref['id']+'-'+cluster+'-control-')]
-    return {'account':ref['account'],'region':ref['region'],'instance_id':host['id'],'private_ip':host['private_ip'],'environment':ref['id'],'domain':ref['domain'],'kind':'mosip' if cluster=='main' else 'observation','node_ips':nodes,'control_ips':controls,'public_hosts':review['main_public_hosts'] if cluster=='main' else [ref['hosts']['rancher'],ref['hosts']['iam-observ']]}
+    config = {'account':ref['account'],'region':ref['region'],'instance_id':host['id'],'private_ip':host['private_ip'],'environment':ref['id'],'domain':ref['domain'],'kind':'mosip' if cluster=='main' else 'observation','node_ips':nodes,'control_ips':controls,'public_hosts':review['main_public_hosts'] if cluster=='main' else [ref['hosts']['rancher'],ref['hosts']['iam-observ']]}
+    if cluster == 'main':
+        selected = ke.selected_public_applications(ref['id'])
+        if review.get('public_applications', []) != selected:
+            raise ValueError('Public applications differ from the registered configuration and reviewed host scope')
+        if selected:
+            config['public_applications'] = selected
+    return config
 
 
 def verify_ec2(hosts, instances, volumes, vpc):
@@ -193,7 +202,13 @@ class Transport:
         if not re.fullmatch('[0-9a-f]{64}', helper):
             raise ValueError('Reviewed host helper digest required')
         check = "printf '%s  %s\\n' " + helper + ' ' + ROOT + '/operations/reference_host.py | sha256sum -c - >/dev/null && '
-        self.remote(name,check+'sudo /usr/bin/python3 '+ROOT+'/operations/reference_host.py --kind '+kind+' --configuration '+ROOT+'/configuration.json --lock '+ROOT+'/upstream-lock.json --lock-sha256 '+sha(KIT/'upstream-lock.json')+' --helper-sha256 '+helper+' --source-directory '+ROOT+'/infra-foundation --artifact-directory '+ROOT+'/rke2 --execute-reviewed-bootstrap')
+        route_arg = ''
+        if kind == 'nginx' and config.get('public_applications'):
+            routes = self.review['source_hashes']['scripts/operations/public_access_routes.py']
+            if not re.fullmatch('[0-9a-f]{64}', routes):
+                raise ValueError('Reviewed public route helper digest required')
+            route_arg = ' --public-routes-sha256 ' + routes
+        self.remote(name,check+'sudo /usr/bin/python3 '+ROOT+'/operations/reference_host.py --kind '+kind+' --configuration '+ROOT+'/configuration.json --lock '+ROOT+'/upstream-lock.json --lock-sha256 '+sha(KIT/'upstream-lock.json')+' --helper-sha256 '+helper+route_arg+' --source-directory '+ROOT+'/infra-foundation --artifact-directory '+ROOT+'/rke2 --execute-reviewed-bootstrap')
 
     def install_os(self,name,host):
         self.remote(name,'umask 077; mkdir -p '+ROOT)

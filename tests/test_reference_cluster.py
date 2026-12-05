@@ -7,6 +7,10 @@ import unittest
 
 KIT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(KIT / 'scripts/operations'))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts/implementation'))
+import kit_environments as ke
+
+REFERENCE = ke.reference()['id']
 from reference_cluster import repair_observation_nginx, complete_observation, GROUPS, node_configurations, assert_ready_nodes, bootstrap
 
 
@@ -15,12 +19,12 @@ def inventory():
     for group, (count, roles) in GROUPS.items():
         for index in range(1, count + 1):
             number = len(hosts) + 1
-            hosts[f'sandboxkit-{group}-{index}'] = {'id': 'i-' + format(number, '017x'), 'private_ip': '10.30.1.' + str(number), 'public_ipv4': False, 'roles': sorted(roles)}
+            hosts[f'{REFERENCE}-{group}-{index}'] = {'id': 'i-' + format(number, '017x'), 'private_ip': '10.30.1.' + str(number), 'public_ipv4': False, 'roles': sorted(roles)}
     return {'vm_count': 11, 'hosts': hosts}
 
 
 def nodes(inv, cluster):
-    return {'items': [{'metadata': {'name': name, 'labels': {'created-by-sandbox-kit':'true','sandbox-kit-environment':'sandboxkit-sandbox-kit'}}, 'status': {'addresses': [{'type': 'InternalIP', 'address': config['private_ip']}],
+    return {'items': [{'metadata': {'name': name, 'labels': {'created-by-sandbox-kit':'true','sandbox-kit-environment':REFERENCE + '-sandbox-kit'}}, 'status': {'addresses': [{'type': 'InternalIP', 'address': config['private_ip']}],
                      'nodeInfo': {'kubeletVersion': 'v1.28.9+rke2r1'}, 'conditions': [{'type': 'Ready', 'status': 'True'}]}}
                      for name, config in node_configurations(inv).items() if config['cluster'] == cluster]}
 
@@ -31,7 +35,7 @@ class ReferenceCluster(unittest.TestCase):
         result=repair_observation_nginx(inv,lambda name,host:calls.append(('prepare',name)),
             lambda name:nodes(inv,'observ' if '-observ-' in name else 'main'),
             lambda name,host,cluster:calls.append(('nginx',name,cluster)))
-        self.assertEqual(calls,[('prepare','sandboxkit-observ-support-1'),('nginx','sandboxkit-observ-support-1','observ')])
+        self.assertEqual(calls,[('prepare',REFERENCE + '-observ-support-1'),('nginx',REFERENCE + '-observ-support-1','observ')])
         self.assertEqual(result['kubernetes_nodes_checked'],9)
 
     def test_nginx_repair_touches_only_both_support_proxies(self):
@@ -40,8 +44,8 @@ class ReferenceCluster(unittest.TestCase):
         result=repair_nginx(inv,lambda name,host:calls.append(('prepare',name)),
             lambda name:nodes(inv,'observ' if '-observ-' in name else 'main'),
             lambda name,host,cluster:calls.append(('nginx',name,cluster)))
-        self.assertEqual(calls,[('prepare','sandboxkit-main-support-1'),('nginx','sandboxkit-main-support-1','main'),
-                                ('prepare','sandboxkit-observ-support-1'),('nginx','sandboxkit-observ-support-1','observ')])
+        self.assertEqual(calls,[('prepare',REFERENCE + '-main-support-1'),('nginx',REFERENCE + '-main-support-1','main'),
+                                ('prepare',REFERENCE + '-observ-support-1'),('nginx',REFERENCE + '-observ-support-1','observ')])
         self.assertEqual(result['resumed_from'],'nginx')
 
     def test_inventory_contract_matches_the_existing_source_topology(self):
@@ -54,10 +58,10 @@ class ReferenceCluster(unittest.TestCase):
     def test_exact_topology_and_private_api_sans(self):
         inv = inventory(); configs = node_configurations(inv)
         self.assertEqual(len(configs), 9)
-        self.assertEqual(configs['sandboxkit-main-control-1']['role'], 'primary')
-        self.assertEqual(configs['sandboxkit-main-etcd-1']['role'], 'etcd')
-        self.assertIn(inv['hosts']['sandboxkit-main-support-1']['private_ip'], configs['sandboxkit-main-control-1']['tls_sans'])
-        inv['hosts']['sandboxkit-main-worker-1']['public_ipv4'] = True
+        self.assertEqual(configs[REFERENCE + '-main-control-1']['role'], 'primary')
+        self.assertEqual(configs[REFERENCE + '-main-etcd-1']['role'], 'etcd')
+        self.assertIn(inv['hosts'][REFERENCE + '-main-support-1']['private_ip'], configs[REFERENCE + '-main-control-1']['tls_sans'])
+        inv['hosts'][REFERENCE + '-main-worker-1']['public_ipv4'] = True
         with self.assertRaises(ValueError): node_configurations(inv)
 
     def test_all_nodes_must_match_and_be_ready(self):
@@ -78,14 +82,14 @@ class ReferenceCluster(unittest.TestCase):
             events.append(('ready', primary)); return nodes(inv, 'observ' if 'observ' in primary else 'main')
         result = bootstrap(inv, callback('os'), callback('support'), callback('rke2'), callback('token'), read, callback('nginx'))
         self.assertEqual(result['kubernetes_nodes_checked'], 9)
-        self.assertLess(events.index(('rke2', 'sandboxkit-main-etcd-3')), events.index(('rke2', 'sandboxkit-main-control-2')))
-        self.assertLess(events.index(('ready', 'sandboxkit-main-control-1')), events.index(('nginx', 'sandboxkit-main-support-1')))
+        self.assertLess(events.index(('rke2', REFERENCE + '-main-etcd-3')), events.index(('rke2', REFERENCE + '-main-control-2')))
+        self.assertLess(events.index(('ready', REFERENCE + '-main-control-1')), events.index(('nginx', REFERENCE + '-main-support-1')))
         events.clear()
         def fail(name, config):
             events.append(('rke2', name)); raise RuntimeError('fixture failure')
         with self.assertRaises(RuntimeError):
             bootstrap(inv, callback('os'), callback('support'), fail, callback('token'), read, callback('nginx'))
-        self.assertEqual([event for event in events if event[0] == 'rke2'], [('rke2', 'sandboxkit-main-control-1')])
+        self.assertEqual([event for event in events if event[0] == 'rke2'], [('rke2', REFERENCE + '-main-control-1')])
         self.assertFalse(any(event[0] in ['token', 'nginx', 'ready'] for event in events))
 
     def test_observation_recovery_checks_main_and_never_bootstraps_it_again(self):
@@ -94,9 +98,9 @@ class ReferenceCluster(unittest.TestCase):
         def read(name):
             events.append(('ready',name));return nodes(inv,'observ' if 'observ' in name else 'main')
         result=complete_observation(inv,callback('prepare'),callback('support'),callback('rke2'),read,callback('nginx'))
-        self.assertEqual(events[0],('ready','sandboxkit-main-control-1'))
-        self.assertEqual([n for k,n in events if k=='rke2'],['sandboxkit-observ-control-1'])
-        self.assertEqual([n for k,n in events if k=='support'],['sandboxkit-observ-support-1'])
+        self.assertEqual(events[0],('ready',REFERENCE + '-main-control-1'))
+        self.assertEqual([n for k,n in events if k=='rke2'],[REFERENCE + '-observ-control-1'])
+        self.assertEqual([n for k,n in events if k=='support'],[REFERENCE + '-observ-support-1'])
         self.assertEqual(len([1 for k,n in events if k=='prepare']),3)
         self.assertEqual(result['kubernetes_nodes_checked'],9)
         events.clear()

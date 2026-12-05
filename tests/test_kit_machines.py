@@ -7,7 +7,7 @@ import unittest
 
 KIT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(KIT / 'scripts/implementation'))
-from kit_environments import load
+from kit_environments import load, reference
 from kit_machines import capacity, check, foundation_inputs, check_machines, contract_configuration, environment_vms, instance_types, vcpu
 from profile_selection import registry
 
@@ -71,14 +71,16 @@ class Machines(unittest.TestCase):
         self.assertFalse(made['capabilities']['esignet']['enabled'])      # opt-in: off as checked in
         moved['environments']['event-2']['optional_groups']['esignet'] = True
         self.assertTrue(contract_configuration('event-2', moved)['capabilities']['esignet']['enabled'])
-        self.assertNotIn('capabilities', contract_configuration('sandboxkit', config), 'the reference keeps its reviewed shape')
+        self.assertNotIn('capabilities', contract_configuration(reference(config)['id'], config), 'the reference keeps its reviewed shape')
 
     def test_capacity_counts_every_declared_environment(self):
         result = capacity()
         self.assertEqual(result['total_vcpu'], 94)
         self.assertTrue(result['fits'])
-        self.assertEqual(result['more_environments']['hackathon/small']['additional_that_fit'], 0)
+        self.assertEqual(result['more_environments']['hackathon/small']['additional_that_fit'],
+                         (load()['capacity']['vcpu_quota'] - result['total_vcpu']) // 10)
         crowded = copy.deepcopy(load())
+        crowded['capacity']['vcpu_quota'] = 96
         crowded['environments']['training-02'] = copy.deepcopy(crowded['environments']['hackathon-small'])
         self.assertFalse(capacity(crowded)['fits'])
         self.assertTrue(any('recorded quota' in p for p in check(crowded)))

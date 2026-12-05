@@ -30,7 +30,7 @@ def cli(region):
     return call
 
 
-def inventory(environment, config, aws, binding=None, now=None):
+def inventory(environment, config, aws, binding=None, now=None, include_public_entry=False):
     names = ke.identifiers(environment, config)
     tag_filter = 'Name=tag:KitEnvironment,Values=' + environment
     owned, errors = {}, []
@@ -72,6 +72,11 @@ def inventory(environment, config, aws, binding=None, now=None):
         return sorted(r['Name'] + ' ' + r['Type'] for r in records if r['Name'] in names)
     if zone:
         read('dns_records', dns)
+    if include_public_entry:
+        from public_entry_inventory import inspect
+        candidates, public_errors = inspect(environment, config, aws)
+        owned.update(candidates)
+        errors.extend(public_errors)
     shared = None
     try:
         shared = sorted(i['InstanceId'] + ':' + i['State']['Name'] for r in aws(
@@ -94,6 +99,7 @@ def main(argv=None):
     parser.add_argument('--environment', required=True)
     parser.add_argument('--chain-id', help='recorded in the result so a later reader can tell which chain this inventory belongs to')
     parser.add_argument('--run-id', help='the Actions run id, recorded the same way')
+    parser.add_argument('--include-public-entry', action='store_true', help='also inventory the draft public-entry resource candidates')
     args = parser.parse_args(argv)
     config = ke.load()
     if args.environment not in config['environments']:
@@ -107,7 +113,7 @@ def main(argv=None):
         if not re.fullmatch(r'[0-9]{6,20}', args.run_id):
             parser.error('Invalid run id')
         binding['run_id'] = args.run_id
-    result = inventory(args.environment, config, cli(config['aws']['region']), binding)
+    result = inventory(args.environment, config, cli(config['aws']['region']), binding, include_public_entry=args.include_public_entry)
     print(json.dumps(result, indent=2, sort_keys=True))
     return 0 if result['complete'] else 1
 

@@ -1,4 +1,5 @@
 """Tests for runner-side generation of chain credentials."""
+import contextlib
 import hashlib
 import io
 import json
@@ -90,6 +91,16 @@ class ChainCredentialsTests(unittest.TestCase):
             run(generated=boom)
         self.assertEqual(str(caught.exception), 'generate_and_retain')
 
+    def test_progress_names_phases_without_printing_failure_details(self):
+        output = io.StringIO()
+        def broken(*args):
+            raise ValueError('private-value-must-not-appear')
+        with contextlib.redirect_stdout(output), self.assertRaises(chain_credentials.CredentialFailure):
+            run(generated=broken)
+        self.assertIn('Credential phase: charts', output.getvalue())
+        self.assertIn('Credential phase: generate_and_retain', output.getvalue())
+        self.assertNotIn('private-value-must-not-appear', output.getvalue())
+
 
 class FakeClient:
     def __init__(self, objects):
@@ -122,6 +133,27 @@ class MaterializeTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory, self.assertRaises(ValueError):
             artifact_cache.materialize_charts(client, 'b', '123456789012', 'e1', lock, directory)
             self.assertEqual(list(Path(directory).iterdir()), [])
+
+    def test_selective_download_only_fetches_required_locked_charts(self):
+        def chart(name, data):
+            digest = hashlib.sha256(data).hexdigest()
+            return {'chart': name, 'sha256': digest, 'cache_filename': digest + '.tgz', 'url': 'https://x/' + name}
+        wanted, ignored = chart('wanted', b'needed'), chart('other', b'other')
+        client = FakeClient({artifact_cache.object_key('e1', wanted['sha256']): b'needed'})
+        with tempfile.TemporaryDirectory() as directory:
+            count = artifact_cache.materialize_charts(client, 'b', '123456789012', 'e1',
+                                                       {'charts': [wanted, ignored]}, directory, chart_names={'wanted'})
+            self.assertEqual(count, 1)
+            self.assertEqual((Path(directory) / wanted['cache_filename']).read_bytes(), b'needed')
+            self.assertEqual(len(list(Path(directory).iterdir())), 1)
+
+    def test_selective_download_rejects_missing_or_ambiguous_chart(self):
+        digest, lock, _ = self.lock(b'chart')
+        client = FakeClient({artifact_cache.object_key('e1', digest): b'chart'})
+        with tempfile.TemporaryDirectory() as directory:
+            for bad_lock, names in ((lock, {'missing'}), ({'charts': [lock['charts'][0]] * 2}, {'c'})):
+                with self.subTest(names=names), self.assertRaisesRegex(ValueError, 'missing or ambiguous'):
+                    artifact_cache.materialize_charts(client, 'b', '123456789012', 'e1', bad_lock, directory, chart_names=names)
 
 
 class StringCacheTests(unittest.TestCase):

@@ -7,6 +7,8 @@ import sys
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts/operations'))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts/implementation'))
+from kit_environments import reference
 import selection_esignet as se
 import stage_chain
 
@@ -56,7 +58,7 @@ class SelectionEsignet(unittest.TestCase):
         database, _ = se.phase_template('hackathon-small', 'database', CONTRACTS, HTTP, 'abc', NOW)
         self.assertNotIn('partner_service', database['stages']['mosip']['capability']['postgres'])
         with self.assertRaisesRegex(ValueError, 'reference environment'):
-            se.phase_template('sandboxkit', 'database', CONTRACTS, HTTP, 'abc', NOW)
+            se.phase_template(reference()['id'], 'database', CONTRACTS, HTTP, 'abc', NOW)
 
     def test_compiler_template_binds_credentials_charts_and_the_admin_password(self):
         credentials = se.recover_credentials(platform(), {'conf-secrets': {'data': {'k': 'v'}}}, 'ADMIN')
@@ -73,7 +75,7 @@ class SelectionEsignet(unittest.TestCase):
         self.assertNotIn('retained_seed', stage['esignet_preparation'])
 
     def test_chain_digests_are_per_environment(self):
-        compiler, phases = stage_chain.templates('sandboxkit')
+        compiler, phases = stage_chain.templates(reference()['id'])
         self.assertEqual((compiler, phases), (stage_chain.COMPILER_TEMPLATE, stage_chain.PHASE_TEMPLATES))
         record = json.loads((Path(__file__).resolve().parents[1] / 'terraform/profiles/hackathon/esignet-templates.json').read_bytes())
         other, selected = stage_chain.templates('hackathon-small')
@@ -83,14 +85,14 @@ class SelectionEsignet(unittest.TestCase):
 
 
     def test_selection_core_group_prepares_storage_before_the_database_initializer(self):
-        reference = stage_chain.groups('sandboxkit')['core']
+        reference_group = stage_chain.groups(reference()['id'])['core']
         selected = stage_chain.groups('hackathon-small')['core']
-        self.assertNotIn(('storage', 'deploy'), reference)
-        self.assertNotIn(('copies', 'deploy'), reference)
+        self.assertNotIn(('storage', 'deploy'), reference_group)
+        self.assertNotIn(('copies', 'deploy'), reference_group)
         self.assertEqual(selected.index(('copies', 'deploy')), selected.index(('integration', 'deploy')) + 1)
         self.assertEqual(selected.index(('storage', 'deploy')), selected.index(('copies', 'deploy')) + 1)
         self.assertLess(selected.index(('storage', 'deploy')), selected.index(('database', 'deploy')))
-        self.assertEqual([i for i in selected if i not in (('storage', 'deploy'), ('copies', 'deploy'))], reference)
+        self.assertEqual([i for i in selected if i not in (('storage', 'deploy'), ('copies', 'deploy'))], reference_group)
         self.assertEqual(stage_chain.groups('hackathon-small')['final'], stage_chain.FRESH_GROUPS['final'])
 
 

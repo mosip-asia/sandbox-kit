@@ -18,6 +18,10 @@ from unittest.mock import patch
 KIT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(KIT / 'scripts/operations'), str(KIT / 'scripts/implementation')]
 import foundation_runner as runner
+import kit_environments as ke
+
+REFERENCE = ke.reference()['id']
+DOMAIN = ke.reference()['domain']
 import foundation_probe as probe
 import foundation_support as support
 import pin_manifest_images as renderer
@@ -172,8 +176,8 @@ class FoundationSafety(unittest.TestCase):
             runner.machine_changes(plan, reapply=True)
 
     def test_environment_operations_reject_shared_marker_even_with_environment_tag(self):
-        tags = {'KitEnvironment': 'sandboxkit', 'created-by-sandbox-kit': 'true',
-                'sandbox-kit-environment': 'sandboxkit-sandbox-kit'}
+        tags = {'KitEnvironment': REFERENCE, 'created-by-sandbox-kit': 'true',
+                'sandbox-kit-environment': REFERENCE + '-sandbox-kit'}
         hosts = [{'Tags': [{'Key': key, 'Value': value} for key, value in tags.items()]} for _ in range(2)]
         runner.verify_environment_instances(hosts)
         hosts[0]['Tags'][-1]['Value'] = 'shared-sandbox-kit'

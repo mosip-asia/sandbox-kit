@@ -17,6 +17,21 @@ sha = lambda data: hashlib.sha256(data).hexdigest()
 NOW = datetime.datetime(2026, 11, 9, tzinfo=datetime.timezone.utc)
 
 
+class PublicEntryDnsCollision(unittest.TestCase):
+    def test_exact_and_wildcard_names_fail_closed(self):
+        domain = 'sandboxkit.sandbox.example.org'
+        self.assertFalse(rp._public_entry_dns_conflicts({'ResourceRecordSets': []}, domain))
+        for name in (f'register.{domain}.', f'iam.{domain}.', f'*.{domain}.', f'\\052.{domain}.'):
+            with self.subTest(name=name):
+                self.assertTrue(rp._public_entry_dns_conflicts({'ResourceRecordSets': [{'Name': name}]}, domain))
+
+    def test_incomplete_inventory_is_rejected(self):
+        with self.assertRaisesRegex(ValueError, 'inventory is incomplete'):
+            rp._public_entry_dns_conflicts({'IsTruncated': True, 'ResourceRecordSets': []}, 'example.invalid')
+        with self.assertRaisesRegex(ValueError, 'inventory is incomplete'):
+            rp._public_entry_dns_conflicts({}, 'example.invalid')
+
+
 class Fixture(unittest.TestCase):
     def test_selection_review_binds_host_shape_sources_without_reference_profile_churn(self):
         selection = {row['path'] for row in rp.destroy_sources(KIT, 'hackathon-small')}

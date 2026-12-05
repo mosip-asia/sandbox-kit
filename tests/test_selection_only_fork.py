@@ -37,7 +37,8 @@ def import_failures(config):
 
 def selection_only():
     config = kit_environments.load()
-    del config['environments']['sandboxkit']
+    reference = next(name for name, env in config['environments'].items() if env['profile'] == 'rdi-reference')
+    del config['environments'][reference]
     return config
 
 

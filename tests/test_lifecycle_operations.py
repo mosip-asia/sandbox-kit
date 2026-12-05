@@ -276,6 +276,47 @@ class TwoCycles(Operate):
 
 
 class Refusals(Operate):
+    def test_held_public_entry_operations_get_fresh_scoped_authorization(self):
+        for operation, actions in (('publish-public-entry', ['cleanup', 'deploy', 'plan']),
+                                   ('unpublish-public-entry', ['cleanup', 'plan'])):
+            with self.subTest(operation=operation):
+                deployment = self.deployed(RDI)
+                result, _ = self.check(deployment, operation)
+                self.assertTrue(result['public_entry_enabled'])
+                expected = {'public-entry': actions}
+                if operation == 'publish-public-entry':
+                    expected['vpn-journey'] = ['journey']
+                self.assertEqual(deployment.store.read(result['authorization_id'])[0]['stages'], expected)
+
+    def test_public_entry_recovery_is_authorized_and_an_open_attempt_is_settled(self):
+        deployment = self.deployed(RDI)
+        for state in ('planned', 'authorized', 'applying'):
+            deployment.transition('public-entry', 1, state)
+        result, actions = self.check(deployment, 'pause')
+        record = deployment.store.read(result['authorization_id'])[0]
+        self.assertEqual(record['stages']['public-entry'], ['cleanup', 'plan'])
+        self.assertEqual(deployment.state()['stages']['public-entry'][-1][-1], 'failed')
+        self.assertTrue(result['public_entry_enabled'])
+        self.assertEqual(result['capacity_review_sha256'], deployment.review_sha)
+        plan = chain_gate.authorize(RDI, CHAIN, 'public-entry', 'plan', actions=actions, config=CONFIG,
+                                    store=deployment.store, operation=result['authorization_id'])
+        self.assertEqual(plan['attempt'], 2)
+
+    def test_public_entry_interrupted_attempts_are_settled_before_pause(self):
+        for history, expected in ((('planned',), 'expired'), (('planned', 'authorized'), 'failed'),
+                                  (('planned', 'authorized', 'applying'), 'failed'),
+                                  (('planned', 'authorized', 'applying', 'applied'), 'applied'),
+                                  (('planned', 'authorized', 'applying', 'applied', 'verified'), 'verified'),
+                                  (('planned', 'authorized', 'failed'), 'failed'),
+                                  (('planned', 'expired'), 'expired')):
+            with self.subTest(history=history):
+                deployment = self.deployed(RDI)
+                for status in history:
+                    deployment.transition('public-entry', 1, status)
+                result, _ = self.check(deployment, 'pause')
+                self.assertTrue(result['public_entry_enabled'])
+                self.assertEqual(deployment.state()['stages']['public-entry'][-1][-1], expected)
+
     def refused(self, deployment, operation, code, **kwargs):
         before = len(deployment.s3.writes)
         with self.assertRaises(lifecycle.LifecycleRefused) as caught:

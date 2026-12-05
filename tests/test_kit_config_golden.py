@@ -46,9 +46,17 @@ def different_fork(config):
     return fork
 
 
+def private_config():
+    """The synthetic configuration without its public selection: the captured defaults are the private-only ones."""
+    config = ke.load(SYNTHETIC_CONFIG)
+    for environment in config['environments'].values():
+        environment.pop('public_access', None)
+    return config
+
+
 class Golden(unittest.TestCase):
     def setUp(self):
-        self.config = ke.load(SYNTHETIC_CONFIG)
+        self.config = private_config()
 
     def test_derived_inputs_match_the_captured_baseline(self):
         baseline = json.loads(BASELINE.read_text())
@@ -135,7 +143,7 @@ class Defaults(unittest.TestCase):
                                 'tags': {'Purpose': 'hackathon-training'}}}}
 
     def test_minimal_config_is_valid_and_derives_the_checked_in_values(self):
-        full = ke.load(SYNTHETIC_CONFIG)
+        full = private_config()
         self.assertEqual(ke.check(self.MINIMAL), [])
         minimal = ke.with_defaults(self.MINIMAL)
         self.assertEqual(minimal['aws']['state_bucket'], full['aws']['state_bucket'])

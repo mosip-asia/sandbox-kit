@@ -190,8 +190,19 @@ def report(environment, config_path=None, actions=None, secrets=None, aws=aws_re
 
     def configuration():
         config = ke.load(config_path)
-        if ke.check(config) or environment not in config.get('environments', {}):
+        problems = ke.check(config)
+        if any('public_access' in problem or 'public access' in problem for problem in problems):
+            failure = CheckFailure()
+            failure.code = 'InvalidPublicAccessSelection'
+            raise failure
+        if problems or environment not in config.get('environments', {}):
             raise CheckFailure()
+        try:
+            ke.selected_public_applications(environment, config)
+        except ValueError:
+            failure = CheckFailure()
+            failure.code = 'PublicAccessLifecycleUnavailable'
+            raise failure from None
         ke.operation_scope(environment, config)
         context['config'] = config
 

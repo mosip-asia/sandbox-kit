@@ -53,6 +53,7 @@ class JourneyRouteBindings(unittest.TestCase):
         self.assertIn('toYaml .Values.gateway.public.hosts', gateway)
 
     def test_keycloak_iam_gateway_is_bound_to_reviewed_iam_host(self):
+        import kit_environments as ke
         fixture = json.loads((KIT / 'terraform/modules/profile-external/test-fixtures/istio-addons-iam.json').read_text())
         domain = 'hackathon-small.sandbox.fixture.invalid'
         self.assertEqual(fixture['sets']['keycloakExternalHost'], 'iam.' + domain)

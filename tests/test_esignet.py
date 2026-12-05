@@ -13,6 +13,10 @@ from unittest.mock import patch
 
 KIT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(KIT / 'scripts/implementation'), str(KIT / 'scripts/operations')]
+import kit_environments as ke
+
+REFERENCE = ke.reference()['id']
+DOMAIN = ke.reference()['domain']
 from build_esignet_inputs import compile_esignet, sources, SERVICES, INITIALIZERS, extended_lock
 from esignet_contract import capability, scope, assert_configuration
 from esignet_lifecycle import protect_retained, protect_initializers, is_disable_delete, initialization_handoff
@@ -115,11 +119,11 @@ class Lifecycle(unittest.TestCase):
 
     def test_services_handoff_requires_independent_schema_and_iam_checks(self):
         c, _, b, s, _ = fixture(); l = extended_lock(b, s, c, s['images']); raw = json.dumps(l).encode()
-        schema = {'status': 'verified', 'environment': 'sandboxkit', 'database': 'mosip_esignet', 'source_commit': '4a1055b70c9c1c0ec764b92c9a02d38778d5f509'}
-        iam = {'status': 'verified', 'environment': 'sandboxkit', 'esignet_clients_verified': True}
-        self.assertEqual(initialization_handoff('sandboxkit', raw, schema, iam)['lock_sha256'], hashlib.sha256(raw).hexdigest())
+        schema = {'status': 'verified', 'environment': REFERENCE, 'database': 'mosip_esignet', 'source_commit': '4a1055b70c9c1c0ec764b92c9a02d38778d5f509'}
+        iam = {'status': 'verified', 'environment': REFERENCE, 'esignet_clients_verified': True}
+        self.assertEqual(initialization_handoff(REFERENCE, raw, schema, iam)['lock_sha256'], hashlib.sha256(raw).hexdigest())
         schema['source_commit'] = '0'*40
-        with self.assertRaises(ValueError): initialization_handoff('sandboxkit', raw, schema, iam)
+        with self.assertRaises(ValueError): initialization_handoff(REFERENCE, raw, schema, iam)
 
 
 @unittest.skipUnless((KIT / 'private/upstream-artifacts/bf19d2868f569049ff8910d21455d38c833423ab8b288dbd7f39d82cd78f6069.tgz').exists(),
@@ -154,7 +158,7 @@ class NativeCompilation(unittest.TestCase):
             self.assertEqual(candidate['applications']['lock_path'], apps['lock_path'])
             again = root/'second'; prepare(inputs, baseline, again, fixture()[4], output/'credentials.json')
             self.assertEqual(json.loads((again/'credentials.json').read_bytes()), json.loads((output/'credentials.json').read_bytes()))
-            handoff = {'status': 'verified', 'environment': 'sandboxkit', 'database': 'mosip_esignet', 'backend': 'ida',
+            handoff = {'status': 'verified', 'environment': REFERENCE, 'database': 'mosip_esignet', 'backend': 'ida',
                        'iam_verified': True, 'lock_sha256': hashlib.sha256((output/'extended-lock.json').read_bytes()).hexdigest(),
                        'misp': {'status': 'verified', 'partner_id': 'mpartner-default-esignet', 'secret_uid': 'retained',
                                 'temporary_iam_user_absent': True, 'key_sha256': 'a'*64, 'certificate_sha256': 'b'*64}}

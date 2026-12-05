@@ -9,6 +9,10 @@ import unittest
 
 KIT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(KIT / 'scripts/implementation'))
+import kit_environments as ke
+
+REFERENCE = ke.reference()['id']
+DOMAIN = ke.reference()['domain']
 from build_external_bootstrap import resources, CAPTCHA_KEYS
 
 
@@ -24,7 +28,7 @@ class ExternalBootstrap(unittest.TestCase):
         self.assertEqual(objects[4]['data']['smtp-host'], 'mock-smtp.mock-smtp')
         self.assertEqual(objects[4]['data']['smtp-port'], '8025')
         self.assertEqual(set(objects[2]['data']), set(CAPTCHA_KEYS))
-        self.assertTrue(all(o['metadata']['labels']['sandbox-kit-environment'] == 'sandboxkit-sandbox-kit' for o in objects))
+        self.assertTrue(all(o['metadata']['labels']['sandbox-kit-environment'] == REFERENCE + '-sandbox-kit' for o in objects))
 
     def test_normal_reapply_is_deterministic(self):
         global_data = {'installation-domain': 'sandboxkit.sandbox.fixture.invalid'}

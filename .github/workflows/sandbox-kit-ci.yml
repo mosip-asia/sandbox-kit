@@ -27,6 +27,11 @@ jobs:
           persist-credentials: false
       - name: Download the locked public chart packages and verify their digests
         run: python3 scripts/implementation/fetch_locked_charts.py
+      # The gateway configuration tests parse a `stream` block, which Ubuntu's nginx ships as a separate module.
+      - name: Install nginx with the stream module
+        run: |
+          sudo apt-get update -qq > /dev/null
+          sudo apt-get install -y -qq nginx libnginx-mod-stream > /dev/null
       # The tests state the contexts they check. Left set, GITHUB_ACTIONS makes the code under test treat this public repository's logs differently and they fail.
       - name: Python unit tests
         run: |

@@ -7,6 +7,8 @@ import tempfile
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts/operations'))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts/implementation'))
+from kit_environments import reference
 import selection_credentials as sc
 
 NAMES = ['mosip_abis_client_secret', 'mosip_admin_client_secret']
@@ -30,7 +32,7 @@ class SelectionCredentials(unittest.TestCase):
 
     def test_refuses_reference_and_bad_names(self):
         with self.assertRaisesRegex(ValueError, 'reference environment'):
-            sc.generate('sandboxkit', NAMES, KEYS)
+            sc.generate(reference()['id'], NAMES, KEYS)
         for names in ([], ['a', 'a']):
             with self.assertRaises(ValueError):
                 sc.generate('hackathon-small', names, KEYS)

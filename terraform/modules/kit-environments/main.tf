@@ -14,14 +14,15 @@ variable "config_path" {
 locals {
   config = jsondecode(file(coalesce(var.config_path, "${path.module}/../../../sandbox-kit.config.json")))
   environments = { for id, env in local.config.environments : id => {
-    profile         = env.profile
-    size            = env.size
-    dns_suffix      = try(env.dns_suffix, local.config.dns.dns_suffix)
-    domain          = "${id}.${try(env.dns_suffix, local.config.dns.dns_suffix)}"
-    tls_mode        = try(env.tls.mode, "provided")
-    esignet_captcha = try(env.esignet.captcha, false)
-    mosip_captcha   = try(env.mosip_captcha, false)
-    dns_records     = try(env.dns_records, false)
+    profile             = env.profile
+    size                = env.size
+    dns_suffix          = try(env.dns_suffix, local.config.dns.dns_suffix)
+    domain              = "${id}.${try(env.dns_suffix, local.config.dns.dns_suffix)}"
+    tls_mode            = try(env.tls.mode, "provided")
+    esignet_captcha     = try(env.esignet.captcha, false)
+    mosip_captcha       = try(env.mosip_captcha, false)
+    dns_records         = try(env.dns_records, false)
+    public_applications = try(env.public_access.applications, [])
     # The names the capacity stage manages (the Python helper kit_environments.dns_record_names derives the same list).
     dns_names = concat(["${id}.${try(env.dns_suffix, local.config.dns.dns_suffix)}", "*.${id}.${try(env.dns_suffix, local.config.dns.dns_suffix)}"],
     env.profile == "rdi-reference" ? ["iam-observ.${id}.${try(env.dns_suffix, local.config.dns.dns_suffix)}", "rancher.${id}.${try(env.dns_suffix, local.config.dns.dns_suffix)}"] : [])

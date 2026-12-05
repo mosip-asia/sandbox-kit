@@ -5,6 +5,12 @@ import sys
 import unittest
 KIT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(KIT / 'scripts/operations'))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts/implementation'))
+import kit_environments as ke
+
+REFERENCE = ke.reference()['id']
+DOMAIN = ke.reference()['domain']
+SELECTION_DOMAIN = ke.environment('hackathon-small')['domain']
 from pin_manifest_images import prepare_rancher_config
 
 class RancherConfigOwnership(unittest.TestCase):
@@ -33,7 +39,7 @@ class ScopedObservationRecovery(unittest.TestCase):
             {'mode': 'managed', 'address': prefix+'kubernetes_config_map_v1.rancher_system_values',
              'type': 'kubernetes_config_map_v1', 'change': {'actions': ['delete'], 'before': {'metadata': [
                  {'name': 'rancher-config', 'namespace': 'cattle-system', 'uid': 'actual-fixture-uid',
-                  'labels': {'created-by-sandbox-kit': 'true', 'sandbox-kit-environment': 'sandboxkit-sandbox-kit'}}]}}},
+                  'labels': {'created-by-sandbox-kit': 'true', 'sandbox-kit-environment': REFERENCE + '-sandbox-kit'}}]}}},
             *[{'mode': 'managed', 'address': prefix+'helm_release.'+name, 'type': 'helm_release',
                'change': {'actions': ['create']}} for name in ('rancher', 'keycloak')]]}
 

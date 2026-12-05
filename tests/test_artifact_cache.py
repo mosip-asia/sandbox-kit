@@ -201,7 +201,9 @@ class ReferenceExtrasTests(unittest.TestCase):
         root = Path(directory)
         (root / 'terraform/upstream').mkdir(parents=True)
         self.contents = {'https://x/rancher.tgz': b'rancher-chart', 'https://x/nginx.tgz': b'nginx-chart',
-                         'https://x/a.whl': b'wheel-a', 'https://x/b.whl': b'wheel-b'}
+                         'https://x/a.whl': b'wheel-a', 'https://x/b.whl': b'wheel-b', 'https://x/kubectl': b'kubectl-bytes'}
+        (root / ac.KUBECTL_RECORD).write_text(json.dumps({'name': 'kubectl', 'version': 'v1', 'url': 'https://x/kubectl',
+                                                          'sha256': sha(b'kubectl-bytes'), 'bytes': 13}))
         (root / ac.REFERENCE_RECORDS[0]).write_text(json.dumps({'charts': [
             {'name': 'rancher', 'version': '1', 'url': 'https://x/rancher.tgz', 'sha256': sha(b'rancher-chart'), 'bytes': 13},
             {'name': 'ingress-nginx', 'version': '2', 'url': 'https://x/nginx.tgz', 'sha256': sha(b'nginx-chart'), 'bytes': 11}]}))
@@ -225,13 +227,14 @@ class ReferenceExtrasTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = self.records(directory)
             first = ac.populate_reference_extras(self.client, BUCKET, ACCOUNT, KMS, ENV, fetch=lambda u: self.contents[u], root=root)
-            self.assertEqual((first['reference_stored'], first['reference_reused'], first['reference_entries']), (4, 0, 4))
+            self.assertEqual((first['reference_stored'], first['reference_reused'], first['reference_entries']), (5, 0, 5))
             again = ac.populate_reference_extras(self.client, BUCKET, ACCOUNT, KMS, ENV, fetch=lambda u: self.contents[u], root=root)
-            self.assertEqual((again['reference_stored'], again['reference_reused']), (0, 4))
+            self.assertEqual((again['reference_stored'], again['reference_reused']), (0, 5))
             out = Path(directory) / 'cache'
-            self.assertEqual(ac.materialize_reference_extras(self.client, BUCKET, ACCOUNT, ENV, out, root=root), 4)
+            self.assertEqual(ac.materialize_reference_extras(self.client, BUCKET, ACCOUNT, ENV, out, root=root), 5)
             self.assertEqual((out / (sha(b'wheel-a') + '.whl')).read_bytes(), b'wheel-a')
             self.assertEqual((out / (sha(b'rancher-chart') + '.tgz')).read_bytes(), b'rancher-chart')
+            self.assertEqual((out / (sha(b'kubectl-bytes') + '.bin')).read_bytes(), b'kubectl-bytes')
 
     def test_a_wrong_download_is_refused_before_anything_is_written(self):
         with tempfile.TemporaryDirectory() as directory:

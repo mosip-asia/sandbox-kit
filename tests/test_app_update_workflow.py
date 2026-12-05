@@ -22,6 +22,24 @@ class AppUpdateWorkflow(unittest.TestCase):
         self.assertIn('^(check|deploy|rollback|status)$', workflow)
         self.assertNotIn('  rehearse:', workflow)
 
+    def test_the_lifecycle_installs_the_application_before_publishing_and_never_replaces_it(self):
+        import workflow_graph
+        called = workflow_graph.load(ROOT / '.github/workflows/sandbox-kit-app-update.yml')
+        triggers = called.get('on', called.get('true'))
+        self.assertTrue({'operation', 'environment', 'chain_id', 'if_absent'} <= set(triggers['workflow_call']['inputs']))
+        self.assertNotIn('if_absent', triggers['workflow_dispatch']['inputs'])
+        jobs = workflow_graph.load(ROOT / '.github/workflows/sandbox-kit-orchestrator.yml')['jobs']
+        for install, publish in (('register_app', 'public_entry_publish'), ('op_register_app', 'op_public_entry_publish')):
+            self.assertEqual(jobs[install]['uses'], './.github/workflows/sandbox-kit-app-update.yml')
+            self.assertIs(jobs[install]['with']['if_absent'], True)
+            self.assertNotIn('image_digest', jobs[install]['with'])
+            self.assertIn(install, jobs[publish]['needs'])
+            self.assertIn("needs.%s.result == 'success'" % install, jobs[publish]['if'])
+        self.assertIn("inputs.profile == 'rdi-reference'", jobs['register_app']['if'])
+        for name, job in jobs.items():
+            if name.startswith('teardown_'):
+                self.assertNotIn('register_app', job['needs'])
+
     def test_summary_exposes_only_a_fixed_result_even_with_untrusted_response_fields(self):
         workflow = (ROOT / '.github/workflows/sandbox-kit-app-update.yml').read_text()
         snippet = workflow.split("          RESULT_FILE=", 1)[1].split("          PYCODE", 1)[0]
@@ -73,6 +91,11 @@ class AppUpdateWorkflow(unittest.TestCase):
         with self.assertRaises(app.Refused):
             app.image_digest(manifest, 'latest')
         self.assertEqual(app.image_digest(manifest, 'sha256:' + 'a' * 64), 'sha256:' + 'a' * 64)
+
+    def test_the_runner_reaches_the_application_names_privately_while_published(self):
+        text = (Path(__file__).resolve().parents[1] / '.github/workflows/sandbox-kit-app-update.yml').read_text()
+        connect, pin, run = (text.index(name) for name in ('Connect the private cluster network', '--mode hosts', 'Run the application operation'))
+        self.assertTrue(connect < pin < run)
 
 if __name__ == '__main__':
     unittest.main()

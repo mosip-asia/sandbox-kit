@@ -19,7 +19,8 @@ import sys
 
 KIT = Path(__file__).resolve().parents[2]
 OPS = KIT/'scripts/operations'
-FINAL_ACTIONS = ('deploy', 'reapply', 'recover', 'verify', 'inspect', 'prepare-esignet', 'fresh')
+sys.path.insert(0, str(KIT/'scripts/implementation'))
+FINAL_ACTIONS = ('deploy', 'reapply', 'recover', 'verify', 'inspect', 'prepare-esignet', 'fresh', 'smoke-public-entry', 'cleanup-public-entry', 'publish-public-entry', 'unpublish-public-entry', 'destroy-public-entry', 'remove-public-entry')
 AUTHORIZATION = re.compile(r'user-[0-9]{4}-[0-9]{2}-[0-9]{2}-[a-z0-9-]{1,60}')
 
 # Fresh eSignet deployment: earlier reviews whose live contracts each phase reuses.
@@ -149,7 +150,8 @@ class Chain:
         self.restore(sha, tools=False)
         self.call('step%02d-%s' % (step, action), self.guarded([sys.executable, str(OPS/'review_preparation.py'), '--action', action,
                   '--bundle', str(self.bundle), '--review-sha256', sha, '--recipe', recipe, '--candidate', str(candidate),
-                  '--work', str(work), '--environment', self.environment]))
+                  '--work', str(work), '--environment', self.environment,
+                  *(['--chain-id', self.a.chain_id] if recipe.startswith('public-entry-publish') else [])]))
         result = json.loads((work/'review-result.json').read_text())
         shutil.rmtree(candidate, ignore_errors=True)
         self.results.append({'step': step, 'action': action, 'recipe': recipe, 'review_sha256': result['review_sha256'],
@@ -157,7 +159,7 @@ class Chain:
                              'plan_sha256': result.get('plan_sha256')})
         return result['review_sha256']
 
-    def stage_step(self, step, action, sha, env=None, chain_stage=None):
+    def stage_step(self, step, action, sha, env=None, chain_stage=None, chain_attempt=1, review_stage=None):
         work = self.logs/('step%02d' % step)/'commands'
         review = self.restore(sha)
         python = os.environ.get('KIT_PYTHON', sys.executable)
@@ -170,7 +172,8 @@ class Chain:
                 else:
                     self.call('retain-plan-'+chain_stage, [sys.executable, str(OPS/'chain_plan_evidence.py'),
                               '--environment', self.environment, '--chain-id', self.a.chain_id,
-                              '--stage', chain_stage, '--review-stage', 'mosip', '--attempt', '1', '--work', str(work)])
+                              '--stage', chain_stage, '--review-stage', review_stage or chain_stage,
+                              '--attempt', str(chain_attempt), '--work', str(work)])
         finally:
             if work.exists():
                 run_id = self.keep(step, work)
@@ -250,6 +253,222 @@ class Chain:
             return 'user-'+date+'-chain-'+self.a.chain_id.removeprefix('chain-')
         return ''
 
+    def gate_smoke(self, action, review_sha, plan_sha, issued_at, attempt):
+        stage = 'public-entry'
+        if self.mutation_gate:
+            return self.mutation_gate(stage, action, review_sha, plan_sha, issued_at)
+        self.call('gate-'+stage+'-'+action+'-'+str(attempt), [sys.executable, str(OPS/'chain_gate.py'),
+                  '--environment', self.environment, '--chain-id', self.a.chain_id, '--stage', stage,
+                  '--action', action, '--review-sha256', review_sha, '--plan-sha256', plan_sha,
+                  '--review-issued-at', issued_at])
+
+    def mark_smoke(self, status, attempt):
+        if self.marker:
+            return self.marker('public-entry', attempt, status)
+        self.call('mark-public-entry-'+str(attempt)+'-'+status, [sys.executable, str(OPS/'chain_mark.py'),
+                  '--environment', self.environment, '--chain-id', self.a.chain_id, '--stage', 'public-entry',
+                  '--attempt', str(attempt), '--status', status])
+
+    def cleanup_smoke(self, create_review_sha, *, first_step=6, attempt=2):
+        """Plan, approve, gate and verify cleanup as a distinct attempt."""
+        sha = self.review_step(first_step, 'prepare-review', create_review_sha, 'public-entry-smoke-cleanup')
+        plan_step = first_step + 1
+        self.stage_step(plan_step, 'plan', sha, chain_stage='public-entry', chain_attempt=attempt, review_stage='capacity')
+        plan_run = self.results[-1]['outputs_run_id']
+        sha = self.review_step(first_step + 2, 'prepare-review', sha, 'stage-execution:'+plan_run)
+        sha = self.review_step(first_step + 3, 'approve-review', sha, self.authorization)
+        plan_sha = self.results[-1].get('plan_sha256')
+        if not plan_sha:
+            raise ValueError('Reviewed smoke-cleanup plan digest is missing')
+        issued_at = datetime.datetime.now(datetime.timezone.utc).isoformat(timespec='seconds').replace('+00:00', 'Z')
+        self.gate_smoke('cleanup', sha, plan_sha, issued_at, attempt)
+        try:
+            self.mark_smoke('applying', attempt)
+            self.stage_step(first_step + 4, 'cleanup', sha)
+        except Exception:
+            try:
+                self.mark_smoke('failed', attempt)
+            except Exception:
+                pass
+            raise RuntimeError('Reviewed smoke cleanup did not complete; the public-entry inventory may need a fresh reviewed cleanup') from None
+        try:
+            self.mark_smoke('applied', attempt)
+            self.mark_smoke('verified', attempt)
+        except Exception:
+            raise RuntimeError('Smoke cleanup ran, but its final status checkpoint failed') from None
+
+    def smoke_public_entry(self):
+        """Create, verify and clean the short-lived restricted listener in one guarded hosted chain."""
+        if (not self.a.chain_id or not self.authorization or self.a.recipe != 'public-entry-smoke' or
+                os.environ.get('KIT_PUBLIC_ENTRY_SMOKE_SOURCE_CIDR', '') == ''):
+            raise ValueError('Smoke requires a chain, explicit user authorization, source /32 and public-entry-smoke recipe')
+        try:
+            # Create: the recipe derives an exact /32-only plan from the ordinary capacity review.
+            sha = self.review_step(1, 'prepare-review', self.a.review, 'public-entry-smoke-create')
+            self.stage_step(2, 'plan', sha, chain_stage='public-entry', chain_attempt=1, review_stage='capacity')
+            plan_run = self.results[-1]['outputs_run_id']
+            sha = self.review_step(3, 'prepare-review', sha, 'stage-execution:'+plan_run)
+            sha = self.review_step(4, 'approve-review', sha, self.authorization)
+            plan_sha = self.results[-1].get('plan_sha256')
+            if not plan_sha:
+                raise ValueError('Reviewed smoke-create plan digest is missing')
+            issued_at = datetime.datetime.now(datetime.timezone.utc).isoformat(timespec='seconds').replace('+00:00', 'Z')
+            self.gate_smoke('deploy', sha, plan_sha, issued_at, 1)
+            create_review_sha = sha
+            create_failure = False
+            try:
+                self.mark_smoke('applying', 1)
+                self.stage_step(5, 'deploy', sha)
+                self.mark_smoke('applied', 1)
+                self.mark_smoke('verified', 1)
+            except Exception:
+                create_failure = True
+                try:
+                    self.mark_smoke('failed', 1)
+                except Exception:
+                    pass
+            finally:
+                # Cleanup is a separate exact Terraform plan and approval. Always attempt
+                # it after the create authorization has been issued, even if status writes fail.
+                try:
+                    self.cleanup_smoke(create_review_sha)
+                except Exception:
+                    raise RuntimeError('Smoke cleanup failed after the create attempt; use a fresh reviewed cleanup before continuing') from None
+            if create_failure:
+                raise RuntimeError('Smoke create or its status checkpoint failed; the reviewed cleanup attempt completed') from None
+        except Exception:
+            raise
+        return self.results
+
+    def next_public_entry_attempt(self):
+        """The attempt number the chain state gives the next public-entry plan: one more than the attempts recorded so far.
+        Read from the state each time, because a failed phase may or may not have recorded its attempt."""
+        import chain_authorization_dispatch as dispatch
+        from chain_state_store import ChainStateStore, ended
+        import kit_environments as ke
+        store = dispatch.authorization_store(self.environment, ke.load())
+        state = ChainStateStore(store.client, store.bucket, store.account_id, store.kms_key_arn, self.environment, self.a.chain_id,
+                                storage_protection_verifier=store.storage_protection_verifier).read()[0]
+        attempts = state['stages'].get('public-entry', [])
+        if attempts and attempts[-1][-1] not in ended('public-entry'):
+            raise ValueError('The previous public-entry attempt has not ended')
+        return len(attempts) + 1
+
+    def public_entry_phase(self, first_step, base_sha, recipe, action, attempt, preflight=False):
+        """One reviewed production public-entry phase as its own attempt: review, plan, execution review, approval, gate,
+        an optional read-only live preflight, then the apply. Returns the approved review and the next free step."""
+        sha = self.review_step(first_step, 'prepare-review', base_sha, recipe)
+        try:
+            self.stage_step(first_step + 1, 'plan', sha, chain_stage='public-entry', chain_attempt=attempt, review_stage='capacity')
+        except Exception:
+            # Evidence retention may have recorded the plan before a later output upload failed. Close that attempt if present.
+            try:
+                self.mark_smoke('failed', attempt)
+            except Exception:
+                pass
+            raise
+        plan_run = self.results[-1]['outputs_run_id']
+        try:
+            sha = self.review_step(first_step + 2, 'prepare-review', sha, 'stage-execution:' + plan_run)
+            sha = self.review_step(first_step + 3, 'approve-review', sha, self.authorization)
+            if recipe.startswith('public-entry-publish:'):
+                self.public_entry_publish_review = sha
+            plan_sha = self.results[-1].get('plan_sha256')
+            if not plan_sha:
+                raise ValueError('Reviewed public-entry plan digest is missing')
+            issued_at = datetime.datetime.now(datetime.timezone.utc).isoformat(timespec='seconds').replace('+00:00', 'Z')
+            step = first_step + 4
+            if preflight:
+                self.stage_step(step, 'verify', sha)
+                step += 1
+            self.gate_smoke(action, sha, plan_sha, issued_at, attempt)
+            self.mark_smoke('applying', attempt)
+            self.public_entry_applying = True
+            if recipe.startswith('public-entry-publish:'):
+                self.public_entry_publication_started = True
+            self.stage_step(step, action, sha)
+            self.mark_smoke('applied', attempt)
+            if not recipe.startswith('public-entry-publish:'):
+                self.mark_smoke('verified', attempt)
+        except Exception:
+            try:
+                self.mark_smoke('failed', attempt)
+            except Exception:
+                pass
+            raise RuntimeError('Public-entry ' + recipe + ' did not complete') from None
+        return sha, step + 1
+
+    def unpublish_public_entry(self, approved_sha=None, *, first_step=1, attempt=None):
+        """Remove public DNS and ingress as a distinct reviewed attempt. Needs the approved publish review."""
+        self.public_entry_phase(first_step, approved_sha or self.a.review, 'public-entry-unpublish', 'cleanup',
+                                attempt or self.next_public_entry_attempt())
+        return self.results
+
+    def destroy_public_entry(self, *, first_step=1, attempt=None):
+        """Remove the whole production entry (prepared, published, partly applied or absent) as one reviewed attempt. It starts from
+        the deployment's ordinary capacity review, so it does not depend on which phase last succeeded."""
+        self.public_entry_phase(first_step, self.a.review, 'public-entry-destroy:' + self.a.run_id, 'cleanup',
+                                attempt or self.next_public_entry_attempt())
+        return self.results
+
+    def remove_public_entry(self):
+        """Close a published entry first, then remove its remaining owners under a separate review."""
+        import kit_environments as ke
+        import public_entry_status
+        config = ke.load()
+        domain = ke.environment(self.environment, config)['domain']
+        balancer, records, ingress, orphans = public_entry_status.read(self.environment, domain, config['dns']['hosted_zone_id'], config['aws']['region'])
+        state, _ = public_entry_status.classify(balancer, records, domain, ingress, orphans)
+        if state == 'unknown':
+            raise ValueError('Public-entry state could not be established')
+        if state in ('published', 'partial'):
+            try:
+                self.public_entry_phase(1, self.a.review, 'public-entry-close:' + self.a.run_id, 'cleanup', self.next_public_entry_attempt())
+            except Exception:
+                if state == 'published':
+                    raise
+                # A partial publication may not match the exact close plan; the independent destroy guard validates each remaining owner.
+                pass
+        self.destroy_public_entry(first_step=10)
+        return self.results
+
+    def publish_public_entry(self):
+        """Prepare the closed entry, then publish it, as two reviewed attempts. If an apply was started and anything then
+        fails, always attempt the reviewed removal of the whole entry before reporting the failure, so no public DNS, ingress or
+        load balancer is left. The deployment itself is never touched."""
+        if not self.a.chain_id or not self.authorization:
+            raise ValueError('Publication requires a chain and explicit user authorization')
+        self.public_entry_applying = False
+        self.public_entry_publication_started = False
+        self.public_entry_publish_review = None
+        approved = self.a.review
+        try:
+            approved, step = self.public_entry_phase(1, self.a.review, 'public-entry-prepare:' + self.a.run_id, 'deploy',
+                                                     self.next_public_entry_attempt())
+            publish_attempt = self.next_public_entry_attempt()
+            approved, step = self.public_entry_phase(step, approved, 'public-entry-publish:' + self.a.run_id, 'deploy',
+                                                     publish_attempt, preflight=True)
+            import kit_environments as ke
+            import public_entry_probe
+            result = public_entry_probe.verify_after_publication(ke.environment(self.environment, ke.load())['domain'])
+            self.results.append({'step': step, 'action': 'public-route-probe', **result})
+            self.mark_smoke('verified', publish_attempt)
+        except Exception:
+            if self.public_entry_applying:
+                if self.public_entry_publication_started:
+                    try:
+                        self.unpublish_public_entry(self.public_entry_publish_review, first_step=30)
+                    except Exception:
+                        # A partially applied publish may not admit an unpublish plan. Still attempt removal from the ordinary review.
+                        pass
+                try:
+                    self.destroy_public_entry(first_step=40)
+                except Exception:
+                    raise RuntimeError('Publication failed and the reviewed entry removal failed; run destroy-public-entry before continuing') from None
+                raise RuntimeError('Publication failed; the reviewed entry removal completed') from None
+            raise
+        return self.results
+
     def fresh(self):
         """Run the reviewed eSignet phases, including compile handoffs, in order."""
         found = FRESH.fullmatch(self.a.recipe)
@@ -321,6 +540,43 @@ class Chain:
     def execute(self):
         a = self.a
         self.authorization = self.approval_id()
+        if a.final == 'smoke-public-entry':
+            return self.smoke_public_entry()
+        if a.final == 'publish-public-entry':
+            return self.publish_public_entry()
+        if a.final == 'destroy-public-entry':
+            if not a.chain_id or not self.authorization or a.recipe != 'public-entry-destroy':
+                raise ValueError('Entry removal requires an existing chain and explicit authorization')
+            return self.destroy_public_entry()
+        if a.final == 'remove-public-entry':
+            if not a.chain_id or not self.authorization or a.recipe != 'public-entry-remove':
+                raise ValueError('Entry removal requires an existing chain and explicit authorization')
+            return self.remove_public_entry()
+        if a.final == 'unpublish-public-entry':
+            if not a.chain_id or not self.authorization or a.recipe != 'public-entry-unpublish':
+                raise ValueError('Unpublish requires an existing chain and explicit authorization')
+            return self.unpublish_public_entry()
+        if a.final == 'cleanup-public-entry':
+            if not a.chain_id or not self.authorization or a.recipe != 'public-entry-smoke-cleanup':
+                raise ValueError('Smoke recovery requires an existing chain and explicit cleanup authorization')
+            import chain_authorization_dispatch as dispatch
+            from chain_state_store import ChainStateStore, ended
+            import kit_environments as ke
+            store = dispatch.authorization_store(self.environment, ke.load())
+            record, _, _ = store.read(a.chain_id)
+            if record.get('stages') != {'public-entry': ['cleanup', 'deploy', 'plan']}:
+                raise ValueError('Recovery requires a smoke-only chain')
+            state, _, _ = ChainStateStore(
+                store.client, store.bucket, store.account_id, store.kms_key_arn,
+                self.environment, a.chain_id,
+                storage_protection_verifier=store.storage_protection_verifier).read()
+            attempts = state['stages'].get('public-entry', [])
+            if (not attempts or attempts[-1][-1] not in ended('public-entry') or
+                    not any('applying' in history for history in attempts)):
+                raise ValueError('Recovery requires a finished smoke apply attempt')
+            self.cleanup_smoke(a.review, first_step=1, attempt=len(attempts) + 1)
+            return self.results
+
         if (a.final not in FINAL_ACTIONS or
                 (a.final != 'prepare-esignet' and not self.authorization) or
                 (a.final == 'fresh' and not a.chain_id)):
@@ -355,6 +611,13 @@ def main():
     finally:
         summary = json.dumps({'chain': chain.results, 'next': getattr(chain, 'handoff', None)})
         (chain.logs/'chain.json').write_text(summary)
+        if a.final in ('publish-public-entry', 'unpublish-public-entry', 'destroy-public-entry', 'remove-public-entry'):
+            try:
+                import public_entry_status
+                os.environ['KIT_ENVIRONMENT'] = a.environment
+                public_entry_status.main()
+            except Exception:
+                print('Public-entry status could not be established', flush=True)
         output = os.environ.get('GITHUB_OUTPUT')
         if output and getattr(chain, 'handoff', None):
             with open(output, 'a', encoding='utf-8') as stream:

@@ -10,6 +10,11 @@ import unittest
 
 KIT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(KIT / 'scripts/operations'))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts/implementation'))
+import kit_environments as ke
+
+REFERENCE = ke.reference()['id']
+DOMAIN = ke.reference()['domain']
 from reference_acceptance import assert_storage, assert_bootstrap_outcomes, assert_rancher_generated, assert_normal_reapply
 from reference_execution import PHASES, execute_reference, ReferenceExecutionAndDisposalError
 from reference_inputs import write_tfvars
@@ -89,7 +94,7 @@ class ReferenceAcceptance(unittest.TestCase):
     def test_rancher_generated_closure_and_identity(self):
         expected = {'fleet': {'version': '103.1.2', 'images': ['fleet@sha256:' + 'a' * 64]}}
         releases = [{'name': 'fleet', **expected['fleet'], 'owner': 'rancher', 'ready': True, 'reconciled': True}]
-        identity = {'id': 'c-abcde', 'expected_id': 'c-abcde', 'name': 'sandboxkit', 'state': 'active'}
+        identity = {'id': 'c-abcde', 'expected_id': 'c-abcde', 'name': REFERENCE, 'state': 'active'}
         assert_rancher_generated(releases, expected, identity, 'c-abcde')
         bad = copy.deepcopy(releases); bad[0]['owner'] = 'terraform'
         with self.assertRaises(ValueError): assert_rancher_generated(bad, expected, identity, 'c-abcde')
@@ -107,7 +112,7 @@ class ReferenceAcceptance(unittest.TestCase):
         storage, expected_storage = self.fixture_storage()
         expected_generated = {'fleet': {'version': '103.1.2', 'images': ['fleet@sha256:' + 'a' * 64]}}
         generated = {'releases': [{'name': 'fleet', **expected_generated['fleet'], 'owner': 'rancher', 'ready': True, 'reconciled': True}],
-                     'cluster_identity': {'id': 'c-abcde', 'expected_id': 'c-abcde', 'name': 'sandboxkit', 'state': 'active'}}
+                     'cluster_identity': {'id': 'c-abcde', 'expected_id': 'c-abcde', 'name': REFERENCE, 'state': 'active'}}
         bootstrap = self.fixture_bootstrap()
         before = {'credential_fingerprints': {'db': 'a' * 64}, 'managed_state_sha256': 'b' * 64}
         after = {**before, 'destructive_initializations': []}
@@ -115,7 +120,7 @@ class ReferenceAcceptance(unittest.TestCase):
         directory = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, directory)
         tfvars = write_tfvars(Path(directory) / 'platform.tfvars.json',
-            {'configuration': {'environment_id': 'sandboxkit', 'profile': 'rdi-reference'}, 'reference': {}})
+            {'configuration': {'environment_id': REFERENCE, 'profile': 'rdi-reference'}, 'reference': {}})
         def step(name, value):
             def run(*_args): events.append(name); return value
             return run

@@ -10,12 +10,12 @@ import chain_state_store
 
 IDENTIFIER = re.compile(r'[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\Z')
 DIGEST = re.compile(r'[0-9a-f]{64}\Z')
-STAGES = frozenset(('capacity', 'hosts', 'observation', 'rancher', 'platform', 'mosip', 'environment', 'teardown',
+STAGES = frozenset(('capacity', 'public-entry', 'hosts', 'observation', 'rancher', 'platform', 'mosip', 'environment', 'teardown',
                     'pause', 'resume',
                     'esignet-integration', 'esignet-storage', 'esignet-database', 'esignet-iam',
                     'esignet-bootstrap', 'esignet-partner', 'esignet-services', 'esignet-copies',
                     'esignet-journey', 'vpn-journey', 'app'))
-ACTIONS = frozenset(('prepare-review', 'plan', 'deploy', 'reapply', 'recover', 'verify', 'inspect', 'pause', 'resume', 'destroy', 'journey', 'diagnostics', 'net-diagnostics', 'preflight', 'repair'))
+ACTIONS = frozenset(('prepare-review', 'plan', 'deploy', 'cleanup', 'reapply', 'recover', 'verify', 'inspect', 'pause', 'resume', 'destroy', 'journey', 'diagnostics', 'net-diagnostics', 'preflight', 'repair'))
 
 
 def _identifier(name, value):

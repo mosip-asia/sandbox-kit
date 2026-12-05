@@ -160,6 +160,8 @@ terraform -chdir=terraform/bootstrap apply -state="$P/bootstrap.tfstate" "$P/boo
 
 `OWNER/REPO` in a GitHub URL is a placeholder, not a literal repository name. For example, a fork might be `my-org/sandbox-kit`. If `gh api` returns 404, check the name, `gh auth status` and the authenticated account's access. In a fresh account the expected plan creates resources; investigate unexpected changes. The roles trust only your repository and its configured branch. Preserve `$P/bootstrap.tfstate` and its backups; the second pass uses the same state.
 
+**Public access:** if an environment sets `public_access` (see [Using your sandbox](USING-YOUR-SANDBOX.md#public-access-selection)), it must be the `rdi-reference` environment with `dns_records: true`. The input generator then adds the public-entry permissions to the bootstrap. If you add `public_access` after the bootstrap, generate the inputs again and re-apply it with the same state. These permissions include `route53:*` on all resources of the account, so use an account where that is acceptable.
+
 ### 3.2 Shared network and VPN gateway
 
 This creates the shared network, gateway and outbound access that the sandbox and workflows need to reach private hosts. The first shared-base apply uses the administrator session because the operator role does not have the permissions needed for this initial setup.
@@ -385,6 +387,8 @@ After deployment, **Actions > Sandbox Kit personal VPN access** asks for the dep
 
 | Operation | What it does |
 | --- | --- |
+| `publish-public-entry` | Publishes the selected public names for a running RDI deployment. |
+| `unpublish-public-entry` | Removes the public entry and keeps the deployment. |
 | `status` | Reads the deployment: held or released, stages, recorded workload and headless-browser checks, locks, stored certificate expiry, and next operations. Safe at any time. |
 | `deploy` | Builds, installs, verifies and runs the browser journey, then **keeps the environment running** (billed). A failure or a cancel before it is kept triggers teardown. If workload verification passes but the browser journey fails, deploy can retain the environment and reports the failed journey. A re-run of a deploy never tears down. |
 | `pause` | Stops the hosts and keeps the disks. Disks, NAT and the gateway are still billed. |
@@ -465,7 +469,7 @@ Not built yet: running the one-time setup (step 3) from a GitHub workflow, with 
 - **Cost.** A running sandbox bills EC2, disks and NAT per hour. Destroy when you finish.
 - **What the checks prove.** Workload verification checks presence and readiness; the browser journey signs in to Keycloak and, where the profile deploys the portals (`rdi-reference`, or the portals group on), loads the Admin and pre-registration pages. Neither proves MOSIP portal sign-in or a complete registration.
 - **Pinned versions.** Source and chart versions are pinned in `upstream-lock.json`. Do not change a pin without a compatibility review.
-- **Register-id updates.** The application-update workflow supports register-id on a retained, running RDI deployment. Run it when lifecycle and application operations are idle. App sessions and drafts use in-memory storage and can be lost on restart. Health checks cover service readiness; identity creation and face authentication need their own checks. Hackathon support is planned for a later validation.
+- **Register-id updates.** An RDI `deploy` installs the pinned register-id image when it is absent. The application-update workflow checks, updates and rolls back the application (a blank digest means the pinned image), also while the public entry is published. It supports register-id on a retained, running RDI deployment. Run it when lifecycle and application operations are idle. App sessions and drafts use in-memory storage and can be lost on restart. Health checks cover service readiness; identity creation and face authentication need their own checks. Hackathon support is planned for a later validation.
 - **Never commit** secrets, Terraform state, keys, kubeconfigs or VPN files.
 
 ## Local offline tests

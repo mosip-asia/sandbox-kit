@@ -14,12 +14,12 @@ class AuthorizationError(ValueError):
     pass
 
 
-STAGES = frozenset({'capacity', 'hosts', 'observation', 'rancher', 'platform', 'mosip',
+STAGES = frozenset({'capacity', 'public-entry', 'hosts', 'observation', 'rancher', 'platform', 'mosip',
                     'verify', 'pause', 'resume', 'teardown', 'audit',
                     'esignet-integration', 'esignet-storage', 'esignet-database', 'esignet-iam',
                     'esignet-bootstrap', 'esignet-partner', 'esignet-services', 'esignet-copies',
                     'esignet-journey', 'vpn-journey'})
-ACTIONS = frozenset({'plan', 'deploy', 'recover', 'inspect', 'verify', 'pause', 'resume',
+ACTIONS = frozenset({'plan', 'deploy', 'cleanup', 'recover', 'inspect', 'verify', 'pause', 'resume',
                      'teardown', 'delete-data', 'interrupted-resume-test', 'audit', 'journey'})
 TOKEN = re.compile(r'[A-Za-z0-9][A-Za-z0-9._-]{0,127}\Z')
 SHA256 = re.compile(r'[0-9a-f]{64}\Z')

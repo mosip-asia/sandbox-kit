@@ -5,6 +5,14 @@ run-name: Application update | ${{ inputs.operation }} | ${{ inputs.environment 
 # The operator supplies an immutable image digest from the pinned image repository.
 # It does not redeploy the MOSIP infrastructure.
 'on':
+  # The orchestrator calls this to install the pinned image; people dispatch it for every other change.
+  workflow_call:
+    inputs:
+      operation: { required: true, type: string }
+      environment: { required: true, type: string }
+      chain_id: { required: true, type: string }
+      image_digest: { required: false, type: string, default: '' }
+      if_absent: { required: false, type: boolean, default: false }
   workflow_dispatch:
     inputs:
       operation:
@@ -25,6 +33,10 @@ run-name: Application update | ${{ inputs.operation }} | ${{ inputs.environment 
         description: Current chain ID from lifecycle status.
         required: true
         type: string
+      register_listener_smoke:
+        description: Probe register health through a temporary VPN runner listener (status only).
+        type: boolean
+        default: false
       image_digest:
         description: Optional image digest; leave blank for the pinned image.
         required: false
@@ -61,7 +73,9 @@ jobs:
       ENVIRONMENT: ${{ inputs.environment }}
       CHAIN_ID: ${{ inputs.chain_id }}
       OPERATION: ${{ inputs.operation }}
+      REGISTER_LISTENER_SMOKE: ${{ inputs.register_listener_smoke }}
       IMAGE_DIGEST: ${{ inputs.image_digest }}
+      IF_ABSENT: ${{ inputs.if_absent }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -87,6 +101,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          python3 -m pip install --quiet 'boto3==1.35.99'
           sudo apt-get update -qq > /dev/null 2>&1
           sudo apt-get install -y wireguard-tools > /dev/null 2>&1
           mkdir -p "$RUNNER_TEMP/application" "$RUNNER_TEMP/helm"
@@ -107,6 +122,17 @@ jobs:
           umask 077
           printf '%s\n' "$KIT_WIREGUARD_CONFIG" > "$RUNNER_TEMP/kit-reference.conf"
           sudo wg-quick up "$RUNNER_TEMP/kit-reference.conf" > "$RUNNER_TEMP/application/network.log" 2>&1
+      # While the entry is published, public DNS sends these names to a listener that blocks the admin sign-in this tool needs.
+      - name: Configure the reviewed private application names
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          SELECTED=$(python3 -c "import os, sys; sys.path.insert(0, 'scripts/implementation'); import kit_environments as ke; print('yes' if ke.environment(os.environ['ENVIRONMENT'], ke.load())['public_applications'] else 'no')")
+          if [[ "$SELECTED" == yes ]]; then
+            python3 scripts/operations/public_entry_private_probe.py --environment "$ENVIRONMENT" --chain-id "$CHAIN_ID" --mode hosts > "$RUNNER_TEMP/application/hosts"
+            sudo sh -c 'printf "\n" >> /etc/hosts; cat "$1" >> /etc/hosts' sh "$RUNNER_TEMP/application/hosts"
+          fi
       # The environment guard keeps a destroy, pause or verification from running beside a change. Reads (check and status) take no guard.
       - name: Run the application operation
         shell: bash
@@ -115,6 +141,12 @@ jobs:
           umask 077
           COMMAND=(python3 scripts/diagnostics/app_register_id.py --operation "$OPERATION" --environment "$ENVIRONMENT" --chain-id "$CHAIN_ID" --image-digest "$IMAGE_DIGEST"
             --helm "$RUNNER_TEMP/helm/linux-amd64/helm" --kubectl "$RUNNER_TEMP/helm/kubectl" --work "$RUNNER_TEMP/application/work")
+          if [[ "$REGISTER_LISTENER_SMOKE" == true && "$OPERATION" == status ]]; then
+            COMMAND+=(--register-listener-smoke)
+          fi
+          if [[ "$IF_ABSENT" == true ]]; then
+            COMMAND+=(--if-absent)
+          fi
           code=0
           if [[ "$OPERATION" =~ ^(check|status)$ ]]; then
             "${COMMAND[@]}" > "$RUNNER_TEMP/application/result.json" || code=$?
@@ -125,9 +157,13 @@ jobs:
           # Application response fields and cluster object metadata are untrusted. Do not
           # copy them to a public Actions log or summary, even on failure.
           RESULT_FILE="$RUNNER_TEMP/application/result.json" python3 - <<'PYCODE'
-          import json, os
-          allowed = {'ready', 'deployed', 'rolled_back', 'reported', 'failed',
+          import json, os, re
+          allowed = {'ready', 'deployed', 'already_installed', 'rolled_back', 'reported', 'failed',
                      'applied_but_not_healthy', 'rolled_back_but_not_healthy'}
+          result = None
+          register_status = None
+          listener_verified = False
+          failure = []
           try:
               with open(os.environ['RESULT_FILE'], encoding='utf-8') as stream:
                   text = stream.read()
@@ -141,13 +177,35 @@ jobs:
                           continue
                       if isinstance(parsed, dict) and 'result' in parsed:
                           result = parsed['result']
+                          # Phase and reason are the tool's fixed labels. Anything else stays out of the log.
+                          for key in ('phase', 'reason'):
+                              value = parsed.get(key)
+                              if isinstance(value, str) and re.fullmatch(r'[A-Za-z0-9_]{1,80}', value):
+                                  failure.append(key + '=' + value)
+                          if result == 'reported' and parsed.get('installed') is False:
+                              register_status = 'Register-id is absent.'
+                          elif result == 'reported' and parsed.get('installed') is True:
+                              probes = parsed.get('probes')
+                              ready = isinstance(probes, dict) and all(
+                                  isinstance(probes.get(path), dict) and probes[path].get('http') == 200
+                                  for path in ('/health', '/ready')
+                              )
+                              register_status = ('Register-id is installed. VPN health and readiness returned HTTP 200.'
+                                                 if ready else 'Register-id is installed. VPN health or readiness failed.')
+                          listener_verified = parsed.get('register_listener_verified') is True
                           break
           except OSError:
               result = None
           result = result if isinstance(result, str) and result in allowed else 'unavailable'
           print('Application update result: ' + result)
+          if failure:
+              print('Application update failure: ' + ' '.join(failure))
           with open(os.environ['GITHUB_STEP_SUMMARY'], 'a', encoding='utf-8') as summary:
               summary.write('## Application update\n\nResult: **' + result + '**.\n')
+              if register_status:
+                  summary.write('\n' + register_status + '\n')
+              if listener_verified:
+                  summary.write('\nRegister loopback TLS, health, readiness and route restrictions passed. The listener was removed.\n')
           PYCODE
           exit "$code"
       - name: Disconnect and remove temporary secrets

@@ -29,7 +29,7 @@ import vpn_gateway_peers as gateway_program
 import workflow_graph
 
 CONFIG = ke.load()
-RDI, HACKATHON = 'sandboxkit', 'hackathon-small'
+RDI, HACKATHON = ke.reference_identity(CONFIG)['id'], 'hackathon-small'
 NOW = dt.datetime(2026, 12, 1, 12, 0, tzinfo=dt.timezone.utc)
 
 
@@ -215,10 +215,24 @@ class Case(unittest.TestCase):
 class Registration(Case):
     def test_each_profile_reaches_exactly_its_web_hosts_on_https(self):
         self.assertEqual(vpn_access.web_host_names(HACKATHON, CONFIG), ['hackathon-small-main-support-1'])
-        self.assertEqual(vpn_access.web_host_names(RDI, CONFIG), ['sandboxkit-main-support-1', 'sandboxkit-observ-support-1'])
+        self.assertEqual(vpn_access.web_host_names(RDI, CONFIG), [RDI + '-main-support-1', RDI + '-observ-support-1'])
         for number, environment in enumerate((HACKATHON, RDI), 100):
             answer, endpoint = self.request(environment=environment, person='p%d' % number, public_key=key(number))
             self.assertEqual((sorted(answer['destinations']), answer['ports'], endpoint), (sorted(self.web(environment)), [443], '203.0.113.7'))
+            summary = vpn_access.summary(answer, environment, CONFIG, endpoint)
+            if CONFIG['environments'][environment].get('public_access', {}).get('applications'):
+                support = self.cloud.address(environment + '-main-support-1')
+                domain = ke.environment(environment, CONFIG)['domain']
+                self.assertIn(f'{support} register.{domain} iam.{domain}', summary)
+                self.assertIn('device hosts file', summary)
+                self.assertIn('does not route DNS queries to a VPC resolver', summary)
+                self.assertIn('Without these entries', summary)
+                self.assertIn('public listener when published', summary)
+                self.assertNotIn('VPN DNS override', summary)
+                for destination in answer['destinations']:
+                    self.assertEqual(self.gateway.reaches(key(number), destination, 53), False)
+            else:
+                self.assertNotIn('VPN DNS override', summary)
             every = [r['PrivateIpAddress'] for r in self.cloud.rows]
             for host in every:
                 for port in (22, 80, 443, 5433, 6443, 9345):
@@ -455,7 +469,7 @@ class Failures(Case):
         self.assertEqual(self.gateway.registry()['peers'], [])
 
     def test_an_environment_that_is_not_fully_there_gives_no_access(self):
-        observation = 'sandboxkit-observ-support-1'
+        observation = RDI + '-observ-support-1'
         self.cloud.rows = [r for r in self.cloud.rows if {t['Key']: t['Value'] for t in r['Tags']}['Name'] != observation]
         self.refused('environment_not_deployed', environment=RDI)
         self.cloud.rows = [r for r in self.cloud.rows if r['InstanceId'] == 'i-gateway']

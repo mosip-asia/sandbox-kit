@@ -9,6 +9,10 @@ import unittest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts/operations'))
 import review_preparation as rp
 import selection_template as st
+import kit_environments as ke
+
+REFERENCE = ke.reference()['id']
+SELECTION_DOMAIN = ke.environment('hackathon-small')['domain']
 
 NOW = datetime.datetime(2026, 11, 13, tzinfo=datetime.timezone.utc)
 FOUNDATION = {'vpc_id': 'vpc-1', 'private_subnet_id': 'subnet-1', 'availability_zone': 'ap-south-1a',
@@ -32,7 +36,7 @@ class SelectionTemplate(unittest.TestCase):
 
     def test_refuses_wrong_environment_reference_environment_and_secrets(self):
         with self.assertRaisesRegex(ValueError, 'different environment'):
-            st.template('hackathon-small', inputs('sandboxkit'), 'abc', NOW)
+            st.template('hackathon-small', inputs(REFERENCE), 'abc', NOW)
         with self.assertRaisesRegex(ValueError, 'public key only'):
             st.template('hackathon-small', inputs() + b' -----BEGIN OPENSSH PRIVATE KEY-----', 'abc', NOW)
         bad = dict(FOUNDATION, ssh_public_key='-----BEGIN')
@@ -74,7 +78,7 @@ class CapacityReapply(unittest.TestCase):
 
     def test_reapply_refuses_the_reference_environment_and_other_stages(self):
         with self.assertRaisesRegex(ValueError, 'selection environments'):
-            rp.capacity_reapply(st.template('sandboxkit', inputs('sandboxkit'), 'abc', NOW))
+            rp.capacity_reapply(st.template(REFERENCE, inputs(REFERENCE), 'abc', NOW))
         hosts = st.template('hackathon-small', inputs(), 'abc', NOW)
         hosts['stages'] = {'hosts': hosts['stages']['capacity']}
         with self.assertRaisesRegex(ValueError, 'capacity stage'):
@@ -95,7 +99,7 @@ class ReferenceTemplate(unittest.TestCase):
     """The rdi-reference capacity template has the shape of the retained reference capacity reviews."""
 
     def test_template_matches_the_retained_reference_shape(self):
-        review = st.template('sandboxkit', inputs('sandboxkit'), 'abc', NOW)
+        review = st.template(REFERENCE, inputs(REFERENCE), 'abc', NOW)
         stage = review['stages']['capacity']
         self.assertEqual(list(review['stages']), ['capacity'])
         self.assertEqual((stage['approved'], stage['capacity_apply_allowed'], stage['disposal'], stage['reapply']),
@@ -107,21 +111,21 @@ class ReferenceTemplate(unittest.TestCase):
 
     def test_reference_template_keeps_every_safety_check(self):
         with self.assertRaisesRegex(ValueError, 'different environment'):
-            st.template('sandboxkit', inputs('hackathon-small'), 'abc', NOW)
+            st.template(REFERENCE, inputs('hackathon-small'), 'abc', NOW)
         with self.assertRaisesRegex(ValueError, 'public key only'):
-            st.template('sandboxkit', inputs('sandboxkit') + b' aws_secret_access_key', 'abc', NOW)
+            st.template(REFERENCE, inputs(REFERENCE) + b' aws_secret_access_key', 'abc', NOW)
         with self.assertRaisesRegex(ValueError, 'exactly'):
-            st.template('sandboxkit', json.dumps({'configuration': {'environment_id': 'sandboxkit'}}).encode(), 'abc', NOW)
+            st.template(REFERENCE, json.dumps({'configuration': {'environment_id': REFERENCE}}).encode(), 'abc', NOW)
 
     def test_written_reference_bundle_rebinds_with_the_reference_sources(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             source = root/'machines.tfvars.json'
-            source.write_bytes(inputs('sandboxkit'))
-            sha = st.write('sandboxkit', source, root/'bundle', 'abc', NOW)
+            source.write_bytes(inputs(REFERENCE))
+            sha = st.write(REFERENCE, source, root/'bundle', 'abc', NOW)
             self.assertEqual(sha, rp.digest((root/'bundle/stage.json').read_bytes()))
             with self.assertRaises(FileExistsError):
-                st.write('sandboxkit', source, root/'bundle', 'abc', NOW)
+                st.write(REFERENCE, source, root/'bundle', 'abc', NOW)
             rebound = rp.stage_rebind(json.loads((root/'bundle/stage.json').read_bytes()))
             stage = rebound['stages']['capacity']
             paths = {r['path'] for r in stage['bound_files']}
@@ -133,7 +137,7 @@ class ReferenceTemplate(unittest.TestCase):
 
     def test_other_reference_stage_templates_still_refuse(self):
         with self.assertRaisesRegex(ValueError, 'reference environment'):
-            st.hosts_template('sandboxkit', revision='abc', now=NOW, **hosts_inputs())
+            st.hosts_template(REFERENCE, revision='abc', now=NOW, **hosts_inputs())
 
 
 HOSTS = ['hackathon-small.sandbox.fixture.invalid', 'api.hackathon-small.sandbox.fixture.invalid']
@@ -166,7 +170,7 @@ class SelectionHostsTemplate(unittest.TestCase):
             with self.subTest(message=message), self.assertRaisesRegex(ValueError, message):
                 st.hosts_template('hackathon-small', revision='abc', now=NOW, **hosts_inputs(**change))
         with self.assertRaisesRegex(ValueError, 'reference environment'):
-            st.hosts_template('sandboxkit', revision='abc', now=NOW, **hosts_inputs())
+            st.hosts_template(REFERENCE, revision='abc', now=NOW, **hosts_inputs())
 
     def test_hosts_template_goes_through_the_real_hosts_prepare(self):
         from tests.test_profile_cluster import inventory
@@ -307,7 +311,7 @@ class SelectionMosipTemplate(unittest.TestCase):
         validate_conf_secrets(credentials['conf_secrets'], lock, CACHE)
         self.assertNotEqual(credentials['conf_secrets'], sc.generate_mosip('hackathon-small', contracts, 'minio-user', 'M' * 64)['conf_secrets'])
         with self.assertRaisesRegex(ValueError, 'reference environment'):
-            sc.generate_mosip('sandboxkit', contracts, 'u', 'p' * 40)
+            sc.generate_mosip(REFERENCE, contracts, 'u', 'p' * 40)
         inputs, charts, extended = st.compiled_mosip('hackathon-small', 'small', 'minio-user', 'M' * 64)
         self.assertIn('conf-secrets', inputs)
         self.assertEqual(len(charts), 29)     # hackathon-small as checked in: the OTP-state releases; the portals group is off (test_hackathon_portals covers it on)
@@ -410,7 +414,7 @@ class SelectionLifecycleTemplate(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'earlier resume review'):
                 rp.lifecycle_review(json.loads((root/'bundle/stage.json').read_bytes()), KIT, root/'bundle', 'new', 'resume')
         with self.assertRaisesRegex(ValueError, 'reference environment'):
-            st.lifecycle_template('sandboxkit', 'pause', [], 'abc', NOW)
+            st.lifecycle_template(REFERENCE, 'pause', [], 'abc', NOW)
 
 
 def subprocess_machines():

@@ -11,6 +11,10 @@ import unittest
 
 KIT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(KIT / 'scripts/operations'))
+sys.path.insert(0, str(KIT / 'scripts/implementation'))
+import kit_environments as ke
+
+DOMAIN = ke.environment('hackathon-small')['domain']
 from profile_transport import preflight, sha, source_hashes, verify_ec2, Transport
 from tests.test_profile_cluster import inventory
 

@@ -70,7 +70,8 @@ class ChainStartTests(unittest.TestCase):
             repository=self.config['github']['repository'],
             ref='refs/heads/' + self.config['github']['branch'], commit=SHA, run_id='555',
             config_bytes=path.read_bytes(), lock_digests=dispatch._lock_digests(KIT),
-            profile=registered['profile'], capabilities=dispatch._capabilities(self.env, self.config), now=NOW)
+            profile=registered['profile'], capabilities=dispatch._capabilities(self.env, self.config),
+            public_applications=registered['public_applications'], now=NOW)
         self.actions = {'repository': self.config['github']['repository'],
                         'ref': 'refs/heads/' + self.config['github']['branch'], 'sha': SHA,
                         'actor': 'operator', 'triggering_actor': 'operator'}

@@ -26,6 +26,7 @@ DIGEST = textwrap.dedent('''
     from build_mosip_inputs import compile_mosip, conf_secret_names
     from build_esignet_inputs import compile_esignet
     from build_kit_values import validate_configuration
+    from kit_environments import reference
     lock = json.loads((kit / 'upstream-lock.json').read_bytes())
     config = {'profile': 'rdi-reference', 'environment': 'sandboxkit', 'domain': 'sandboxkit.sandbox.fixture.invalid',
               'cluster_id': 'offline-fixture', 'workload_values': {}, 'offline_fixture': True}
