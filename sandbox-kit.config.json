@@ -20,7 +20,7 @@
   },
   "access": {
     "private_probe_ip": "10.0.1.4",
-    "personal_vpn_expiry_hours": 24
+    "personal_vpn_expiry_hours": 168
   },
   "network": {
     "availability_zones": [

@@ -21,7 +21,7 @@ For a shareable walkthrough, see [Connect to Sandbox Kit with WireGuard VPN](htt
 Do this after every new deployment. Registering your key does not configure your device: you add the settings yourself.
 
 1. In the WireGuard app, create a tunnel on your device (**Add Empty Tunnel** generates your keypair) or reuse the one you have. Copy its **public** key. Never share the private key.
-2. A repository operator runs the workflow **Sandbox Kit personal VPN access** with operation `add`, your environment ID, your name and device as lowercase labels (they appear in the run log), and your public key. The operator sets the access duration in `access.personal_vpn_expiry_hours` in `sandbox-kit.config.json` (1 to 168 hours).
+2. A repository operator runs the workflow **Sandbox Kit personal VPN access** with operation `add`, your environment ID, your name and device as lowercase labels (they appear in the run log), and your public key. The operator sets the access duration in `access.personal_vpn_expiry_hours` in `sandbox-kit.config.json` (1 to 168 hours; see [VPN access duration](SETUP-FROM-SCRATCH.md#vpn-access-duration)).
 3. Open the run summary. It shows your settings and when they expire.
 4. In WireGuard, deactivate the tunnel and choose **Edit**. Keep your `PrivateKey` line, add the `Address` and `MTU` lines under it, add the whole `[Peer]` section, then save:
 

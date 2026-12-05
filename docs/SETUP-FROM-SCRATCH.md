@@ -90,6 +90,12 @@ The examples below show one configuration. Obtain the values for your own accoun
 | `environments` | Choose a deployment name, profile, size and options for each environment you will run. Remove entries you will not use: they count against the quota. Names use lowercase letters, digits and hyphens, at least 2 characters; in `ap-south-1`, use at most 29 so the protected-store bucket name fits. At most one entry has the `rdi-reference` profile. | `sandboxkit`: `rdi-reference`, `full`; `hackathon-small`: `hackathon`, `small` |
 | `network`, `shared_base` | Compare the configured VPC CIDR with existing VPCs in the AWS VPC console, and compare VPC and VPN CIDRs with local networks and VPN routes; ask your network administrator if needed. Change ranges that clash. The shared base defines the gateway and its size. | VPC `10.0.0.0/16`, VPN `10.200.0.0/24`, shared-base ID `sandboxkit`; check for clashes before use. |
 
+### VPN access duration
+
+`access.personal_vpn_expiry_hours` sets how long a personal VPN registration lasts. **The maximum is 168 hours (one week)**; the minimum is 1. A larger value is refused by the config check, and a longer limit needs a code change.
+
+To change it, edit the value in `sandbox-kit.config.json`, then commit and push to the configured branch. The workflow has no duration field of its own. The new value applies to registrations made with `add` or `replace` afterwards; existing ones keep their expiry. A longer duration also means a lost or shared device keeps access for longer unless it is revoked.
+
 The `rdi-reference` profile states its off settings: `"esignet": {"captcha": false}`, `"optional_groups": {"esignet": false}` and `"mosip_captcha": false`.
 
 Check the file now. After the shared gateway is created in section 3.2, you will update its address and commit the completed config:
