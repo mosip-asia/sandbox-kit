@@ -428,6 +428,10 @@ class PreflightTests(unittest.TestCase):
                     {'Key': 'KitRole', 'Value': 'wireguard'}]}]}]}
             if args[:2] == ('route53', 'get-hosted-zone'):
                 return {'HostedZone': {'Id': '/hostedzone/' + config['dns']['hosted_zone_id']}}
+            if args[:2] == ('elbv2', 'describe-load-balancers'):
+                raise preflight.AwsReadFailed('LoadBalancerNotFound')
+            if args[:2] == ('elbv2', 'describe-target-groups'):
+                raise preflight.AwsReadFailed('TargetGroupNotFound')
             raise AssertionError('unexpected call')
         from unittest.mock import patch
         with patch('artifact_cache.inspect', return_value={'present': 3, 'missing': 0, 'uncovered': ['os_packages'], 'unaccounted': []}), \
@@ -471,7 +475,7 @@ class PreflightTests(unittest.TestCase):
         self.assertEqual(result['checks']['caches']['status'], 'failed')
         self.assertEqual(result['checks']['caches']['code'], 'UncoveredOsPackages')
         self.assertFalse(result['passed'])
-        self.assertTrue(all(op in {'get-caller-identity', 'get-bucket-versioning', 'get-bucket-encryption', 'get-bucket-acl', 'get-bucket-location', 'get-public-access-block', 'get-bucket-policy', 'get-role-policy', 'list-role-policies', 'describe-key', 'get-key-rotation-status', 'get-key-policy', 'get-object', 'describe-vpcs', 'describe-subnets', 'get-hosted-zone', 'describe-instance-type-offerings', 'get-service-quota', 'describe-instances', 'describe-capacity-reservations', 'list-objects-v2', 'list-object-versions'} for _, op in calls))
+        self.assertTrue(all(op in {'get-caller-identity', 'get-bucket-versioning', 'get-bucket-encryption', 'get-bucket-acl', 'get-bucket-location', 'get-public-access-block', 'get-bucket-policy', 'get-role-policy', 'list-role-policies', 'describe-key', 'get-key-rotation-status', 'get-key-policy', 'get-object', 'describe-vpcs', 'describe-subnets', 'get-hosted-zone', 'describe-instance-type-offerings', 'get-service-quota', 'describe-instances', 'describe-capacity-reservations', 'list-objects-v2', 'list-object-versions', 'describe-load-balancers', 'describe-target-groups'} for _, op in calls))
         def wrong_role(*args, region):
             return {'Account': account, 'Arn': 'arn:aws:sts::%s:assumed-role/wrong/session' % account}
         result = report(env, actions=actions, aws=wrong_role)
