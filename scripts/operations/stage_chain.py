@@ -432,6 +432,11 @@ class Chain:
         self.destroy_public_entry(first_step=10)
         return self.results
 
+    def record_published_intent(self, intent='published'):
+        """A verified publication: from now on `resume` brings it back after a `pause`. A failed one that was removed again records `withdrawn`."""
+        self.call('record-public-intent', [sys.executable, str(OPS/'chain_public_intent.py'),
+                  '--environment', self.environment, '--chain-id', self.a.chain_id, '--intent', intent])
+
     def publish_public_entry(self):
         """Prepare the closed entry, then publish it, as two reviewed attempts. If an apply was started and anything then
         fails, always attempt the reviewed removal of the whole entry before reporting the failure, so no public DNS, ingress or
@@ -465,8 +470,18 @@ class Chain:
                     self.destroy_public_entry(first_step=40)
                 except Exception:
                     raise RuntimeError('Publication failed and the reviewed entry removal failed; run destroy-public-entry before continuing') from None
+                try:
+                    self.record_published_intent('withdrawn')
+                except Exception:
+                    print('WARNING: the withdrawal could not be recorded after the failed publication.', file=sys.stderr)
                 raise RuntimeError('Publication failed; the reviewed entry removal completed') from None
             raise
+        # The entry is verified and stays up. Recording the intent is bookkeeping for `resume`: if it fails, say so and keep the entry,
+        # because a chain with no recorded intent still republishes after a verified publication (see public_entry_intended).
+        try:
+            self.record_published_intent()
+        except Exception:
+            print('WARNING: the publication intent could not be recorded; the entry stays published and a resume still brings it back.', file=sys.stderr)
         return self.results
 
     def fresh(self):

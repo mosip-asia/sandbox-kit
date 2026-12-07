@@ -40,12 +40,8 @@ def bootstrap(config, github_owner_id, github_repository_id, vpc_id=None, privat
                            for env_id, env in config['environments'].items()
                            if env.get('public_access', {}).get('applications')]
     if public_environments:
-        reference_id = next((env_id for env_id, env in config['environments'].items()
-                             if env.get('profile') == 'rdi-reference'), None)
-        if (len(public_environments) != 1 or public_environments[0][0] != reference_id or
-                set(public_environments[0][1]) != {'register-id', 'iam'} or
-                reference_id is None):
-            raise ValueError('Bootstrap public-entry permissions require the sole registered RDI register-id and iam selection')
+        if len(public_environments) != 1 or set(public_environments[0][1]) != {'register-id', 'iam'}:
+            raise ValueError('Bootstrap public-entry permissions require the sole environment selecting register-id and iam')
         result['enable_reference_public_entry_permissions'] = True
         result['enable_reference_public_entry_dns'] = True
     if vpc_id or private_subnet_id:

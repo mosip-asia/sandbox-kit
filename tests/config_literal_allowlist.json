@@ -160,6 +160,9 @@
       "path": "terraform/bootstrap/public-entry-policy.tf",
       "contains": "sandboxkit-reference-public-entry",
       "reason": "IAM policy names are fixed Sandbox Kit product identifiers, not environment or fork identities."
-    }
+    },
+    {"path": "scripts/operations/remove_setup.py", "contains": "sandboxkit-reference-public-entry", "reason": "product naming prefix that remove_setup.py must match to find what the setup Terraform created; not a fork identity"},
+    {"path": "scripts/operations/remove_setup.py", "contains": "sandboxkit-actions-", "reason": "product naming prefix that remove_setup.py must match to find what the setup Terraform created; not a fork identity"},
+    {"path": "scripts/operations/remove_setup.py", "contains": "sandboxkit-%s-access-host", "reason": "product naming prefix that remove_setup.py must match to find what the setup Terraform created; not a fork identity"}
   ]
 }

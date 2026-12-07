@@ -18,7 +18,7 @@ with tempfile.TemporaryDirectory(prefix='sandbox-kit-precommit-') as folder:
     config.unlink(missing_ok=True)  # Do not follow a staged symlink outside the temporary checkout.
     shutil.copyfile(fixture, config)
     for name in ('test_profile_external_inputs.py', 'test_profile_mosip_inputs.py'):
-        source = (tree / 'tests' / name).read_text()
+        source = (tree / 'tests/needs_cache' / name).read_text()
         if "(tree / 'sandbox-kit.config.json').write_bytes((KIT / 'sandbox-kit.config.json').read_bytes())" not in source:
             sys.exit('CI check: comparison tests must use the same configuration in both trees: ' + name)
     subprocess.run([sys.executable, '-m', 'unittest', 'discover', '-s', 'tests', '-p', 'test_credential_handoff_audit.py'], cwd=tree, check=True)

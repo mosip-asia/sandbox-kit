@@ -12,7 +12,7 @@ Sandbox Kit deploys and manages a MOSIP environment on AWS through a reviewed li
 - **Save on idle compute:** pause overnight or for longer periods, retain disks and deployment credentials, then resume and recheck the environment. Shared infrastructure and storage continue to incur charges while paused.
 - **Operate from GitHub:** check status, verify, pause, resume and destroy through the same lifecycle workflow, with automated workload and headless-browser checks.
 - **Connect securely:** register individual WireGuard peers and retrieve operator credentials from the protected store.
-- **Iterate without rebuilding MOSIP:** update register-id separately on a running RDI deployment.
+- **Iterate without rebuilding MOSIP:** update register-id separately on a running RDI or Hackathon-small deployment.
 
 ## Profiles and sizes
 
@@ -24,6 +24,10 @@ Sandbox Kit deploys and manages a MOSIP environment on AWS through a reviewed li
 Each deployment also uses the shared WireGuard host, configured as 2 vCPUs and 4 GiB RAM.
 
 eSignet is optional and off by default.
+
+### One profile per repository and AWS account
+
+Each repository and AWS account runs **one profile**. Configure a single environment in your fork, with one account, one domain and one set of generated secrets. To run another profile, such as `hackathon-small` next to `rdi-reference`, create a new repository (or fork) and set it up in its own AWS account or organization.
 
 ## Workflows you can run
 
@@ -86,7 +90,7 @@ flowchart TB
     class SELECT,REMOVED neutral
 ```
 
-For the one-time setup, see [Setup from scratch](docs/SETUP-FROM-SCRATCH.md). For personal VPN access, site addresses and credentials, see [Using your sandbox](docs/USING-YOUR-SANDBOX.md). A retained environment remains running until paused or destroyed. Protected generation secret objects are retained after destroy; see the setup guide for their lifecycle.
+For the one-time setup, see [Setup from scratch](docs/SETUP-FROM-SCRATCH.md). For personal VPN access, site addresses and credentials, see [Using your sandbox](docs/USING-YOUR-SANDBOX.md). A retained environment remains running until paused or destroyed. Protected generation secret objects are retained after destroy; see the setup guide for their lifecycle. To remove an environment, or the whole one-time setup, see [Teardown and destroy](docs/Teardown-and-Destroy.md).
 
 ## Before you start
 
@@ -102,4 +106,4 @@ Issues and pull requests are welcome. Releases are cut by the maintainers, so an
 
 The public distribution uses Apache License 2.0. Some files come from other projects and keep their own licence: see [THIRD-PARTY.md](THIRD-PARTY.md) and the public distribution's LICENSE and NOTICE files.
 
-For iterative register-id work on a retained RDI deployment, the application update workflow can update the application without rebuilding the environment. See the supported scope in [Setup from scratch](docs/SETUP-FROM-SCRATCH.md#things-to-know).
+For iterative register-id work on a retained RDI deployment, the application update workflow can update the application without rebuilding the environment. It also works on Hackathon-small, where a `deploy` with public access installs register-id automatically. See the supported scope in [Setup from scratch](docs/SETUP-FROM-SCRATCH.md#things-to-know).

@@ -82,6 +82,7 @@ class Machines(unittest.TestCase):
         crowded = copy.deepcopy(load())
         crowded['capacity']['vcpu_quota'] = 96
         crowded['environments']['training-02'] = copy.deepcopy(crowded['environments']['hackathon-small'])
+        crowded['environments']['training-02'].pop('public_access', None)
         self.assertFalse(capacity(crowded)['fits'])
         self.assertTrue(any('recorded quota' in p for p in check(crowded)))
         raised = copy.deepcopy(crowded)

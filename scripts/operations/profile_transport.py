@@ -18,7 +18,7 @@ from reference_transport import Transport as ReferenceTransport, ROOT, sha, sour
 
 KIT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(KIT / 'scripts/implementation'))
-from kit_environments import default_selection_environment, selection_identity
+from kit_environments import default_selection_environment, selected_public_applications, selection_identity
 
 ENVIRONMENT = DOMAIN = SEL = None
 
@@ -52,11 +52,17 @@ def source_hashes():
 def nginx_config(hosts, review):
     support = hosts[ENVIRONMENT + '-main-support-1']
     node = hosts[ENVIRONMENT + '-main-control-1']
-    return {'account': SEL['account'], 'region': SEL['region'],
-            'instance_id': support['id'], 'private_ip': support['private_ip'],
-            'environment': ENVIRONMENT, 'domain': DOMAIN, 'kind': 'mosip',
-            'node_ips': [node['private_ip']], 'control_ips': [node['private_ip']],
-            'public_hosts': review['main_public_hosts']}
+    config = {'account': SEL['account'], 'region': SEL['region'],
+              'instance_id': support['id'], 'private_ip': support['private_ip'],
+              'environment': ENVIRONMENT, 'domain': DOMAIN, 'kind': 'mosip',
+              'node_ips': [node['private_ip']], 'control_ips': [node['private_ip']],
+              'public_hosts': review['main_public_hosts']}
+    selected = selected_public_applications(ENVIRONMENT)
+    if review.get('public_applications', []) != selected:
+        raise ValueError('Public applications differ from the registered configuration and reviewed host scope')
+    if selected:
+        config['public_applications'] = selected
+    return config
 
 
 def preflight(review, inventory, materials):
@@ -126,11 +132,17 @@ class Transport(ReferenceTransport):
                    for filename in ('profile_host.py', 'reference_host.py')]
         if any(not re.fullmatch('[0-9a-f]{64}', value) for value in helpers):
             raise ValueError('Reviewed host helper digests required')
+        route_arg = ''
+        if kind == 'nginx' and config.get('public_applications'):
+            routes = self.review['source_hashes']['scripts/operations/public_access_routes.py']
+            if not re.fullmatch('[0-9a-f]{64}', routes):
+                raise ValueError('Reviewed public route helper digest required')
+            route_arg = ' --public-routes-sha256 ' + routes
         check = "printf '%s  %s\\n' " + helpers[0] + ' ' + ROOT + '/operations/profile_host.py ' + helpers[1] + ' ' + ROOT + '/operations/reference_host.py | sha256sum -c - >/dev/null && '
         self.remote(name, check + 'sudo /usr/bin/python3 ' + ROOT + '/operations/profile_host.py --kind ' + kind +
                     ' --configuration ' + ROOT + '/configuration.json --lock ' + ROOT + '/upstream-lock.json' +
                     ' --lock-sha256 ' + sha(KIT / 'upstream-lock.json') +
-                    ' --helper-sha256 ' + helpers[0] + ' --reference-helper-sha256 ' + helpers[1] +
+                    ' --helper-sha256 ' + helpers[0] + ' --reference-helper-sha256 ' + helpers[1] + route_arg +
                     ' --source-directory ' + ROOT + '/infra-foundation --artifact-directory ' + ROOT + '/rke2' +
                     ' --execute-reviewed-bootstrap')
 

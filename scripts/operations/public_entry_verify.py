@@ -8,6 +8,7 @@ import hashlib
 import http.client
 import ipaddress
 import re
+from public_entry_plan import kit_profile
 import socket
 import ssl
 import sys
@@ -123,7 +124,7 @@ def verify_prepared(snapshot, scope):
         address = ipaddress.ip_address(support_ip)
         if address.version != 4 or not any(address in ipaddress.ip_network(block) for block in ('10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16')):
             raise ValueError()
-        owner = {'KitEnvironment': env, 'KitSharedBase': scope['shared_base'], 'KitProfile': 'rdi-reference',
+        owner = {'KitEnvironment': env, 'KitSharedBase': scope['shared_base'], 'KitProfile': kit_profile(env),
                  'ManagedBy': 'mosip-sandbox-kit', 'created-by-sandbox-kit': 'true', 'sandbox-kit-environment': env + '-sandbox-kit'}
 
         def owned(rows):

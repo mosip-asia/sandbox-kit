@@ -112,7 +112,7 @@ DEPLOY_CLAUSES = ((" && (inputs.operation != 'deploy' || github.run_attempt == '
                   ("      KIT_OPERATION: ${{ inputs.operation }}\n", ''),
                   ("      public_entry_enabled: ${{ steps.capability.outputs.public_entry_enabled }}\n", ''),
                   ("              # The two-application selection is the only one the public entry supports (registered config, checked again by the chain).\n"
-                   "              public = env['profile'] == 'rdi-reference' and set(ke.selected_public_applications(os.environ['KIT_ENVIRONMENT'], config)) == {'register-id', 'iam'}\n"
+                   "              public = env['profile'] in ('rdi-reference', 'hackathon') and set(ke.selected_public_applications(os.environ['KIT_ENVIRONMENT'], config)) == {'register-id', 'iam'}\n"
                    "              output.write('public_entry_enabled=' + str(public).lower() + '\\n')\n", ''),
                   ("          if enabled and os.environ.get('KIT_OPERATION') == 'deploy':\n"
                    "              sys.exit('deploy does not support eSignet yet: its final check needs pause and resume. Disable the eSignet group, or use start.')\n", ''))

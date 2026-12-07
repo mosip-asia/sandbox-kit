@@ -39,7 +39,7 @@ class Environments(unittest.TestCase):
             self.assertTrue(check(config))
 
     def test_configured_personal_vpn_expiry_is_bounded(self):
-        for value in (None, 0, 169, True, '24'):
+        for value in (None, 0, kit_environments.vpn_max_hours() + 1, True, '24'):
             config = copy.deepcopy(self.config)
             config['access']['personal_vpn_expiry_hours'] = value
             with self.subTest(value=value):
@@ -47,6 +47,25 @@ class Environments(unittest.TestCase):
         config = copy.deepcopy(self.config)
         config['access']['personal_vpn_expiry_hours'] = 48
         self.assertEqual(check(config), [])
+
+    def test_public_access_is_open_to_the_hackathon_profile_and_still_closed_to_others(self):
+        config = copy.deepcopy(load())
+        selection = {'applications': ['register-id', 'iam']}
+        env = {'profile': 'hackathon', 'size': 'small', 'dns_records': True, 'public_access': dict(selection)}
+        self.assertEqual([p for p in kit_environments.public_access_problems('h', env, 'Z123') if 'profile' in p or 'RDI' in p], [])
+        env['profile'] = 'something-else'
+        self.assertTrue(any('rdi-reference and hackathon' in p for p in kit_environments.public_access_problems('h', env, 'Z123')))
+
+    def test_only_one_environment_may_select_public_access(self):
+        config = copy.deepcopy(self.config)
+        selection = {'applications': ['register-id', 'iam']}
+        config['dns']['hosted_zone_id'] = 'Z0000000000000000'
+        config['environments'] = {
+            'first-entry': {'profile': 'rdi-reference', 'size': 'full', 'dns_records': True, 'public_access': dict(selection)},
+            'second-entry': {'profile': 'rdi-reference', 'size': 'full', 'dns_records': True, 'public_access': dict(selection)}}
+        self.assertTrue(any('at most one environment selects public access' in problem for problem in check(config)))
+        config['environments']['second-entry']['public_access'] = {'applications': []}
+        self.assertFalse(any('at most one environment selects public access' in problem for problem in check(config)))
 
     def test_checked_in_file_is_valid(self):
         self.assertEqual(check(self.config), [])

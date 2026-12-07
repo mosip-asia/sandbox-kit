@@ -32,10 +32,10 @@ run "entry_permissions_target_the_named_reference_owner" {
       contains(["ReadRegionalEntryInventory", "CreateElasticLoadBalancingServiceLinkedRole", "AuthorizeTaggedEntryRules", "TagEntryRulesOnCreation", "AttachGroupsToOwnedSupport", "ModifyInterfaceInApprovedVpc"], statement.Sid) || alltrue([
         for arn in flatten([statement.Resource]) :
         startswith(arn, "arn:aws:elasticloadbalancing:ap-south-1:999900001111:") &&
-        strcontains(arn, "/sbk-public-${substr(sha256("sandboxkit"), 0, 12)}/")
+        strcontains(arn, "/sbk-public-${substr(sha256("hackathon-small"), 0, 12)}/")
       ])
     ])
-    error_message = "ELB mutations must be scoped to the named RDI entry in the target account."
+    error_message = "ELB mutations must be scoped to the named entry in the target account."
   }
   assert {
     condition = one([
@@ -72,7 +72,7 @@ run "entry_permissions_target_the_named_reference_owner" {
       Action   = ["ec2:AuthorizeSecurityGroupIngress", "ec2:AuthorizeSecurityGroupEgress"]
       Resource = "arn:aws:ec2:ap-south-1:999900001111:security-group-rule/*"
       Condition = {
-        StringEquals = { "aws:RequestTag/KitEnvironment" = "sandboxkit", "aws:RequestedRegion" = "ap-south-1" }
+        StringEquals = { "aws:RequestTag/KitEnvironment" = "hackathon-small", "aws:RequestedRegion" = "ap-south-1" }
       }
     }
     error_message = "Security group rules may be authorized only with the environment owner tag, in the configured region."
@@ -87,7 +87,7 @@ run "entry_permissions_target_the_named_reference_owner" {
       Action   = "ec2:CreateTags"
       Resource = "arn:aws:ec2:ap-south-1:999900001111:security-group-rule/*"
       Condition = {
-        StringEquals               = { "aws:RequestTag/KitEnvironment" = "sandboxkit", "aws:RequestedRegion" = "ap-south-1" }
+        StringEquals               = { "aws:RequestTag/KitEnvironment" = "hackathon-small", "aws:RequestedRegion" = "ap-south-1" }
         "ForAnyValue:StringEquals" = { "ec2:CreateAction" = ["AuthorizeSecurityGroupIngress", "AuthorizeSecurityGroupEgress"] }
       }
     }
@@ -98,7 +98,7 @@ run "entry_permissions_target_the_named_reference_owner" {
       for statement in jsondecode(aws_iam_policy.reference_public_entry[0].policy).Statement :
       statement.Condition if statement.Sid == "CreateNamedNetworkEntry"
       ]) == {
-      StringEquals         = { "aws:RequestTag/KitEnvironment" = "sandboxkit" }
+      StringEquals         = { "aws:RequestTag/KitEnvironment" = "hackathon-small" }
       StringEqualsIfExists = { "elasticloadbalancing:Scheme" = "internet-facing" }
     }
     error_message = "Require the owner tag and allow the provider to omit the default internet-facing scheme."
@@ -110,7 +110,7 @@ run "entry_permissions_target_the_named_reference_owner" {
   assert {
     condition = (
       aws_iam_role_policy_attachment.reference_public_entry[0].role ==
-      aws_iam_role.actions["env-sandboxkit"].name
+      aws_iam_role.actions["env-hackathon-small"].name
     )
     error_message = "The managed ELB policy must attach only to the configured RDI role."
   }
@@ -146,24 +146,24 @@ run "production_target_registration_and_host_attachment_are_scoped" {
       ]) && one([
       for statement in jsondecode(aws_iam_policy.reference_public_entry[0].policy).Statement : statement
       if statement.Sid == "ManageNamedTargetGroup"
-    ]).Resource == "arn:aws:elasticloadbalancing:ap-south-1:999900001111:targetgroup/sbk-public-${substr(sha256("sandboxkit"), 0, 12)}/*"
+    ]).Resource == "arn:aws:elasticloadbalancing:ap-south-1:999900001111:targetgroup/sbk-public-${substr(sha256("hackathon-small"), 0, 12)}/*"
     error_message = "Target registration must remain scoped to the named RDI target group."
   }
   assert {
     condition = contains(one([
-      for statement in jsondecode(aws_iam_role_policy.foundation[0].policy).Statement : statement
+      for statement in jsondecode(aws_iam_role_policy.foundation_selection["hackathon-small"].policy).Statement : statement
       if statement.Sid == "ManageOnlyOwnedFoundationResources"
       ]).Action, "ec2:ModifyInstanceAttribute") && one([
-      for statement in jsondecode(aws_iam_role_policy.foundation[0].policy).Statement : statement
+      for statement in jsondecode(aws_iam_role_policy.foundation_selection["hackathon-small"].policy).Statement : statement
       if statement.Sid == "ManageOnlyOwnedFoundationResources"
-    ]).Condition.StringEquals["ec2:ResourceTag/KitEnvironment"] == "sandboxkit"
+    ]).Condition.StringEquals["ec2:ResourceTag/KitEnvironment"] == "hackathon-small"
     error_message = "Host security-group attachment must use the environment-owned foundation scope."
   }
   assert {
     condition = one([
       for statement in jsondecode(aws_iam_policy.reference_public_entry[0].policy).Statement : statement
       if statement.Sid == "AttachGroupsToOwnedSupport"
-      ]).Condition.StringEquals["ec2:ResourceTag/KitEnvironment"] == "sandboxkit" && one([
+      ]).Condition.StringEquals["ec2:ResourceTag/KitEnvironment"] == "hackathon-small" && one([
       for statement in jsondecode(aws_iam_policy.reference_public_entry[0].policy).Statement : statement
       if statement.Sid == "ModifyInterfaceInApprovedVpc"
     ]).Condition.ArnEquals["ec2:Vpc"] == "arn:aws:ec2:ap-south-1:999900001111:vpc/vpc-0123456789abcdef0"
@@ -180,7 +180,7 @@ run "dns_permissions_are_scoped_to_two_names_and_create_delete" {
   assert {
     condition = (
       jsondecode(aws_iam_role_policy.reference_public_entry_dns[0].policy).Statement[0].Condition["ForAllValues:StringEquals"]["route53:ChangeResourceRecordSetsNormalizedRecordNames"] ==
-      ["register.sandboxkit.sandbox.fixture.invalid", "iam.sandboxkit.sandbox.fixture.invalid"] &&
+      ["register.hackathon-small.sandbox.fixture.invalid", "iam.hackathon-small.sandbox.fixture.invalid"] &&
       jsondecode(aws_iam_role_policy.reference_public_entry_dns[0].policy).Statement[0].Condition["ForAllValues:StringEquals"]["route53:ChangeResourceRecordSetsActions"] ==
       ["CREATE", "DELETE"]
     )

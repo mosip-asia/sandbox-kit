@@ -23,6 +23,7 @@ def fork_config():
     config['dns'].pop('hosted_zone_id', None)  # a fork has its own zone
     for environment in config['environments'].values():
         environment.pop('dns_records', None)
+        environment.pop('public_access', None)
     config['github']['repository'] = 'other-org/other-kit'
     config['shared_base']['id'] = 'forkbase'
     reference = next(env for env in config['environments'].values() if env['profile'] == 'rdi-reference')

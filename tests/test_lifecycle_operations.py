@@ -276,17 +276,12 @@ class TwoCycles(Operate):
 
 
 class Refusals(Operate):
-    def test_held_public_entry_operations_get_fresh_scoped_authorization(self):
-        for operation, actions in (('publish-public-entry', ['cleanup', 'deploy', 'plan']),
-                                   ('unpublish-public-entry', ['cleanup', 'plan'])):
+    def test_the_removed_debug_operations_are_refused(self):
+        for operation in ('publish-public-entry', 'unpublish-public-entry'):
             with self.subTest(operation=operation):
-                deployment = self.deployed(RDI)
-                result, _ = self.check(deployment, operation)
-                self.assertTrue(result['public_entry_enabled'])
-                expected = {'public-entry': actions}
-                if operation == 'publish-public-entry':
-                    expected['vpn-journey'] = ['journey']
-                self.assertEqual(deployment.store.read(result['authorization_id'])[0]['stages'], expected)
+                self.assertNotIn(operation, lifecycle.OPERATION_STAGES)
+                with self.assertRaises(lifecycle.LifecycleRefused):
+                    self.check(self.deployed(RDI), operation)
 
     def test_public_entry_recovery_is_authorized_and_an_open_attempt_is_settled(self):
         deployment = self.deployed(RDI)

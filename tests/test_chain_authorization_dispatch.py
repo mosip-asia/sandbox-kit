@@ -17,6 +17,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import operator_stub
 import chain_authorization_dispatch as dispatch
 import kit_environments as ke
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from rdi_public_config import rdi_public
 
 RDI = ke.reference()['id']
 
@@ -24,7 +26,7 @@ NOW = dt.datetime(2026, 11, 16, 12, 0, tzinfo=dt.timezone.utc)
 
 
 def build(env, lifecycle):
-    config = ke.load()
+    config = rdi_public(ke.load())
     registered = ke.environment(env, config)
     locks = {'upstream_lock': 'a' * 64, 'terraform_bootstrap_lock': 'b' * 64}
     return dispatch.build_authorization(
@@ -37,11 +39,17 @@ def build(env, lifecycle):
 
 
 class ChainAuthorizationDispatchTests(unittest.TestCase):
+    def test_a_hackathon_environment_that_selected_public_access_gets_the_entry_stage(self):
+        stages = dispatch._profile_stages({'completion_mode': 'retain', 'public_applications': ['register-id', 'iam']}, 'hackathon')
+        self.assertEqual(stages['public-entry'], ['cleanup', 'deploy', 'plan'])
+        plain = dispatch._profile_stages({'completion_mode': 'retain', 'public_applications': []}, 'hackathon')
+        self.assertNotIn('public-entry', plain)
+
     def test_smoke_authorization_only_grants_public_entry_stages(self):
         smoke = build(RDI, dispatch.SMOKE_SCOPE)
         self.assertEqual(smoke['stages'], {'public-entry': ['cleanup', 'deploy', 'plan']})
         self.assertEqual(smoke['environments'][RDI]['capabilities'], [])
-        with self.assertRaisesRegex(ValueError, 'opted-in RDI'):
+        with self.assertRaisesRegex(ValueError, 'selected public access'):
             build('hackathon-small', dispatch.SMOKE_SCOPE)
 
     def test_public_entry_scope_is_authorized_only_for_the_two_registered_apps(self):

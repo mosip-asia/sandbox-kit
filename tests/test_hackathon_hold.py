@@ -338,7 +338,8 @@ class HoldReachesThePreflightAndTheStart(unittest.TestCase):
             auth = dispatch.build_authorization(
                 environment='hackathon-small', lifecycle_scope='rehearsal-and-teardown', actor='operator', repository=config['github']['repository'], ref='refs/heads/main',
                 commit='c' * 40, run_id='123456789', config_bytes=(KIT / 'sandbox-kit.config.json').read_bytes(), lock_digests=dispatch._lock_digests(KIT),
-                profile=registered['profile'], capabilities=dispatch._capabilities('hackathon-small', config), now=self.NOW)
+                profile=registered['profile'], capabilities=dispatch._capabilities('hackathon-small', config), now=self.NOW,
+                public_applications=registered['public_applications'])
         actions = {'repository': config['github']['repository'], 'ref': 'refs/heads/main', 'sha': 'c' * 40, 'actor': 'operator', 'triggering_actor': 'operator'}
         return dispatch, config, auth, actions
 

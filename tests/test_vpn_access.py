@@ -423,6 +423,15 @@ class Failures(Case):
         self.assertEqual(caught.exception.code, 'registry_unreadable')
         self.assertEqual(self.gateway.state.read_text(), '{"schema": 7}')
 
+    def test_ninety_days_is_the_longest_registration_and_the_config_check_agrees(self):
+        self.assertEqual((gateway_program.MAX_HOURS, ke.vpn_max_hours()), (2160, 2160))
+        answer, _ = self.request(hours='2160')
+        self.assertEqual(answer['expires_at'], '2027-03-01T12:00:00Z')
+        for hours, accepted in ((2160, True), (2161, False)):
+            configured = copy.deepcopy(CONFIG)
+            configured['access']['personal_vpn_expiry_hours'] = hours
+            self.assertEqual(not [p for p in ke.check(configured) if 'personal_vpn_expiry_hours' in p], accepted)
+
     def test_empty_duration_uses_the_single_config_and_missing_duration_refuses(self):
         configured = copy.deepcopy(CONFIG)
         configured['access']['personal_vpn_expiry_hours'] = 37
@@ -437,7 +446,7 @@ class Failures(Case):
 
     def test_invalid_inputs_are_refused_before_anything_reaches_the_gateway(self):
         cases = [('invalid_public_key', {'public_key': value}) for value in ('', 'abc', key(5)[:-1], key(5) + '=', 'A' * 44, key(5) + '\nExtra', "'; rm -rf / #")]
-        cases += [('invalid_hours', {'hours': value}) for value in ('0', '169', '-1', '1.5', 'a')]
+        cases += [('invalid_hours', {'hours': value}) for value in ('0', str(gateway_program.MAX_HOURS + 1), '-1', '1.5', 'a')]
         cases += [('invalid_person', {'person': value}) for value in ('', 'A Person', 'a' * 33, 'a;b', '-a')]
         cases += [('invalid_device', {'device': value}) for value in ('', 'My Laptop', '../x')]
         cases += [('configuration', {'environment': 'nope'}), ('invalid_request', {'operation': 'shell'})]
@@ -459,7 +468,7 @@ class Failures(Case):
         for edit in ({'destinations': ['10.1.0.5']}, {'destinations': ['192.168.1.5']}, {'vpn_cidr': '10.0.1.0/24'}, {'vpn_cidr': '10.201.0.0/24'}):
             with self.assertRaises(gateway_program.Refused, msg=edit):
                 self.gateway.program().handle(dict(good, **edit))
-        for edit in ({'hours': True}, {'hours': 999}, {'person': None}, {'public_key': 5}, {'action': 'x'}, {'environment': 'a b'}):
+        for edit in ({'hours': True}, {'hours': gateway_program.MAX_HOURS + 1}, {'person': None}, {'public_key': 5}, {'action': 'x'}, {'environment': 'a b'}):
             with self.assertRaises(gateway_program.Refused, msg=edit):
                 self.gateway.program().handle(dict(good, **edit))
         for argument in ('!!!', base64.b64encode(b'[]').decode()):

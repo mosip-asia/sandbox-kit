@@ -14,8 +14,6 @@ run-name: Orchestrator | ${{ inputs.operation }} | ${{ inputs.profile }}
           - verify
           - pause
           - resume
-          - publish-public-entry
-          - unpublish-public-entry
           - destroy
       profile:
         description: Select the deployment profile.
@@ -37,7 +35,7 @@ permissions:
 # The operations that act on an existing deployment take turns. Every other run has its own group, so a duplicate `start` is not queued behind the first: it runs and is
 # refused by ownership, as before. Ownership, the environment guard, conditional state writes, single-use claims and destroy's live-run check protect mutation.
 concurrency:
-  group: ${{ contains(fromJSON('["destroy","teardown-interrupted-chain","pause","resume","verify","publish-public-entry","unpublish-public-entry"]'), inputs.operation) && format('sandbox-kit-deployment-{0}', github.repository) || format('sandbox-kit-run-{0}', github.run_id) }}
+  group: ${{ contains(fromJSON('["destroy","teardown-interrupted-chain","pause","resume","verify"]'), inputs.operation) && format('sandbox-kit-deployment-{0}', github.repository) || format('sandbox-kit-run-{0}', github.run_id) }}
   cancel-in-progress: false
 
 jobs:
@@ -296,7 +294,7 @@ jobs:
               output.write('esignet_enabled=' + str(enabled).lower() + '\n')
               output.write('reference=' + str(env['profile'] == 'rdi-reference').lower() + '\n')
               # The two-application selection is the only one the public entry supports (registered config, checked again by the chain).
-              public = env['profile'] == 'rdi-reference' and set(ke.selected_public_applications(os.environ['KIT_ENVIRONMENT'], config)) == {'register-id', 'iam'}
+              public = env['profile'] in ('rdi-reference', 'hackathon') and set(ke.selected_public_applications(os.environ['KIT_ENVIRONMENT'], config)) == {'register-id', 'iam'}
               output.write('public_entry_enabled=' + str(public).lower() + '\n')
           PY
       - name: Mark the run summary when sensitive debug logging is enabled
@@ -1010,9 +1008,9 @@ jobs:
           if [[ "$KIT_JOURNEY" != success ]]; then echo "::warning title=Retained, not fully verified::The browser journey did not pass; the environment is still running."; fi
 
   register_app:
-    # RDI only: installs the pinned register-id when it is absent, so no follow-up run is needed and a chosen image is never replaced.
-    if: ${{ !cancelled() && inputs.operation == 'deploy' && inputs.profile == 'rdi-reference' && needs.keep_deployment.result == 'success' && needs.resolve_profile.result == 'success' }}
-    needs: [start, keep_deployment, resolve_profile]
+    # RDI, or any environment that selected public access: installs the pinned register-id when it is absent, so no follow-up run is needed and a chosen image is never replaced.
+    if: ${{ !cancelled() && inputs.operation == 'deploy' && (inputs.profile == 'rdi-reference' || needs.authorize_start.outputs.public_entry_enabled == 'true') && needs.keep_deployment.result == 'success' && needs.resolve_profile.result == 'success' }}
+    needs: [authorize_start, start, keep_deployment, resolve_profile]
     uses: ./.github/workflows/sandbox-kit-app-update.yml
     with:
       operation: deploy
@@ -1023,8 +1021,8 @@ jobs:
 
   public_entry_publish:
     # `deploy` only, after the verified deployment was kept. Nothing in the teardown path depends on this job, so its failure can never
-    # start a teardown: if a publish attempt fails, the chain itself removes the whole entry and the verified deployment stays. Run
-    # `publish-public-entry` to retry, or `unpublish-public-entry` to remove it by hand.
+    # start a teardown: if a publish attempt fails, the chain itself removes the whole entry and the verified deployment stays. To try
+    # again, `destroy` the deployment and run a new `deploy`.
     if: ${{ (!cancelled() && inputs.operation == 'deploy' && needs.keep_deployment.result == 'success' && needs.register_app.result == 'success' && needs.authorize_start.outputs.public_entry_enabled == 'true') && needs.resolve_profile.result == 'success' }}
     needs: [authorize_start, start, capacity_review, hosts_review, keep_deployment, register_app, resolve_profile]
     uses: ./.github/workflows/sandbox-kit-reference-stages.yml
@@ -1434,7 +1432,7 @@ jobs:
   # None of these jobs can tear anything down.
   op_check:
     needs: [resolve_profile]
-    if: (inputs.operation == 'pause' || inputs.operation == 'resume' || inputs.operation == 'verify' || inputs.operation == 'publish-public-entry' || inputs.operation == 'unpublish-public-entry') && needs.resolve_profile.result == 'success'
+    if: (inputs.operation == 'pause' || inputs.operation == 'resume' || inputs.operation == 'verify') && needs.resolve_profile.result == 'success'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
@@ -1492,7 +1490,7 @@ jobs:
         run: python3 scripts/operations/deployment_lifecycle.py operation-check --environment "$KIT_ENVIRONMENT" --operation "$KIT_OPERATION_NAME"
 
   op_public_entry_remove:
-    if: ${{ (inputs.operation == 'pause' || inputs.operation == 'unpublish-public-entry') && needs.op_check.result == 'success' && needs.op_check.outputs.public_entry_enabled == 'true' && needs.resolve_profile.result == 'success' }}
+    if: ${{ inputs.operation == 'pause' && needs.op_check.result == 'success' && needs.op_check.outputs.public_entry_enabled == 'true' && needs.resolve_profile.result == 'success' }}
     needs: [op_check, resolve_profile]
     uses: ./.github/workflows/sandbox-kit-reference-stages.yml
     with:
@@ -1568,21 +1566,9 @@ jobs:
       operation_authorization_id: ${{ needs.op_check.outputs.authorization_id }}
     secrets: inherit
 
-  op_register_app:
-    # RDI only: installs the pinned register-id when it is absent, so no follow-up run is needed and a chosen image is never replaced.
-    if: ${{ !cancelled() && inputs.operation == 'publish-public-entry' && needs.op_check.result == 'success' && needs.op_check.outputs.public_entry_enabled == 'true' && needs.resolve_profile.result == 'success' }}
-    needs: [op_check, resolve_profile]
-    uses: ./.github/workflows/sandbox-kit-app-update.yml
-    with:
-      operation: deploy
-      environment: ${{ needs.resolve_profile.outputs.environment }}
-      chain_id: ${{ needs.op_check.outputs.chain_id }}
-      if_absent: true
-    secrets: inherit
-
   op_public_entry_publish:
-    if: ${{ always() && !cancelled() && needs.op_check.result == 'success' && ((inputs.operation == 'publish-public-entry' && needs.op_register_app.result == 'success') || (inputs.operation == 'resume' && needs.op_verify.result == 'success')) && needs.op_check.outputs.public_entry_enabled == 'true' && needs.resolve_profile.result == 'success' }}
-    needs: [op_check, op_verify, op_register_app, resolve_profile]
+    if: ${{ always() && !cancelled() && needs.op_check.result == 'success' && (inputs.operation == 'resume' && needs.op_verify.result == 'success') && needs.op_check.outputs.public_entry_enabled == 'true' && needs.resolve_profile.result == 'success' }}
+    needs: [op_check, op_verify, resolve_profile]
     uses: ./.github/workflows/sandbox-kit-reference-stages.yml
     with:
       environment: ${{ needs.resolve_profile.outputs.environment }}

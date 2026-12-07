@@ -115,26 +115,6 @@ class Closure(unittest.TestCase):
         self.assertFalse(any(a['to'] == 'otpmanager' for a in result['accepted']))
 
 
-@unittest.skipUnless((CONFIG_REPO / '.git').exists() and RENDERS.is_dir(), 'local pinned config clone and locked renders required')
-class PinnedClosure(unittest.TestCase):
-    def test_the_esignet_references_of_partner_management_are_accepted_only_by_name(self):
-        from profile_closure import accepted
-        selection = load('hackathon')
-        row = {'from': 'pms-partner', 'to': 'esignet', 'key': 'mosip.pms.esignet.config-url'}
-        self.assertIn('eSignet is an opt-in group', accepted(selection, row)['why'])
-        for other in (dict(row, key='mosip.pms.esignet.something-new'), dict(row, **{'from': 'admin-service'})):
-            self.assertIsNone(accepted(selection, other), other)
-
-    def test_checked_in_selection_is_closed_at_the_pinned_tag(self):
-        if subprocess.run(['git', '-C', str(CONFIG_REPO), 'rev-parse', '-q', '--verify', TAG + '^{commit}'], capture_output=True).returncode:
-            self.skipTest('pinned tag not present locally')
-        result = closure(load('hackathon'), CONFIG_REPO, RENDERS, dsf_releases())
-        self.assertEqual(result['violations'], [])
-        self.assertEqual(result['missing_renders'], [])
-        self.assertEqual(result['missing_config_files'], [])
-        # captcha was removed because nothing kept calls it; keep proving that.
-        self.assertNotIn('captcha', result['inbound_callers'])
-        self.assertNotIn('captcha', result['kept'])
 
 
 if __name__ == '__main__':

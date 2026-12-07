@@ -35,7 +35,7 @@ TRANSITIONS = {
     'verified': set(), 'failed': set(), 'expired': set(),
 }
 # Stages a deployment goes through again and again. A new attempt may follow a successful one; every other stage is done once and retried only after a failure.
-REPEATABLE = frozenset({'pause', 'resume', 'vpn-journey', 'public-entry'})
+REPEATABLE = frozenset({'pause', 'resume', 'vpn-journey', 'public-entry', 'public-intent'})
 TOKEN = re.compile(r'[a-zA-Z0-9][a-zA-Z0-9_-]{0,99}\Z')
 REVISION = re.compile(r'[0-9a-f]{40}\Z')
 KEY_ARN = re.compile(r'arn:aws:kms:[a-z0-9-]+:[0-9]{12}:key/[a-zA-Z0-9-]+\Z')

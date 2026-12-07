@@ -21,7 +21,7 @@ For a shareable walkthrough, see [Connect to Sandbox Kit with WireGuard VPN](htt
 Do this after every new deployment. Registering your key does not configure your device: you add the settings yourself.
 
 1. In the WireGuard app, create a tunnel on your device (**Add Empty Tunnel** generates your keypair) or reuse the one you have. Copy its **public** key. Never share the private key.
-2. A repository operator runs the workflow **Sandbox Kit personal VPN access** with operation `add`, your environment ID, your name and device as lowercase labels (they appear in the run log), and your public key. The operator sets the access duration in `access.personal_vpn_expiry_hours` in `sandbox-kit.config.json` (1 to 168 hours; see [VPN access duration](SETUP-FROM-SCRATCH.md#vpn-access-duration)).
+2. A repository operator runs the workflow **Sandbox Kit personal VPN access** with operation `add`, your environment ID, your name and device as lowercase labels (they appear in the run log), and your public key. The operator sets the access duration in `access.personal_vpn_expiry_hours` in `sandbox-kit.config.json` (1 to 2160 hours, that is 90 days; see [VPN access duration](SETUP-FROM-SCRATCH.md#vpn-access-duration)).
 3. Open the run summary. It shows your settings and when they expire.
 4. In WireGuard, deactivate the tunnel and choose **Edit**. Keep your `PrivateKey` line, add the `Address` and `MTU` lines under it, add the whole `[Peer]` section, then save:
 
@@ -98,6 +98,8 @@ Addresses follow `https://<name>.<deployment-id>.<dns_suffix>`, plus any path. F
 ### Public access selection
 
 VPN-only is the default. Omit `public_access` or use `"public_access": {"applications": []}`.
+Public access works with the `rdi-reference` and `hackathon` profiles; only one environment in the repository may use it. A Hackathon `deploy` with public access installs register-id and publishes the entry by itself, and `pause`, `resume` and `destroy` handle the entry (a pause removes it; a resume publishes it again only if it was published before the pause).
+To move public access from one environment to another (for example from `sandboxkit` to `hackathon-small`), first `destroy` the environment that has it published, or confirm its entry is gone, then remove `public_access` from that environment and select it on the other one. Removing the selection while the entry is still published leaves `status`, `pause` and `destroy` unable to clean it up.
 The only allowed entries are `register-id` and `iam`, selected together with
 `"public_access": {"applications": ["register-id", "iam"]}`. These stand for
 the register site and the IAM browser sign-in routes on the deployment domain.
@@ -120,15 +122,13 @@ and `iam.<domain>` that resolve to the private Main support address within the V
 This ensures that VPC-internal services will always resolve these names to the 
 private address, preventing conflicts with the public listener.
 
-When public access is selected, `deploy` publishes the two names after the verified
-deployment is kept. `publish-public-entry` publishes again (and installs register-id
-if it is missing); `unpublish-public-entry` removes the public entry and keeps the
-deployment. Both use the `rdi-reference` profile. `pause` and `destroy` remove the public
-entry, and **`resume` publishes it again**. If publishing fails, the entry is
-removed, the deployment is kept and the run fails; fix the cause and run
-`publish-public-entry`. Do not queue other orchestrator or application runs while
-`deploy` or `publish-public-entry` is running: the application step refuses to run
-alongside them, and the entry is then not published.
+When public access is selected, `deploy` installs register-id if it is missing and
+publishes the two names after the verified deployment is kept. `pause` and `destroy`
+remove the public entry, and **`resume` publishes it again** if it was published before
+the pause. If publishing fails, the entry is removed, the deployment is kept and the run
+fails; the public names stay unpublished until the cause is fixed and the entry is published again by a later deploy.
+Do not queue other orchestrator or application runs while `deploy` is running: the
+application step refuses to run alongside them, and the entry is then not published.
 
 While the entry is published, anyone who can push to the register-id image
 repository decides what code can be deployed behind the public address. Other

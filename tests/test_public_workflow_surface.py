@@ -21,7 +21,7 @@ class PublicWorkflowSurface(unittest.TestCase):
         workflow = (WORKFLOWS / 'sandbox-kit-orchestrator.yml').read_text()
         options = workflow.split('      operation:\n', 1)[1].split('      profile:\n', 1)[0]
         self.assertEqual(re.findall(r'(?m)^          - ([a-z-]+)$', options),
-                         ['deploy', 'status', 'verify', 'pause', 'resume', 'publish-public-entry', 'unpublish-public-entry', 'destroy'])
+                         ['deploy', 'status', 'verify', 'pause', 'resume', 'destroy'])
 
     def test_deploy_prepares_tls_before_start(self):
         workflow = (WORKFLOWS / 'sandbox-kit-orchestrator.yml').read_text()

@@ -146,34 +146,6 @@ class Wiring(unittest.TestCase):
 PRIVATE = KIT / 'private/locked-source-git'
 
 
-@unittest.skipUnless(PRIVATE.is_dir(), 'needs the locked source repositories of the operator checkout')
-class RealDerivation(unittest.TestCase):
-    """The failure and the repair over the real locked repositories and the real schema derivation."""
-    def setUp(self):
-        self.lock = json.loads((KIT / 'upstream-lock.json').read_bytes())
-        self.tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(self.tmp.cleanup)
-        self.cache = Path(self.tmp.name) / 'git-cache'
-        self.cache.mkdir()
-        two = {r['commit'] for r in self.lock['resolved_config_data_sources'] if r['purpose'] in ('masterdata-loader', 'schema:mosip_master')}
-        for repo in PRIVATE.iterdir():                                                    # what `prepare` leaves on the runner
-            if any(commit in repo.name for commit in two):
-                shutil.copytree(repo, self.cache / repo.name)
-
-    def fake_fetch(self, argv, **kw):
-        if argv[1] == 'init':                                                             # the fetch is replaced by a copy of the pinned repository
-            name = Path(argv[-1]).name.replace('schema-source-', '')
-            shutil.copytree(next(PRIVATE.glob('*-' + name)), argv[-1])
-
-    def test_the_cache_prepare_leaves_is_refused_by_the_real_schema_derivation_exactly_as_the_live_run_was(self):
-        self.assertEqual(len(list(self.cache.iterdir())), 2)
-        with self.assertRaisesRegex(ValueError, 'One retained Git repository required per source pin'):
-            schema.derive(self.lock, self.cache)
-
-    def test_after_the_schema_sources_are_acquired_all_fifteen_databases_derive(self):
-        fetched = rss.acquire(self.lock, self.cache, run=self.fake_fetch)
-        self.assertEqual(len(fetched), 11)
-        self.assertEqual(len(schema.derive(self.lock, self.cache)), 15)
 
 
 if __name__ == '__main__':

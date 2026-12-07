@@ -188,7 +188,7 @@ def run_stages(action, stages, commands, plan_factory=SavedPlan, adapter_factory
         raise ValueError('Unsupported stage action')
     if tuple(stages) == ('capacity',):
         from kit_environments import operation_scope
-        if operation_scope(commands.environment)['profile'] == 'rdi-reference':
+        if operation_scope(commands.environment)['profile'] == 'rdi-reference' or stages['capacity'].get('public_entry_action') is not None:
             from reference_capacity import capacity_stage, lifecycle
             handler = lifecycle if action in ('pause', 'resume') else capacity_stage
         else:

@@ -7,7 +7,7 @@ import tempfile
 import unittest
 import unittest.mock
 
-KIT = Path(__file__).resolve().parents[1]
+KIT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(KIT / 'scripts/operations'), str(KIT / 'scripts/implementation')]
 
 import mosip_review_runner as runner

@@ -2,6 +2,7 @@
 """Refuse an app update while a deployment or another app update is running."""
 import argparse
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -42,18 +43,27 @@ def main(argv=None):
     parser.add_argument('--environment')
     parser.add_argument('--require-running', action='store_true')
     args = parser.parse_args(argv)
+    stage = 'loading the configuration'
     try:
         config = ke.load()
         if not os.environ.get('GITHUB_RUN_ID') or os.environ.get('GITHUB_REPOSITORY') != config['github']['repository']:
             raise Refused('Unable to verify the current repository and run.')
+        stage = 'listing the workflow runs'
         runs = deployment_store._Collectors(None, None, config).list_runs()
         check(runs, os.environ['GITHUB_RUN_ID'])
         if args.require_running:
+            stage = 'reading the host power state'
             if not args.environment or args.environment not in config.get('environments', {}):
                 raise Refused('The environment is not registered.')
             check_power(deployment_lifecycle.instance_reader(args.environment, config)())
     except Exception as error:
-        print(str(error) if isinstance(error, Refused) else 'Could not check running workflows; retry.', file=sys.stderr)
+        if isinstance(error, Refused):
+            print(str(error), file=sys.stderr)
+        else:
+            # Name the stage and the error type so a failure can be told apart; the text is cut short and secrets are masked by the runner.
+            # Account ids, ARNs and bucket names can appear in cloud errors, and this log is public in a public repository: mask them.
+            detail = re.sub(r'\b\d{10,}\b', '***', re.sub(r'arn:[^\s,;)\'"]+', 'arn:***', ' '.join(str(error).split())))[:300]
+            print(f'Could not check running workflows while {stage} ({type(error).__name__}: {detail}); retry.', file=sys.stderr)
         return 1
     print('No deployment or app update is running or waiting.')
     return 0

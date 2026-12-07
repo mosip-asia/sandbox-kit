@@ -225,7 +225,7 @@ class DestroyExecutor(Fixture):
         self.review = {'public_entry_action': 'destroy', 'approved': True, 'authorization_id': 'user-x', 'public_entry_scope': dict(self.scope),
                        'tfvars_path': '/x', 'tfvars_sha256': 'x'}
         self.plan = SimpleNamespace(review=self.review, verify_binary=lambda name: self.decoded)
-        self.commands = SimpleNamespace(environment=capacity.REF['id'])
+        self.commands = SimpleNamespace(environment=capacity.PUB['id'])
         self.decoded = {'resource_changes': [{'address': 'module.public_entry.aws_lb.entry[0]', 'mode': 'managed'}]}
         self.calls = []
 
@@ -249,9 +249,9 @@ class DestroyExecutor(Fixture):
         self.assertEqual(self.calls[-1][1], {'expected_names': set()})
 
     def test_an_attached_target_group_is_detached_before_the_apply(self):
-        row = support_row(self.capacity.REF['id'], [OTHER, self.target], [OTHER])
+        row = support_row(self.capacity.PUB['id'], [OTHER, self.target], [OTHER])
         row['change']['before']['primary_network_interface_id'] = 'eni-0123456789abcdef0'
-        self.review['public_entry_scope']['environment'] = self.capacity.REF['id']
+        self.review['public_entry_scope']['environment'] = self.capacity.PUB['id']
         self.decoded['resource_changes'].append(row)
         self.commands.invoke = lambda phase, argv: self.calls.append((phase, argv))
         self.run_destroy()
@@ -283,7 +283,7 @@ class DestroyExecutor(Fixture):
 
     def test_the_dispatcher_runs_it_only_as_a_cleanup_action(self):
         capacity = self.capacity
-        commands = SimpleNamespace(environment=capacity.REF['id'])
+        commands = SimpleNamespace(environment=capacity.PUB['id'])
         with patch.object(capacity, 'destroy_entry', return_value='done') as run:
             with self.assertRaisesRegex(ValueError, 'cleanup action'):
                 capacity.capacity_stage('deploy', {'public_entry_action': 'destroy'}, commands)

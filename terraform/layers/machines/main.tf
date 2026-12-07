@@ -55,8 +55,8 @@ variable "public_entry" {
     error_message = "Only the DNS-free permission smoke can run without a concrete foundation."
   }
   validation {
-    condition     = var.public_entry == null || (local.public_enabled && try(local.environment.profile == "rdi-reference" && local.environment.dns_records, false))
-    error_message = "A reviewed public entry requires the registered RDI application allowlist and managed DNS."
+    condition     = var.public_entry == null || (local.public_enabled && try(contains(["rdi-reference", "hackathon"], local.environment.profile) && local.environment.dns_records, false))
+    error_message = "A reviewed public entry requires the registered application allowlist and a supported profile and managed DNS."
   }
 }
 
@@ -108,8 +108,8 @@ resource "aws_security_group" "foundation" {
       error_message = "The foundation is restricted to an environment declared in sandbox-kit.config.json, with its declared profile and domain, and the shared WireGuard host's translated private /32 source."
     }
     precondition {
-      condition     = !local.public_enabled || try(local.environment.profile == "rdi-reference" && local.environment.dns_records == true, false)
-      error_message = "Public entry currently requires the RDI profile and managed environment DNS."
+      condition     = !local.public_enabled || try(contains(["rdi-reference", "hackathon"], local.environment.profile) && local.environment.dns_records == true, false)
+      error_message = "Public entry requires the rdi-reference or hackathon profile and managed environment DNS."
     }
   }
 }

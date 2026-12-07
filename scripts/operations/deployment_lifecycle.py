@@ -34,9 +34,7 @@ OPERATION_LIFETIME = dt.timedelta(hours=24)             # one run's work; a late
 DESTROY_STAGES = {'teardown': ['plan', 'teardown']}
 OPERATION_STAGES = {'pause': {'pause': ['plan', 'pause']},
                     'resume': {'resume': ['plan', 'resume'], 'vpn-journey': ['journey']},
-                    'verify': {'vpn-journey': ['journey']},
-                    'publish-public-entry': {'public-entry': ['cleanup', 'deploy', 'plan'], 'vpn-journey': ['journey']},
-                    'unpublish-public-entry': {'public-entry': ['cleanup', 'plan']}}
+                    'verify': {'vpn-journey': ['journey']}}
 EVIDENCE_ACTION = {'vpn-journey': 'journey'}           # the retained intent that burns an attempt number; every other stage uploads a plan
 ORCHESTRATOR_PATH = '.github/workflows/sandbox-kit-orchestrator.yml'
 # How an open teardown attempt of a dead run is ended, so that a new reviewed attempt may start. `applied` is open too: the survivor audit did not record `verified`.
@@ -211,7 +209,7 @@ def settle_open(environment, found, store, stage):
         settled.append({'attempt': len(history), 'was': was, 'now': OPEN_ENDS[was]})
     history = attempts()
     following = len(history) + 1
-    if not history or history[-1][-1] in chain_state_store.ended(stage):
+    if stage != 'public-intent' and (not history or history[-1][-1] in chain_state_store.ended(stage)):   # an intent record uploads no plan evidence
         prefix = chain_stage_interface.evidence_prefix(environment, chain_id, stage, EVIDENCE_ACTION.get(stage, 'plan'), following)
         page = store.client.list_object_versions(Bucket=store.bucket, ExpectedBucketOwner=store.account_id, Prefix=prefix)
         if any(str(row.get('Key', '')).startswith(prefix) for kind in ('Versions', 'DeleteMarkers') for row in page.get(kind, [])):
@@ -236,12 +234,37 @@ def operation_authorization(environment, config, *, stages, run_id, actions, now
 
 def public_entry_selected(environment, config):
     apps = ke.selected_public_applications(environment, config)
-    return (ke.environment(environment, config)['profile'] == 'rdi-reference' and len(apps) == 2 and
+    return (ke.environment(environment, config)['profile'] in ('rdi-reference', 'hackathon') and len(apps) == 2 and
             set(apps) == {'register-id', 'iam'})
 
 
 def public_entry_attempted(state):
     return bool(state['stages'].get('public-entry'))
+
+
+def public_entry_intended(state):
+    """Whether the operator last asked for the entry to be public. Each recorded intent is one attempt of the `public-intent` stage: one
+    that ended `verified` is a publication, one that ended `applied` a withdrawal, and only the newest counts. `pause` records nothing,
+    so `resume` brings back what the operator last published. A chain that never recorded an intent keeps the earlier rule (any attempt)."""
+    # Only an attempt that ended `verified` or `applied` is a decision; one left half-written by a dead run is ignored.
+    decisions = [attempt[-1] for attempt in state['stages'].get('public-intent') or [] if attempt and attempt[-1] in ('verified', 'applied')]
+    if decisions:
+        return decisions[-1] == 'verified'
+    # No recorded intent: the earlier rule (any attempt). A publish that failed and was removed records a withdrawal, so it is not brought back.
+    return public_entry_attempted(state)
+
+
+def record_public_intent(chain, intent):
+    """Append the operator's newest publication intent (`published` or `withdrawn`) to the chain state, one conditional write per step."""
+    if intent not in ('published', 'withdrawn'):
+        raise ValueError('Unknown publication intent')
+    steps = ['planned', 'authorized', 'applying', 'applied'] + (['verified'] if intent == 'published' else [])
+    state, _, _ = chain.read()
+    number = len(state['stages'].get('public-intent', [])) + 1
+    for status in steps:
+        state, etag, _ = chain.read()
+        chain.transition(etag, chain_id=state['chain_id'], deployment_generation=state['deployment_generation'], revision=state['revision'],
+                         stage='public-intent', attempt=number, status=status)
 
 
 def _checked_deployment(environment, *, run_id, actions, event, config, store):
@@ -307,15 +330,13 @@ def operation_check(environment, operation, *, run_id, actions, event, config, s
             raise LifecycleRefused('already_running')
     result = {'chain_id': found['chain_id'], 'authorization_id': '', 'mosip_attempt': '', 'mosip_review_sha256': '', 'mosip_bundle_sha256': '',
               'capacity_review_sha256': '', 'capacity_attempt': '', 'hosts_attempt': '', 'public_entry_enabled': False, 'settled': []}
-    if operation in ('verify', 'publish-public-entry', 'unpublish-public-entry') and power(instances()) != 'running':
+    if operation == 'verify' and power(instances()) != 'running':
         raise LifecycleRefused('not_running')
-    if operation in ('verify', 'resume', 'publish-public-entry'):                     # these end with a browser verification
+    if operation in ('verify', 'resume'):                                             # these end with a browser verification
         result.update(verification_inputs(state, read_json_for(found['chain_id'])))
     stages = dict(OPERATION_STAGES[operation])
-    public_operation = operation in ('publish-public-entry', 'unpublish-public-entry')
-    if public_operation and not public_entry_selected(environment, config):
-        raise LifecycleRefused('configuration')
-    if public_entry_selected(environment, config) and (public_operation or (operation in ('pause', 'resume') and public_entry_attempted(state))):
+    if public_entry_selected(environment, config) and ((operation == 'pause' and public_entry_attempted(state)) or
+                                                         (operation == 'resume' and public_entry_intended(state))):
         try:
             capacity = deployment_store.resolve(state, read_json_for(found['chain_id']), collectors.capacity_review_retained, ('capacity',))
         except deployment_store.DevPathError:
@@ -325,12 +346,12 @@ def operation_check(environment, operation, *, run_id, actions, event, config, s
             raise LifecycleRefused('no_capacity_review')
         result.update(capacity_review_sha256=capacity['bundle_sha256'], capacity_attempt=capacity['attempts']['capacity'],
                       hosts_attempt=hosts_attempt, public_entry_enabled=True)
-        stages['public-entry'] = ['cleanup', 'plan'] if operation in ('pause', 'unpublish-public-entry') else ['cleanup', 'deploy', 'plan']
+        stages['public-entry'] = ['cleanup', 'plan'] if operation == 'pause' else ['cleanup', 'deploy', 'plan']
     authorization = operation_authorization(environment, config, stages=stages, run_id=run_id, actions=actions, now=now,
                                             config_path=config_path)
     store.create(authorization, context, now)
-    settle_public = operation in ('pause', 'resume', 'publish-public-entry', 'unpublish-public-entry') and public_entry_selected(environment, config)
-    for stage in ('pause', 'resume', 'vpn-journey') + (('public-entry',) if settle_public else ()):
+    settle_public = operation in ('pause', 'resume') and public_entry_selected(environment, config)
+    for stage in ('pause', 'resume', 'vpn-journey') + (('public-entry', 'public-intent') if settle_public else ()):
         result['settled'] += settle_open(environment, found, store, stage)
     result['authorization_id'] = authorization['id']
     return result

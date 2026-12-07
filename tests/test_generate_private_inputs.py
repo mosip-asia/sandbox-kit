@@ -25,6 +25,7 @@ class Generator(unittest.TestCase):
 
     def test_bootstrap_registers_every_environment_and_needs_numeric_ids(self):
         config = load()
+        config['environments']['hackathon-small']['public_access'] = {'applications': ['register-id', 'iam']}
         got = g.bootstrap(config, '1', '2', 'vpc-0123456789abcdef0', 'subnet-0123456789abcdef0')
         self.assertEqual(got['environment_ids'], list(config['environments']))
         self.assertEqual(got['bucket_name'], config['aws']['state_bucket'])
@@ -32,17 +33,17 @@ class Generator(unittest.TestCase):
         self.assertTrue(got['enable_reference_public_entry_permissions'])
         self.assertTrue(got['enable_reference_public_entry_dns'])
         reversed_selection = copy.deepcopy(config)
-        reversed_selection['environments']['sandboxkit']['public_access']['applications'].reverse()
+        reversed_selection['environments']['hackathon-small']['public_access']['applications'].reverse()
         self.assertTrue(g.bootstrap(reversed_selection, '1', '2')['enable_reference_public_entry_dns'])
         self.assertNotIn('foundation_permissions', g.bootstrap(config, '1', '2'))
         private = copy.deepcopy(config)
-        private['environments']['sandboxkit'].pop('public_access')
+        private['environments']['hackathon-small'].pop('public_access')
         private_got = g.bootstrap(private, '1', '2')
         self.assertNotIn('enable_reference_public_entry_permissions', private_got)
         self.assertNotIn('enable_reference_public_entry_dns', private_got)
         unsupported = copy.deepcopy(config)
-        unsupported['environments']['sandboxkit']['public_access']['applications'] = ['register-id']
-        with self.assertRaisesRegex(ValueError, 'sole registered RDI'):
+        unsupported['environments']['hackathon-small']['public_access']['applications'] = ['register-id']
+        with self.assertRaisesRegex(ValueError, 'sole environment selecting'):
             g.bootstrap(unsupported, '1', '2')
         for ids in (('abc', '2'), ('1', ''), ('1', 'x2')):
             with self.assertRaises(ValueError):

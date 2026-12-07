@@ -10,7 +10,7 @@ class PublicLifecycleSurface(unittest.TestCase):
         inputs = workflow['on']['workflow_dispatch']['inputs']
         self.assertEqual(set(inputs), {'operation', 'profile', 'confirm'})
         self.assertEqual(inputs['profile']['options'], ['rdi-reference', 'hackathon-small'])
-        self.assertEqual(inputs['operation']['options'], ['deploy', 'status', 'verify', 'pause', 'resume', 'publish-public-entry', 'unpublish-public-entry', 'destroy'])
+        self.assertEqual(inputs['operation']['options'], ['deploy', 'status', 'verify', 'pause', 'resume', 'destroy'])
         text = path.read_text()
         for name in ('chain_id', 'lifecycle_scope', 'diagnostic'):
             self.assertNotIn('inputs.' + name, text)

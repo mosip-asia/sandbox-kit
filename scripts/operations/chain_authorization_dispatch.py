@@ -112,7 +112,7 @@ def _profile_stages(environment, profile, capabilities=()):
     result = {stage: sorted(({'plan', 'deploy', 'recover'} if stage in planned else {'deploy', 'recover'}))
               for stage in stages}
     public_apps = environment.get('public_applications')
-    if (profile == 'rdi-reference' and isinstance(public_apps, list) and len(public_apps) == 2 and
+    if (profile in ('rdi-reference', 'hackathon') and isinstance(public_apps, list) and len(public_apps) == 2 and
             all(isinstance(app, str) for app in public_apps) and set(public_apps) == {'register-id', 'iam'}):
         result['public-entry'] = ['cleanup', 'deploy', 'plan']
     result['verify'] = ['inspect', 'journey', 'verify']
@@ -155,7 +155,7 @@ def build_authorization(*, environment, lifecycle_scope, actor, repository, ref,
     stages = _profile_stages(scope, profile, capabilities)
     if lifecycle_scope == SMOKE_SCOPE:
         if 'public-entry' not in stages:
-            raise ValueError('Public-entry smoke requires an opted-in RDI environment')
+            raise ValueError('Public-entry smoke requires an environment that selected public access')
         stages = {'public-entry': stages['public-entry']}
         capabilities = ()
     authorization = {

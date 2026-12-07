@@ -30,7 +30,7 @@ INTERFACE = 'wg0'
 FIRST_HOST = 10                      # .1 is the gateway, .2 the runner; .3 to .9 stay free for peers added by hand
 MAX_PEERS = 100
 MAX_RETIRED = 1000
-MAX_HOURS = 168
+MAX_HOURS = 2160                     # 90 days
 PORTS = (443,)
 LABEL = re.compile(r'[a-z0-9][a-z0-9-]{0,31}\Z')
 KEY = re.compile(r'[A-Za-z0-9+/]{42}[AEIMQUYcgkosw480]=\Z')

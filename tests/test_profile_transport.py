@@ -50,6 +50,35 @@ class ProfileTransport(unittest.TestCase):
             profile.write_bytes(b'stale profile helper')
             self.assertNotEqual(subprocess.run(['bash', '-c', check]).returncode, 0)
 
+    def test_public_applications_reach_the_listener_only_when_reviewed_and_selected(self):
+        import profile_transport
+        from unittest import mock
+        hosts = {profile_transport.ENVIRONMENT + '-main-support-1': {'id': 'i-1', 'private_ip': '10.0.0.5'},
+                 profile_transport.ENVIRONMENT + '-main-control-1': {'id': 'i-2', 'private_ip': '10.0.0.6'}}
+        review = {'main_public_hosts': ['a.example.org'], 'public_applications': []}
+        with mock.patch.object(profile_transport, 'selected_public_applications', return_value=[]):
+            self.assertNotIn('public_applications', profile_transport.nginx_config(hosts, review))
+        with mock.patch.object(profile_transport, 'selected_public_applications', return_value=['register-id', 'iam']):
+            with self.assertRaisesRegex(ValueError, 'differ from the registered configuration'):
+                profile_transport.nginx_config(hosts, review)
+            review['public_applications'] = ['register-id', 'iam']
+            self.assertEqual(profile_transport.nginx_config(hosts, review)['public_applications'], ['register-id', 'iam'])
+
+    def test_the_route_helper_digest_is_passed_for_a_public_listener(self):
+        with tempfile.TemporaryDirectory() as folder:
+            transport = Transport.__new__(Transport)
+            transport.args = types.SimpleNamespace(work=Path(folder))
+            digest = 'a' * 64
+            transport.review = {'source_hashes': {'scripts/operations/profile_host.py': digest, 'scripts/operations/reference_host.py': digest,
+                                                   'scripts/operations/public_access_routes.py': 'b' * 64}}
+            commands = []
+            transport.copy = lambda *args: None
+            transport.remote = lambda name, command: commands.append(command)
+            transport.configure('support', 'nginx', {'public_applications': ['register-id', 'iam']})
+            transport.configure('support', 'nginx', {})
+            self.assertIn('--public-routes-sha256 ' + 'b' * 64, commands[0])
+            self.assertNotIn('--public-routes-sha256', commands[1])
+
     def test_preflight_binds_two_hosts_and_main_tls(self):
         with tempfile.TemporaryDirectory() as folder:
             materials = Path(folder)
@@ -67,7 +96,7 @@ class ProfileTransport(unittest.TestCase):
                       'vpc_id': 'vpc-' + '1'*8,
                       'initialize_volume_ids': [disk['volume_id'] for host in inventory()['hosts'].values()
                                                 for disk in host['data_disks'].values()],
-                      'main_public_hosts': ['api.hackathon-small.sandbox.fixture.invalid', 'iam.hackathon-small.sandbox.fixture.invalid']}
+                      'main_public_hosts': ['api.hackathon-small.sandbox.fixture.invalid', 'iam.hackathon-small.sandbox.fixture.invalid'], 'public_applications': ['register-id', 'iam']}
             self.assertEqual(len(preflight(review, inventory(), materials)), 2)
             stale = dict(review, source_hashes=dict(review['source_hashes'], **{'scripts/operations/profile_host.py': '0' * 64}))
             with self.assertRaisesRegex(ValueError, 'source differs'):
@@ -90,7 +119,7 @@ class ProfileTransport(unittest.TestCase):
                   'vpc_id': 'vpc-' + '1' * 8,
                   'initialize_volume_ids': [disk['volume_id'] for host in inventory()['hosts'].values()
                                             for disk in host['data_disks'].values()],
-                  'main_public_hosts': ['api.hackathon-small.sandbox.fixture.invalid', 'iam.hackathon-small.sandbox.fixture.invalid']}
+                  'main_public_hosts': ['api.hackathon-small.sandbox.fixture.invalid', 'iam.hackathon-small.sandbox.fixture.invalid'], 'public_applications': ['register-id', 'iam']}
         return review, materials
 
     def test_a_wrong_support_disk_layout_is_rejected_before_any_host_is_touched(self):

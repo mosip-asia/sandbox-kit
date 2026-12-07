@@ -18,7 +18,8 @@ from test_public_entry_access import host_key, inventory
 DOMAIN = 'sandboxkit.sandbox.example.org'
 SCOPE = {'environment': rp.REF['id'], 'domain': DOMAIN, 'vpc_id': 'vpc-0123456789abcdef0', 'subnet_ids': ['subnet-00000000000000001', 'subnet-00000000000000002'],
          'shared_base': 'sandboxkit', 'public_zone_id': 'Z0EXAMPLE123456'}
-SUPPORT = access.support_host(inventory())
+from kit_environments import reference_identity
+SUPPORT = access.support_host(inventory(), reference_identity()['id'])
 
 
 class Production(unittest.TestCase):
@@ -29,6 +30,11 @@ class Production(unittest.TestCase):
         patcher = mock.patch.object(rp, 'BUNDLE', str(self.bundle) + '/'); patcher.start(); self.addCleanup(patcher.stop)
         self.pin = host_key('support')[1]
         self.fetched = []
+        from rdi_public_config import rdi_public
+        import kit_environments
+        config = rdi_public(kit_environments.load())   # these reviews are of the RDI environment
+        loader = mock.patch.object(kit_environments, 'load', return_value=config); loader.start(); self.addCleanup(loader.stop)
+        identity = mock.patch.object(kit_environments, 'public_identity', return_value=kit_environments.reference_identity(config)); identity.start(); self.addCleanup(identity.stop)
 
     def write_tfvars(self, inputs):
         raw = (json.dumps(inputs, sort_keys=True, indent=2) + '\n').encode()
@@ -101,7 +107,7 @@ class Production(unittest.TestCase):
             self.derive(self.review({'foundation': {'vpc_id': 'x'}}, public_entry_action='smoke-create'), 'prepare')
         with self.assertRaisesRegex(ValueError, 'deployed hosts'):
             self.derive(self.review({'foundation': None}), 'prepare')
-        with self.assertRaisesRegex(ValueError, 'registered RDI environment'):
+        with self.assertRaisesRegex(ValueError, 'registered public environment'):
             review = self.review({'foundation': {'vpc_id': 'x'}}); review['environment'] = 'other'
             self.derive(review, 'prepare')
 

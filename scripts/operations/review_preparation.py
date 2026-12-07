@@ -114,7 +114,7 @@ def _public_entry_dns_conflicts(existing, domain, *, wildcard_expected=False):
 
 def public_entry_stage(review):
     stages = review.get('stages', {})
-    if operation_scope(review.get('environment', ''))['profile'] != 'rdi-reference' or tuple(stages) != ('capacity',):
+    if operation_scope(review.get('environment', ''))['profile'] not in ('rdi-reference', 'hackathon') or tuple(stages) != ('capacity',):
         return None
     stage = stages['capacity']
     return stage if stage.get('public_entry_action') in PUBLIC_ENTRY_ACTIONS else None
@@ -129,9 +129,9 @@ def _public_entry_context(review, inputs, kit=KIT, *, deployed=False, check_dns=
     environment = review['environment']
     config = load_config()
     selected = declared(environment, config)
-    if (selected['profile'] != 'rdi-reference' or
+    if (selected['profile'] not in ('rdi-reference', 'hackathon') or
             set(config.get('environments', {}).get(environment, {}).get('public_access', {}).get('applications', [])) != {'register-id', 'iam'}):
-        raise ValueError('Public-entry smoke requires the registered RDI two-application selection')
+        raise ValueError('Public-entry smoke requires the registered two-application selection')
     shared_id = config.get('shared_base', {}).get('id')
     if not isinstance(shared_id, str) or not re.fullmatch(r'[a-z][a-z0-9-]{0,38}[a-z0-9]', shared_id):
         raise ValueError('Public-entry smoke requires one registered shared network')
@@ -167,8 +167,8 @@ def public_entry_prepare(review, action, bundle, revision, *, kit=KIT):
     """Derive a reviewed smoke create or cleanup candidate from a retained capacity review."""
     if action not in ('smoke-create', 'smoke-cleanup') or tuple(review.get('stages', {})) != ('capacity',):
         raise ValueError('Public-entry smoke requires one RDI capacity review')
-    if review['environment'] != REF['id']:
-        raise ValueError('Public-entry smoke is restricted to the registered RDI environment')
+    if review['environment'] != ke.public_identity()['id']:
+        raise ValueError('Public-entry smoke is restricted to the registered public environment')
     stage = review['stages']['capacity']
     if action == 'smoke-cleanup':
         if (stage.get('public_entry_action') != 'smoke-create' or stage.get('approved') is not True or
@@ -254,8 +254,8 @@ def public_entry_production(review, action, bundle, revision, fetch, ssh_key, *,
     """
     if action not in ('prepare', 'publish', 'unpublish', 'destroy', 'close') or tuple(review.get('stages', {})) != ('capacity',):
         raise ValueError('Production public entry requires one RDI capacity review')
-    if review['environment'] != REF['id']:
-        raise ValueError('Production public entry is restricted to the registered RDI environment')
+    if review['environment'] != ke.public_identity()['id']:
+        raise ValueError('Production public entry is restricted to the registered public environment')
     stage = review['stages']['capacity']
     tfvars_path = Path(stage['tfvars_path'])
     inputs = decode_json(read_bound(tfvars_path, stage['tfvars_sha256']))
@@ -268,7 +268,7 @@ def public_entry_production(review, action, bundle, revision, fetch, ssh_key, *,
             raise ValueError('%s requires the deployed hosts in the capacity inputs' % action.capitalize())
         retained = Path(bundle) / '.public-entry-inventory.json'
         fetch('foundation-inventory.json', retained)
-        host = public_entry_access.support_host(decode_json(retained.read_bytes()))
+        host = public_entry_access.support_host(decode_json(retained.read_bytes()), review['environment'])
         retained.unlink()
         # Removing an entry expects its own aliases to exist, so only a new entry is checked for a record collision.
         scope = _public_entry_context(review, inputs, kit, deployed=True, check_dns=(action == 'prepare'))
@@ -401,10 +401,8 @@ def hosts_prepare(review, bundle, fetch, now, kit=KIT, initialize='all'):
     expected_scope = review['environment'] + ('-host-bootstrap' if selection else '-reference-host-bootstrap')
     if host_review.get('scope') != expected_scope or digest((Path(bundle)/'ssh-key').read_bytes()) != host_review['ssh_key_sha256']:
         raise ValueError('Host review template or SSH key differs')
-    if not selection:
-        # Bind the exact single-config selection into the protected host review.
-        # Nonempty selections are currently rejected until the public lifecycle exists.
-        host_review['public_applications'] = ke.selected_public_applications(review['environment'])
+    # Bind the exact single-config selection into the protected host review.
+    host_review['public_applications'] = ke.selected_public_applications(review['environment'])
     for key in ('resume_from',):
         host_review.pop(key, None)
     if initialize == 'nginx':

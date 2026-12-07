@@ -2,14 +2,14 @@
   "schema_version": 1,
   "source": {
     "repository": "https://github.com/mosip-asia/dpi-register-id",
-    "commit": "297e751a8b086e35a529dd7846ee4cc3393dc1a2",
+    "commit": "942cb55876da4fb6bbf926283b6ae2254f3a67c3",
     "path": "helm/register-id",
     "license": "MIT (LICENSE beside this file)"
   },
   "image": {
     "repository": "ghcr.io/mosip-asia/dpi-register-id",
-    "digest": "sha256:80f0823e20a9d83525909ff6bb635a76677dd73d7fe0b86838f6f6bf48554bd2",
-    "revision": "297e751a8b086e35a529dd7846ee4cc3393dc1a2"
+    "digest": "sha256:7f1784eb271455c36476b9fee2816588f5e43e8e00325d4a5719664340fbbb47",
+    "revision": "942cb55876da4fb6bbf926283b6ae2254f3a67c3"
   },
   "redis": {
     "image": "docker.io/library/redis@sha256:c1e88455c85225310bbea54816e9c3f4b5295815e6dbf80c34d40afc6df28275",

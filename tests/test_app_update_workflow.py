@@ -10,6 +10,44 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class AppUpdateWorkflow(unittest.TestCase):
+    def test_the_runner_accepts_rdi_and_hackathon_and_refuses_other_profiles(self):
+        import contextlib
+        import io
+        import sys
+        from unittest import mock
+        sys.path.insert(0, str(ROOT / 'scripts/diagnostics'))
+        sys.path.insert(0, str(ROOT / 'scripts/operations'))
+        import app_register_id
+        import kit_environments
+
+        def run(profile):
+            reached = mock.Mock(side_effect=RuntimeError('past_the_profile_check'))
+            out = io.StringIO()
+            with tempfile.TemporaryDirectory() as work, \
+                    mock.patch.object(kit_environments, 'load', return_value={}), \
+                    mock.patch.object(kit_environments, 'environment', return_value={'profile': profile, 'domain': 'x.test'}), \
+                    mock.patch.object(app_register_id, 'pin', reached), \
+                    contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+                try:
+                    app_register_id.main(['--operation', 'check', '--environment', 'e', '--chain-id', 'chain-123456',
+                                          '--helm', 'helm', '--kubectl', 'kubectl', '--work', work])
+                except SystemExit:
+                    pass
+            return out.getvalue(), reached
+        for profile in ('rdi-reference', 'hackathon'):
+            output, reached = run(profile)
+            self.assertNotIn('profile_is_not_supported', output, profile)
+            reached.assert_called_once()          # the runner got past the profile check to pin()
+        output, reached = run('something-else')
+        self.assertIn('profile_is_not_supported', output)
+        reached.assert_not_called()
+
+    def test_the_orchestrator_installs_the_application_on_rdi_or_when_public_access_is_selected(self):
+        orchestrator = (ROOT / '.github/workflows/sandbox-kit-orchestrator.yml').read_text()
+        install = orchestrator.split('\n  register_app:\n', 1)[1].split('uses:', 1)[0]
+        self.assertIn("inputs.profile == 'rdi-reference'", install)
+        self.assertIn('public_entry_enabled', install)
+
     def test_update_reuses_the_guarded_application_implementation(self):
         workflow = (ROOT / '.github/workflows/sandbox-kit-app-update.yml').read_text()
         self.assertIn('scripts/operations/app_run_precheck.py', workflow)
@@ -29,13 +67,14 @@ class AppUpdateWorkflow(unittest.TestCase):
         self.assertTrue({'operation', 'environment', 'chain_id', 'if_absent'} <= set(triggers['workflow_call']['inputs']))
         self.assertNotIn('if_absent', triggers['workflow_dispatch']['inputs'])
         jobs = workflow_graph.load(ROOT / '.github/workflows/sandbox-kit-orchestrator.yml')['jobs']
-        for install, publish in (('register_app', 'public_entry_publish'), ('op_register_app', 'op_public_entry_publish')):
+        for install, publish in (('register_app', 'public_entry_publish'),):
             self.assertEqual(jobs[install]['uses'], './.github/workflows/sandbox-kit-app-update.yml')
             self.assertIs(jobs[install]['with']['if_absent'], True)
             self.assertNotIn('image_digest', jobs[install]['with'])
             self.assertIn(install, jobs[publish]['needs'])
             self.assertIn("needs.%s.result == 'success'" % install, jobs[publish]['if'])
         self.assertIn("inputs.profile == 'rdi-reference'", jobs['register_app']['if'])
+        self.assertNotIn('op_register_app', jobs)   # the explicit publish operation (its only user) is gone; a resume republishes an app that is already installed
         for name, job in jobs.items():
             if name.startswith('teardown_'):
                 self.assertNotIn('register_app', job['needs'])

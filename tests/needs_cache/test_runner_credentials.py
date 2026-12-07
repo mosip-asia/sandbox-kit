@@ -5,7 +5,7 @@ import sys
 import unittest
 from unittest.mock import patch
 
-KIT = Path(__file__).resolve().parents[1]
+KIT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(KIT / 'scripts/operations'))
 import runner_credentials as rc
 

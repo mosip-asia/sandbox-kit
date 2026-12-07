@@ -13,7 +13,7 @@ REGISTER_ID_REPOSITORY = 'ghcr.io/mosip-asia/dpi-register-id'
 _REGISTER_IMAGE = re.compile(re.escape(REGISTER_ID_REPOSITORY) + r'@sha256:[0-9a-f]{64}\Z')
 _LABEL = re.compile(r'[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\Z')
 
-# Paths in dpi-register-id revision 297e751a8b086e35a529dd7846ee4cc3393dc1a2.
+# Paths in dpi-register-id revision 942cb55876da4fb6bbf926283b6ae2254f3a67c3.
 # The desk UI and its audit, citizens, reports, checks and staff APIs are omitted.
 _REGISTER_GET = ('/', '/prove', '/id', '/api/login/start', '/api/login/callback',
                  '/api/login/session', '/api/me/activity')

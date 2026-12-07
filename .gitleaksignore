@@ -49,3 +49,7 @@ upstream-lock.json:generic-api-key:21207
 upstream-lock.json:generic-api-key:17625
 upstream-lock.json:generic-api-key:17437
 upstream-lock.json:generic-api-key:17702
+tests/needs_cache/test_selection_template.py:private-key:35
+tests/needs_cache/test_selection_template.py:private-key:37
+tests/needs_cache/test_reference_template.py:private-key:341
+tests/needs_cache/test_reference_template.py:private-key:342

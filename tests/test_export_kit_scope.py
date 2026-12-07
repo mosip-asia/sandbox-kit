@@ -23,6 +23,7 @@ def fork():
     config['dns'].pop('hosted_zone_id', None)  # a fork has its own zone
     for environment in config['environments'].values():
         environment.pop('dns_records', None)
+        environment.pop('public_access', None)
     config['github'].update(repository='other-org/other-kit', branch='release')
     config['dns'] = {'dns_suffix': 'labs.example.invalid'}
     config['access']['private_probe_ip'] = '10.0.1.5'

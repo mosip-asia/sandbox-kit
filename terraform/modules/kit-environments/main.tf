@@ -28,6 +28,8 @@ locals {
     env.profile == "rdi-reference" ? ["iam-observ.${id}.${try(env.dns_suffix, local.config.dns.dns_suffix)}", "rancher.${id}.${try(env.dns_suffix, local.config.dns.dns_suffix)}"] : [])
   } }
   references = [for id, env in local.environments : id if env.profile == "rdi-reference"]
+  # The environment that selects public access, whatever its profile (the validator allows at most one).
+  publics = [for id, env in local.environments : id if length(env.public_applications) > 0]
 
   # Optional settings and their defaults. These mirror scripts/implementation/kit_environments.py
   # (DEFAULT_*); tests/test_kit_terraform_config.py fails if the two ever differ.
@@ -57,6 +59,11 @@ output "dns" {
 output "reference" {
   description = "The single rdi-reference environment, or null when none or several are declared."
   value       = length(local.references) == 1 ? merge(local.environments[local.references[0]], { id = local.references[0] }) : null
+}
+
+output "public" {
+  description = "The single environment that selects public access, or null when none or several are declared."
+  value       = length(local.publics) == 1 ? merge(local.environments[local.publics[0]], { id = local.publics[0] }) : null
 }
 
 output "aws" {

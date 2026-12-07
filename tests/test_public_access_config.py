@@ -13,6 +13,8 @@ KIT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(KIT / 'scripts/implementation'))
 sys.path.insert(0, str(KIT / 'scripts/operations'))
 import kit_environments as ke
+sys.path.insert(0, str(KIT / 'tests'))
+from rdi_public_config import rdi_public
 import public_access_routes as routes
 import reference_cluster
 import reference_transport
@@ -21,7 +23,7 @@ import review_preparation as preparation
 
 class PublicAccessConfiguration(unittest.TestCase):
     def setUp(self):
-        self.config = ke.load()
+        self.config = rdi_public(ke.load())
         self.environment = ke.reference(self.config)['id']
 
     def problems(self, setting):
@@ -53,9 +55,9 @@ class PublicAccessConfiguration(unittest.TestCase):
             ke.selected_public_applications('unknown', selected)
 
     def test_selection_is_profile_and_dns_scoped(self):
-        env = {'profile': 'hackathon', 'dns_records': False, 'public_access': {'applications': ['register-id']}}
+        env = {'profile': 'other-profile', 'dns_records': False, 'public_access': {'applications': ['register-id']}}
         problems = ke.public_access_problems('example', env, None)
-        self.assertTrue(any('RDI profile' in message for message in problems))
+        self.assertTrue(any('rdi-reference and hackathon' in message for message in problems))
         self.assertTrue(any('managed DNS' in message for message in problems))
         self.assertTrue(any('together' in message for message in problems))
 

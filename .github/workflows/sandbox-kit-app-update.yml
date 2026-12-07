@@ -1,7 +1,7 @@
 name: Sandbox Kit application update
 run-name: Application update | ${{ inputs.operation }} | ${{ inputs.environment }}
 
-# Updates the pinned register-id application on a retained RDI environment.
+# Updates the pinned register-id application on a retained environment. It works on RDI and on Hackathon-small.
 # The operator supplies an immutable image digest from the pinned image repository.
 # It does not redeploy the MOSIP infrastructure.
 'on':
@@ -26,7 +26,7 @@ run-name: Application update | ${{ inputs.operation }} | ${{ inputs.environment 
           - rollback
           - status
       environment:
-        description: RDI environment ID.
+        description: Environment ID from sandbox-kit.config.json.
         required: true
         type: string
       chain_id:

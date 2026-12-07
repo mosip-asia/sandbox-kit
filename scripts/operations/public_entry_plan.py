@@ -8,6 +8,18 @@ import copy
 import hashlib
 import ipaddress
 import re
+import sys
+from pathlib import Path
+
+
+def kit_profile(environment):
+    """The registered profile name that the entry's owner tag carries for this environment."""
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'scripts/implementation'))
+    from kit_environments import environment as registered
+    try:
+        return registered(environment)['profile']
+    except (ValueError, KeyError):
+        return 'rdi-reference'     # an environment that is not declared cannot match a live owner tag of another profile; the later ownership checks refuse it
 
 
 PREFIX = 'module.public_entry.'
@@ -112,7 +124,7 @@ def validate_prepare(plan, environment, domain, vpc_id, subnet_ids, support_id, 
             check(child['after'].get(field) is None and _unknown(owner.get('after_unknown', {}).get(owner_field)) and
                   _unknown(child.get('after_unknown', {}).get(field)))
 
-    required_tags = {'KitEnvironment': environment, 'KitSharedBase': shared_base, 'KitProfile': 'rdi-reference',
+    required_tags = {'KitEnvironment': environment, 'KitSharedBase': shared_base, 'KitProfile': kit_profile(environment),
                      'ManagedBy': 'mosip-sandbox-kit', 'created-by-sandbox-kit': 'true',
                      'sandbox-kit-environment': environment + '-sandbox-kit'}
     tagged = ('aws_lb.entry[0]', 'aws_lb_target_group.entry[0]', 'aws_security_group.entry[0]',
@@ -215,7 +227,7 @@ def _private_dns_addresses(domain):
 
 
 def _validate_private_dns(rows, *, domain, vpc_id, support_ip, environment, shared_base, side, partial=False):
-    tags = {'KitEnvironment': environment, 'KitSharedBase': shared_base, 'KitProfile': 'rdi-reference',
+    tags = {'KitEnvironment': environment, 'KitSharedBase': shared_base, 'KitProfile': kit_profile(environment),
             'ManagedBy': 'mosip-sandbox-kit', 'created-by-sandbox-kit': 'true',
             'sandbox-kit-environment': environment + '-sandbox-kit'}
     for label in ('iam', 'register'):
@@ -294,7 +306,7 @@ def validate_publication_change(plan, action, *, public_zone_id, environment, do
     group = rows['aws_security_group.entry[0]']['change']['after']
     rule = rows[ingress]['change'][side]
     tags = rule.get('tags') or {}
-    expected_tags = {'KitEnvironment': environment, 'KitSharedBase': shared_base, 'KitProfile': 'rdi-reference',
+    expected_tags = {'KitEnvironment': environment, 'KitSharedBase': shared_base, 'KitProfile': kit_profile(environment),
                      'ManagedBy': 'mosip-sandbox-kit', 'created-by-sandbox-kit': 'true',
                      'sandbox-kit-environment': environment + '-sandbox-kit'}
     if (not group.get('id') or rule.get('security_group_id') != group['id'] or
@@ -380,7 +392,7 @@ def validate_partial_destroy(changes, *, public_zone_id, environment, domain, vp
     if ip.version != 4 or not any(ip in ipaddress.ip_network(cidr) for cidr in ('10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16')):
         raise ValueError('Invalid partial public-entry support address')
     name = 'sbk-public-' + hashlib.sha256(environment.encode()).hexdigest()[:12]
-    tags = {'KitEnvironment': environment, 'KitSharedBase': shared_base, 'KitProfile': 'rdi-reference',
+    tags = {'KitEnvironment': environment, 'KitSharedBase': shared_base, 'KitProfile': kit_profile(environment),
             'ManagedBy': 'mosip-sandbox-kit', 'created-by-sandbox-kit': 'true',
             'sandbox-kit-environment': environment + '-sandbox-kit'}
     rows = {}
@@ -502,7 +514,7 @@ def validate_smoke_destroy(plan, *, smoke_source_cidr, environment, domain, vpc_
         return {'public_resources': 0, 'public_ingress': False, 'public_dns': False, 'already_absent': True}
 
     name = 'sbk-public-' + hashlib.sha256(environment.encode()).hexdigest()[:12]
-    tags = {'KitEnvironment': environment, 'KitSharedBase': shared_base, 'KitProfile': 'rdi-reference',
+    tags = {'KitEnvironment': environment, 'KitSharedBase': shared_base, 'KitProfile': kit_profile(environment),
             'ManagedBy': 'mosip-sandbox-kit', 'created-by-sandbox-kit': 'true',
             'sandbox-kit-environment': environment + '-sandbox-kit'}
 
@@ -607,7 +619,7 @@ def validate_smoke_prepare(plan, *, environment, domain, vpc_id, subnet_ids, sha
     def check(condition):
         if not condition:
             raise ValueError('Public-entry smoke differs from the closed reviewed scope')
-    required_tags = {'KitEnvironment': environment, 'KitSharedBase': shared_base, 'KitProfile': 'rdi-reference',
+    required_tags = {'KitEnvironment': environment, 'KitSharedBase': shared_base, 'KitProfile': kit_profile(environment),
                      'ManagedBy': 'mosip-sandbox-kit', 'created-by-sandbox-kit': 'true',
                      'sandbox-kit-environment': environment + '-sandbox-kit'}
     name = 'sbk-public-' + hashlib.sha256(environment.encode()).hexdigest()[:12]

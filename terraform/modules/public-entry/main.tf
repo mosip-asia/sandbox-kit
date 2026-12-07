@@ -61,7 +61,7 @@ resource "terraform_data" "scope" {
   input = local.domain
   lifecycle {
     precondition {
-      condition = (var.profile == "rdi-reference" &&
+      condition = (contains(["rdi-reference", "hackathon"], var.profile) &&
         can(regex("^[a-z][a-z0-9-]{0,38}[a-z0-9]$", var.environment_id)) &&
         length(local.domain) <= 240 && length(split(".", var.dns_suffix)) >= 2 &&
         alltrue([for part in split(".", var.dns_suffix) : length(part) <= 63 && can(regex("^[a-z0-9]([a-z0-9-]*[a-z0-9])?$", part))]) &&
@@ -71,7 +71,7 @@ resource "terraform_data" "scope" {
         alltrue([for subnet in var.public_subnet_ids : can(regex("^subnet-[0-9a-f]{8}([0-9a-f]{9})?$", subnet))]) &&
         try(var.tags.KitEnvironment == var.environment_id && var.tags.ManagedBy == "mosip-sandbox-kit" &&
       var.tags["created-by-sandbox-kit"] == "true" && var.tags["sandbox-kit-environment"] == "${var.environment_id}-sandbox-kit", false))
-      error_message = "Public entry requires a scoped RDI environment, validated network inputs and ownership tags."
+      error_message = "Public entry requires a scoped environment of a supported profile, validated network inputs and ownership tags."
     }
   }
 }

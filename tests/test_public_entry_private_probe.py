@@ -14,12 +14,14 @@ class PrivateProbe(unittest.TestCase):
     def test_support_is_read_from_the_retained_capacity_attempt(self):
         import kit_environments as ke
         from tests.test_public_entry_access import inventory
-        environment = ke.reference()['id']
+        from rdi_public_config import rdi_public
+        config = rdi_public(ke.load())
+        environment = ke.reference(config)['id']
         store = SimpleNamespace(client=object(), bucket='bucket', account_id='1', kms_key_arn='key', storage_protection_verifier=lambda: True)
         chain = SimpleNamespace(read=lambda: ({'stages': {'capacity': [['planned', 'authorized', 'applying', 'applied']]}}, None, None))
         with patch('chain_state_store.ChainStateStore', return_value=chain), \
                 patch('chain_stage_output.read', return_value=json.dumps(inventory()).encode()) as read:
-            domain, address, observ = probe.support(environment, 'chain-123', config=ke.load(), store=store)
+            domain, address, observ = probe.support(environment, 'chain-123', config=config, store=store)
         self.assertEqual(domain, ke.environment(environment)['domain'])
         self.assertEqual(address, '10.0.1.19')
         self.assertEqual(observ, '10.0.1.21')

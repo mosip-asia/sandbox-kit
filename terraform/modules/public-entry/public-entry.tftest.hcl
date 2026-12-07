@@ -88,7 +88,7 @@ run "other_profile_rejected" {
   command = plan
   variables {
     applications = ["register-id"]
-    profile      = "hackathon"
+    profile      = "other-profile"
   }
   expect_failures = [terraform_data.scope]
 }

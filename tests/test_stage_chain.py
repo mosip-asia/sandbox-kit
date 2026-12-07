@@ -174,6 +174,7 @@ class Chain(Harness):
         chain, sequence, patches = self.publication(final, recipe, fail)
         error = None
         with patches[0], patches[1], patches[2], patches[3], patches[4], \
+                patch.object(chain, 'record_published_intent', side_effect=lambda intent='published': sequence.append(('intent', intent))), \
                 patch.object(public_entry_probe, 'verify', return_value={'public_routes_passed': 4, 'public_addresses_checked': 1}):
             try:
                 chain.execute()
@@ -189,18 +190,29 @@ class Chain(Harness):
         self.assertEqual([item for item in sequence if item[0] == 'gate'], [('gate', 'deploy', 1), ('gate', 'deploy', 2)])
         self.assertIn((10, 'verify', None), sequence)  # the read-only live preflight runs before the publish gate
         self.assertLess(sequence.index((10, 'verify', None)), sequence.index(('gate', 'deploy', 2)))
-        self.assertEqual(sequence[-2:], [('mark', 'applied', 2), ('mark', 'verified', 2)])
+        self.assertEqual(sequence[-3:], [('mark', 'applied', 2), ('mark', 'verified', 2), ('intent', 'published')])  # the intent follows a verified publication
         self.assertNotIn(('gate', 'cleanup', 3), sequence)
+
+    def test_a_failed_intent_record_leaves_the_verified_entry_published(self):
+        import public_entry_probe
+        chain, sequence, patches = self.publication('publish-public-entry', 'public-entry-publish', None)
+        with patches[0], patches[1], patches[2], patches[3], patches[4], \
+                patch.object(chain, 'record_published_intent', side_effect=RuntimeError('store unreachable')), \
+                patch.object(public_entry_probe, 'verify', return_value={'public_routes_passed': 4, 'public_addresses_checked': 1}):
+            chain.execute()   # must not raise
+        self.assertEqual(sequence[-1], ('mark', 'verified', 2))
+        self.assertFalse([item for item in sequence if len(item) == 3 and item[1] in ('unpublish', 'destroy')])
 
     def test_a_failed_publish_always_attempts_the_reviewed_removal_of_the_whole_entry(self):
         for failing in ({('deploy', 1)}, {('deploy', 2)}):  # a failed prepare apply and a failed publish apply both leave something to remove
             with self.subTest(failing=failing):
                 sequence, error = self.run_publication(fail=failing)
                 self.assertRegex(str(error), 'reviewed entry removal completed')
+                self.assertEqual(sequence[-1], ('intent', 'withdrawn'))   # the removed entry is recorded as withdrawn, so resume does not bring it back
                 self.assertIn((40, 'prepare-review', 'public-entry-destroy:4290'), sequence)  # from the ordinary review, in a new attempt
                 number = 2 if failing == {('deploy', 1)} else 4  # after unpublish if publication began
                 self.assertIn(('gate', 'cleanup', number), sequence)
-                self.assertEqual(sequence[-2:], [('mark', 'applied', number), ('mark', 'verified', number)])
+                self.assertEqual(sequence[-3:-1], [('mark', 'applied', number), ('mark', 'verified', number)])
                 recipes = [item[2] for item in sequence if len(item) == 3 and item[1] == 'prepare-review']
                 self.assertEqual('public-entry-unpublish' in recipes, failing == {('deploy', 2)})
 

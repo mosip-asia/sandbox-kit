@@ -17,11 +17,10 @@ def support(environment, chain_id, *, config=None, store=None):
     import chain_state_store
     import kit_environments as ke
     import public_entry_access
-    import reference_cluster
     config = config or ke.load()
     selected = ke.environment(environment, config)
-    if selected['profile'] != 'rdi-reference' or set(selected['public_applications']) != {'register-id', 'iam'}:
-        raise ValueError('The private public-entry probe requires the selected RDI applications')
+    if selected['profile'] not in ('rdi-reference', 'hackathon') or set(selected['public_applications']) != {'register-id', 'iam'}:
+        raise ValueError('The private public-entry probe requires the selected register-id and iam applications')
     store = store or dispatch.authorization_store(environment, config)
     chain = chain_state_store.ChainStateStore(store.client, store.bucket, store.account_id, store.kms_key_arn, environment, chain_id,
                                                storage_protection_verifier=store.storage_protection_verifier)
@@ -31,7 +30,10 @@ def support(environment, chain_id, *, config=None, store=None):
         raise ValueError('The retained capacity inventory is unavailable')
     raw = chain_stage_output.read(environment, chain_id, 'capacity', 'deploy', len(attempts), 'foundation-inventory.json', store=store)
     inventory = json.loads(raw)
-    main = public_entry_access.support_host(inventory)['support_ip']
+    main = public_entry_access.support_host(inventory, environment)['support_ip']
+    if selected['profile'] != 'rdi-reference':
+        return selected['domain'], main, None   # the hackathon profile has no observation support host
+    import reference_cluster
     hosts = reference_cluster.verify_inventory(inventory)
     observ = hosts[ke.host_name(environment, 'observ', 'support')]['private_ip']
     return selected['domain'], main, observ
@@ -40,6 +42,8 @@ def support(environment, chain_id, *, config=None, store=None):
 def verify_services(domain, main, observ, *, resolve=socket.getaddrinfo, request=None):
     from public_entry_verify import _private_https_status
     request = request or _private_https_status
+    if observ is None:
+        return {'private_services_checked': 0}
     for label, address in (('kibana', main), ('kafka', main), ('rancher', observ)):
         host = label + '.' + domain
         addresses = {row[4][0] for row in resolve(host, 443, type=socket.SOCK_STREAM)}
@@ -53,7 +57,7 @@ def verify_services(domain, main, observ, *, resolve=socket.getaddrinfo, request
 def verify(domain, address, observ, *, run=subprocess.run, private_check=None, service_check=None):
     from public_entry_verify import verify_private_client
     interfaces = run(['sudo', '-n', 'wg', 'show', 'interfaces'], capture_output=True, text=True, timeout=15, check=True).stdout.split()
-    for host in (address, observ):
+    for host in [h for h in (address, observ) if h]:
         routes = json.loads(run(['ip', '-j', 'route', 'get', host], capture_output=True, text=True, timeout=15, check=True).stdout)
         if len(routes) != 1 or not routes[0].get('dev') or routes[0]['dev'] not in interfaces:
             raise ValueError('The private entry does not use the VPN interface')

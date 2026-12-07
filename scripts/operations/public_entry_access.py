@@ -16,13 +16,18 @@ KEY_NAME = 'public-entry-ssh-key'
 KNOWN_HOSTS_NAME = 'public-entry-known-hosts'
 
 
-def support_host(inventory):
-    """The Main support instance id and private address from a verified RDI host inventory."""
-    from kit_environments import host_name, reference_identity
-    from reference_cluster import verify_inventory
+def support_host(inventory, environment=None):
+    """The Main support instance id and private address from a verified host inventory of the environment that publishes."""
+    from kit_environments import environment as declared, host_name, public_identity
 
-    hosts = verify_inventory(inventory)
-    host = hosts[host_name(reference_identity()['id'], 'main', 'support')]
+    environment = environment or public_identity()['id']
+    if declared(environment)['profile'] == 'rdi-reference':
+        from reference_cluster import verify_inventory
+        hosts = verify_inventory(inventory)
+    else:
+        from profile_cluster import verify_inventory
+        hosts = verify_inventory(inventory, environment)
+    host = hosts[host_name(environment, 'main', 'support')]
     groups = host.get('security_group_ids')
     if (not isinstance(groups, list) or not groups or len(groups) != len(set(groups)) or
             any(not isinstance(group, str) or not re.fullmatch(r'sg-(?:[0-9a-f]{8}|[0-9a-f]{17})', group) for group in groups)):

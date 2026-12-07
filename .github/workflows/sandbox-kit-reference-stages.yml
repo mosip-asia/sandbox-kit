@@ -215,8 +215,8 @@ jobs:
           from kit_environments import environment, load
           selected = environment(sys.argv[1], load())
           apps = selected['public_applications']
-          if selected['profile'] != 'rdi-reference' or len(apps) != 2 or set(apps) != {'register-id', 'iam'}:
-              raise SystemExit('Public entry is restricted to RDI register-id and iam')
+          if selected['profile'] not in ('rdi-reference', 'hackathon') or len(apps) != 2 or set(apps) != {'register-id', 'iam'}:
+              raise SystemExit('Public entry is restricted to register-id and iam on the rdi-reference or hackathon profile')
           PYCODE
             if [[ "$RECIPE" == public-entry-smoke || "$RECIPE" == public-entry-smoke-create ]]; then
               python3 - <<'PYCODE'

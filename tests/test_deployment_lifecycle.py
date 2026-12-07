@@ -39,7 +39,8 @@ import verification_record
 import review_preparation
 from recovery_guard_fakes import ACCOUNT, BUCKET, KMS, VersionedS3, verified
 
-CONFIG = ke.load()
+from rdi_public_config import rdi_public
+CONFIG = rdi_public(ke.load())
 FIRST, SECOND = operator_stub.OPERATOR, 987654321                     # two accounts with Write access, as GitHub would report them
 OPERATORS = operator_stub.Repository(deployer=FIRST, colleague=SECOND)
 LOGINS = {FIRST: 'deployer', SECOND: 'colleague'}
@@ -59,11 +60,16 @@ def stamp(value):
 _granted = operator_stub.granting(OPERATORS)
 
 
+_config = mock.patch.object(ke, 'load', return_value=CONFIG)   # the code under test reads the same RDI-public variant the fixtures use
+
+
 def setUpModule():
     _granted.start()
+    _config.start()
 
 
 def tearDownModule():
+    _config.stop()
     _granted.stop()
 
 

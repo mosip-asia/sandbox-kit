@@ -226,7 +226,7 @@ class ListenerBindings(unittest.TestCase):
         binding = {'key': '/review/key', 'known_hosts': '/review/known'}
         rows = [{'path': path, 'sha256': 'a' * 64, 'private': True} for path in binding.values()]
         review = {'public_entry_scope': {'support_id': instance, 'support_ip': address}, 'public_entry_ssh': binding, 'bound_files': rows}
-        expected = render_public_servers(capacity.REF['domain'], address, ['register-id', 'iam'])
+        expected = render_public_servers(capacity.PUB['domain'], address, ['register-id', 'iam'])
         dump = ('http { server { listen 443 ssl; } ' + expected + '}').encode()
         commands = SimpleNamespace(invoke=Mock(side_effect=[b'200', b'404', b'200', b'404', dump]))
         with patch.object(capacity, 'read_bound'), patch('kit_environments.selected_public_applications', return_value=['register-id', 'iam']):
@@ -240,7 +240,7 @@ class ListenerBindings(unittest.TestCase):
         binding = {'key': '/review/key', 'known_hosts': '/review/known'}
         review = {'public_entry_scope': {'support_id': 'i-' + '1' * 17, 'support_ip': '10.0.3.10'}, 'public_entry_ssh': binding,
                   'bound_files': [{'path': path, 'sha256': 'a' * 64, 'private': True} for path in binding.values()]}
-        expected = render_public_servers(capacity.REF['domain'], '10.0.3.10', ['register-id', 'iam'])
+        expected = render_public_servers(capacity.PUB['domain'], '10.0.3.10', ['register-id', 'iam'])
         dump = ('http { server { listen 443 ssl; } ' + expected + '}').encode()
         commands = SimpleNamespace(invoke=Mock(side_effect=[b'200', b'404', b'200', b'404', dump] * 2))
         with patch.object(capacity, 'read_bound'), patch('kit_environments.selected_public_applications', return_value=['register-id', 'iam']):
@@ -254,7 +254,7 @@ class ListenerBindings(unittest.TestCase):
         binding = {'key': '/review/key', 'known_hosts': '/review/known'}
         review = {'public_entry_scope': {'support_id': 'i-' + '1' * 17, 'support_ip': '10.0.3.10'}, 'public_entry_ssh': binding,
                   'bound_files': [{'path': path, 'sha256': 'a' * 64, 'private': True} for path in binding.values()]}
-        wanted = render_public_servers(capacity.REF['domain'], '10.0.3.10', ['register-id', 'iam'])
+        wanted = render_public_servers(capacity.PUB['domain'], '10.0.3.10', ['register-id', 'iam'])
         self.assertIn('proxy_http_version 1.1;', wanted)
         older = wanted.replace('            proxy_http_version 1.1;\n', '')
         layout = 'http {\n    server { listen 443 ssl; }\n\n%s\n}\n\nstream {\n}\n'
@@ -269,6 +269,84 @@ class ListenerBindings(unittest.TestCase):
             commands = SimpleNamespace(invoke=Mock(return_value=b'http {\n}\n\nstream {\n}\n'))
             with self.assertRaisesRegex(ValueError, 'hosts stage'):
                 capacity.sync_isolated_listener(review, commands)
+
+    def test_a_host_bootstrapped_without_the_listener_gets_it_with_a_private_https_recheck(self):
+        import reference_capacity as capacity
+        binding = {'key': '/review/key', 'known_hosts': '/review/known'}
+        review = {'public_entry_scope': {'support_id': 'i-' + '1' * 17, 'support_ip': '10.0.3.10'}, 'public_entry_ssh': binding,
+                  'bound_files': [{'path': path, 'sha256': 'a' * 64, 'private': True} for path in binding.values()]}
+        wanted = render_public_servers(capacity.PUB['domain'], '10.0.3.10', ['register-id', 'iam'])
+        bare = 'http {\n    server_names_hash_bucket_size 128;\n    server { listen 443 ssl; }\n}\n\nstream {\n}\n'
+        with patch.object(capacity, 'read_bound'), patch('kit_environments.selected_public_applications', return_value=['register-id', 'iam']):
+            commands = SimpleNamespace(invoke=Mock(side_effect=[bare.encode(), b'']))
+            self.assertTrue(capacity.sync_isolated_listener(review, commands))
+            written = commands.invoke.call_args.kwargs['input'].decode()
+            self.assertIn('server_names_hash_bucket_size 512;', written)
+            self.assertIn(wanted, written)
+            script = commands.invoke.call_args.args[1][-1]
+            self.assertIn('nginx -t', script)
+            self.assertLess(script.index('systemctl reload nginx'), script.index('curl -sk'))
+            self.assertIn('nginx.conf.kit-previous nginx.conf', script.split('curl -sk', 1)[1])
+            self.assertIn('systemctl reload nginx ||', script)   # a failed reload restores the previous file too
+            self.assertIn('for try in 1 2 3 4 5', script)         # a slow reload is retried before anything is restored
+            commands = SimpleNamespace(invoke=Mock(return_value=b'http {\n}\n\nstream {\n}\n'))
+            with self.assertRaisesRegex(ValueError, 'pinned layout'):
+                capacity.sync_isolated_listener(review, commands)
+
+    def test_the_install_script_restores_the_previous_file_when_the_reload_or_the_private_check_fails(self):
+        import reference_capacity as capacity
+        import subprocess
+        binding = {'key': '/review/key', 'known_hosts': '/review/known'}
+        review = {'public_entry_scope': {'support_id': 'i-' + '1' * 17, 'support_ip': '10.0.3.10'}, 'public_entry_ssh': binding,
+                  'bound_files': [{'path': path, 'sha256': 'a' * 64, 'private': True} for path in binding.values()]}
+        bare = 'http {\n    server_names_hash_bucket_size 128;\n}\n\nstream {\n}\n'
+        with patch.object(capacity, 'read_bound'), patch('kit_environments.selected_public_applications', return_value=['register-id', 'iam']):
+            commands = SimpleNamespace(invoke=Mock(side_effect=[bare.encode(), b'']))
+            capacity.sync_isolated_listener(review, commands)
+        script = commands.invoke.call_args.args[1][-1]
+        for reload_rc, http_code, restored in (('0', '200', False), ('1', '200', True), ('0', '000', True)):
+            with self.subTest(reload=reload_rc, http=http_code), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                nginx, tools = root / 'nginx', root / 'bin'
+                nginx.mkdir(); tools.mkdir()
+                (nginx / 'nginx.conf').write_text('previous')
+                for name, body in (('sudo', 'exec "$@"'), ('nginx', 'exit 0'), ('sleep', 'exit 0'),
+                                   ('systemctl', 'exit %s' % reload_rc if reload_rc != '0' else 'exit 0'),
+                                   ('curl', 'printf %s' % http_code)):
+                    tool = tools / name
+                    tool.write_text('#!/bin/sh\n%s\n' % body)
+                    tool.chmod(0o755)
+                if reload_rc != '0':   # only the first reload fails; the restoring reload succeeds
+                    (tools / 'systemctl').write_text('#!/bin/sh\nif [ ! -e %s/once ]; then touch %s/once; exit 1; fi; exit 0\n' % (root, root))
+                run = subprocess.run(['bash', '-c', script.replace('/etc/nginx', str(nginx))], input=b'candidate',
+                                     env={'PATH': str(tools) + ':/usr/bin:/bin', 'HOME': str(root)}, capture_output=True)
+                self.assertEqual((nginx / 'nginx.conf').read_text(), 'previous' if restored else 'candidate')
+                self.assertEqual(run.returncode != 0, restored)
+
+    def test_the_names_must_resolve_privately_from_inside_the_vpc(self):
+        import reference_capacity as capacity
+        binding = {'key': '/review/key', 'known_hosts': '/review/known'}
+        review = {'public_entry_scope': {'support_id': 'i-' + '1' * 17, 'support_ip': '10.0.3.10'}, 'public_entry_ssh': binding,
+                  'bound_files': [{'path': path, 'sha256': 'a' * 64, 'private': True} for path in binding.values()]}
+        with patch.object(capacity, 'read_bound'):
+            good = SimpleNamespace(invoke=Mock(return_value=b'10.0.3.10 STREAM x\n10.0.3.10 DGRAM\n'))
+            self.assertTrue(capacity.verify_private_name_resolution(review, good)['vpc_dns_resolves_privately'])
+            wrong = SimpleNamespace(invoke=Mock(return_value=b'3.4.5.6 STREAM x\n'))
+            with self.assertRaisesRegex(ValueError, 'inside the VPC'):
+                capacity.verify_private_name_resolution(review, wrong, attempts=2, sleep=lambda _: None)
+
+    def test_the_publish_preflight_installs_the_listener_before_it_checks_the_prepared_entry(self):
+        import reference_capacity as capacity
+        order = []
+        review = {'public_entry_action': 'publish'}
+        plan = Mock(verify_binary=Mock(return_value={}))
+        with patch.object(capacity, 'PublicEntryPlan', return_value=plan), \
+                patch.object(capacity, 'sync_isolated_listener', side_effect=lambda *a: order.append('listener') or True), \
+                patch.object(capacity, 'verify_live_publication_target', side_effect=lambda *a: order.append('entry') or {}), \
+                patch.object(capacity, 'verify_publication_register_image', side_effect=lambda *a: order.append('image') or {}), \
+                patch.object(capacity, 'verify_isolated_listener', side_effect=lambda *a: order.append('check') or {}):
+            capacity.capacity_stage('verify', review, SimpleNamespace(environment=capacity.PUB['id']))
+        self.assertEqual(order, ['listener', 'entry', 'image', 'check'])
 
     def test_missing_extra_unbound_and_tampered_ssh_material_is_refused(self):
         import reference_capacity as capacity

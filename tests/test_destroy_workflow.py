@@ -115,7 +115,7 @@ class Graph(unittest.TestCase):
 
     def test_operations_on_an_existing_deployment_take_turns_and_no_other_run_waits(self):
         group = self.workflow['concurrency']['group']
-        self.assertEqual(group, "${{ contains(fromJSON('[\"destroy\",\"teardown-interrupted-chain\",\"pause\",\"resume\",\"verify\",\"publish-public-entry\",\"unpublish-public-entry\"]'), inputs.operation) && format('sandbox-kit-deployment-{0}', github.repository) || format('sandbox-kit-run-{0}', github.run_id) }}")
+        self.assertEqual(group, "${{ contains(fromJSON('[\"destroy\",\"teardown-interrupted-chain\",\"pause\",\"resume\",\"verify\"]'), inputs.operation) && format('sandbox-kit-deployment-{0}', github.repository) || format('sandbox-kit-run-{0}', github.run_id) }}")
         self.assertIs(self.workflow['concurrency']['cancel-in-progress'], False)
 
     def test_no_generated_workflow_carries_a_destroy_or_shared_teardown_job(self):

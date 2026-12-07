@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Deploy, update, roll back and inspect register-id on a retained reference environment without rebuilding its infrastructure.
+"""Deploy, update, roll back and inspect register-id on a retained environment without rebuilding its infrastructure.
 
   app_register_id.py --operation check|deploy|status|diagnose|rollback|remove --environment ID --chain-id chain-N --helm PATH --kubectl PATH --work DIR
                      [--image-digest sha256:...]
@@ -62,6 +62,8 @@ OPERATIONS = ('check', 'deploy', 'status', 'diagnose', 'rollback', 'remove')
 CHANGES = ('deploy', 'rollback', 'remove')     # these hold the environment guard and are refused once a teardown has started
 DIGEST = re.compile(r'sha256:[0-9a-f]{64}\Z')
 CHAIN = re.compile(r'chain-[0-9]{6,20}\Z')
+# Both profiles may run the application; the orchestrator installs it by itself on RDI, and on Hackathon when public access is selected.
+PROFILES = ('rdi-reference', 'hackathon')
 SECRET_KEYS = ('REDIS_URL', 'APPLICATION_STORE_KEY', 'DJANGO_SECRET_KEY', 'IDREPO_CLIENT_SECRET', 'KEYCLOAK_ADMIN_CLIENT_SECRET', 'KEYCLOAK_OIDC_CLIENT_SECRET',
                'REGISTER_ID_OPERATOR_TOKEN', 'EMAIL_PASSWORD', 'SMTP_PASSWORD')
 # What the application needs from the deployment: each is read with the administrator handoff and never changed.
@@ -674,8 +676,8 @@ def main(argv=None):
         import kit_environments as ke
         config = ke.load()
         selected = ke.environment(args.environment, config)
-        if selected['profile'] != 'rdi-reference':
-            raise Refused('only_the_reference_profile_is_supported')
+        if selected['profile'] not in PROFILES:
+            raise Refused('profile_is_not_supported')
         domain = selected['domain']
         manifest = pin()
         digest = image_digest(manifest, args.image_digest)

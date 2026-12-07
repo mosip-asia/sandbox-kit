@@ -147,61 +147,6 @@ PRIVATE = KIT / 'private'
 HAVE = (PRIVATE / 'upstream-artifacts').is_dir() and (PRIVATE / 'locked-source-git').is_dir()
 
 
-@unittest.skipUnless(HAVE, 'needs the locked artifacts and source Git cache of the operator checkout')
-class RealReviews(unittest.TestCase):
-    """The real generator, input tree, compilers and review builders, with the shipped config (CAPTCHA off): the stages the chain builds."""
-    @classmethod
-    def setUpClass(cls):
-        class Store:
-            def __init__(self):
-                self.objects = {}
-
-            def create_or_read(self, name, value):
-                self.objects.setdefault(name, value)
-                return self.objects[name], 'v1'
-        cls.config = ke.load()
-        cls.lock = json.loads((KIT / 'upstream-lock.json').read_bytes())
-        cls.cache = PRIVATE / 'upstream-artifacts'
-        cls.bundle, _ = rcreds.generate_and_retain(Store(), cls.lock, str(cls.cache))
-        cls.domain = ke.environment(ENV, cls.config)['domain']
-
-    def builders(self, directory, contract=CONTRACT):
-        root = Path(directory).resolve()
-        files = rrr.input_files(self.bundle, SAML, ('', ''), SSH, TLS, contract, rrr.admin_identity(self.domain))
-        inputs = rrr.materialize(root / 'inputs', files)
-        work = root / 'work'
-        work.mkdir(mode=0o700)
-        builders = rrr._builders(ENV, self.config, inputs, self.cache, work, 'a' * 40, dt.datetime.now(dt.timezone.utc), PRIVATE / 'locked-source-git')
-        # A controlled stand-in for the pinned kubectl, never the public network: when the cache holds no kubectl the real method downloads about 50 MB, which
-        # made the full suite flaky (a read failure mid-download). These tests prove how the reviews are built from the compiled inputs, not the download; the
-        # digest check on a found or downloaded kubectl is tested against a controlled record and server in tests/test_reference_kubectl_pin.py.
-        record = json.loads((KIT / 'terraform/upstream/kubectl-tool.json').read_text())
-        stand_in = root / 'stand-in-kubectl'
-        stand_in.write_bytes(b'#!/bin/sh\nexit 0\n')
-        stand_in.chmod(0o700)
-        builders.kubectl = lambda: (stand_in, record['sha256'], record['sha256'].encode())
-        return builders, work
-
-    def test_the_shipped_config_states_captcha_off(self):
-        self.assertIs(ke.environment(ENV, self.config)['mosip_captcha'], False)
-
-    def test_the_observation_rancher_and_platform_reviews_build_from_chain_shaped_inputs(self):
-        for stage in ('observation', 'rancher', 'platform'):
-            with self.subTest(stage), tempfile.TemporaryDirectory() as directory:
-                builders, work = self.builders(directory)
-                getattr(builders, 'build_' + stage)(work / stage)
-                self.assertTrue((work / stage / 'stage.json').is_file())
-
-    def test_the_mosip_review_builds_with_its_platform_and_observation_prerequisites(self):
-        contracts = sorted(PRIVATE.glob('*/masterdata-contract.json'))
-        if not contracts:
-            self.skipTest('needs a real masterdata contract')
-        with tempfile.TemporaryDirectory() as directory:
-            builders, work = self.builders(directory, contracts[-1].read_bytes())
-            builders.build_platform(work / 'platform-prerequisite')
-            builders.build_observation(work / 'observation-prerequisite')
-            builders.build_mosip(work / 'mosip')
-            self.assertTrue((work / 'mosip' / 'stage.json').is_file())
 
 
 if __name__ == '__main__':

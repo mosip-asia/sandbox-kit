@@ -12,14 +12,16 @@ import time
 from pathlib import Path
 
 from foundation_runner import machine_changes, verify_private_source
+from public_entry_plan import kit_profile
 from reference_cluster import verify_inventory
 from reference_runtime import SavedPlan, assert_plan, next_read_phase, read_bound
 
 KIT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(KIT / 'scripts/implementation'))
-from kit_environments import ROLE_PREFIX, dns_records, reference_identity, shared_identifiers
+from kit_environments import ROLE_PREFIX, dns_records, public_identity, reference_identity, shared_identifiers
 
 REF = reference_identity()
+PUB = public_identity()   # the environment that publishes: the RDI one, or the one that selected public access
 
 def verify_opaque_attach_inputs(plan, inputs):
     """An unknown group set is only considered for a plan made from the reviewed inputs; live membership is checked at apply."""
@@ -132,10 +134,10 @@ def validate_public_entry_review(review, plan, inputs, *, require_approved):
             review.get('capacity_apply_allowed') is not False or review.get('disposal')):
         raise ValueError('Dedicated public-entry approval state required')
     scope = review.get('public_entry_scope')
-    if not isinstance(scope, dict) or scope.get('environment') != REF['id'] or scope.get('domain') != REF['domain']:
+    if not isinstance(scope, dict) or scope.get('environment') != PUB['id'] or scope.get('domain') != PUB['domain']:
         raise ValueError('Public-entry scope differs from the registered RDI environment')
     config = inputs.get('configuration', {})
-    if config.get('environment_id') != REF['id'] or config.get('profile') != 'rdi-reference':
+    if config.get('environment_id') != PUB['id'] or config.get('profile') not in ('rdi-reference', 'hackathon'):
         raise ValueError('Public-entry plan targets another environment or profile')
     addresses = [row['address'] for row in plan.get('resource_changes', []) if row.get('mode') == 'managed']
     if len(addresses) != len(set(addresses)) or set(addresses) != set(review.get('allowed_addresses', [])):
@@ -172,14 +174,14 @@ def validate_public_entry_review(review, plan, inputs, *, require_approved):
     elif action == 'destroy':
         if inputs.get('foundation', {}).get('vpc_id') != scope.get('vpc_id') or entry is not None:
             raise ValueError('Entry removal inputs differ from the reviewed scope')
-        dns = dns_records(REF['id'])
+        dns = dns_records(PUB['id'])
         if not dns or scope.get('public_zone_id') != dns['zone_id']:
             raise ValueError('Public-entry DNS zone differs from the registered zone')
         validate_support_group_transition(plan, action='destroy', scope=scope)
     elif action in ('publish', 'unpublish'):
         if inputs.get('foundation', {}).get('vpc_id') != scope.get('vpc_id'):
             raise ValueError('Public-entry plan VPC differs from the review')
-        dns = dns_records(REF['id'])
+        dns = dns_records(PUB['id'])
         if not dns or scope.get('public_zone_id') != dns['zone_id']:
             raise ValueError('Public-entry DNS zone differs from the registered zone')
         if not isinstance(entry, dict) or entry.get('public_subnet_ids') != scope.get('subnet_ids') or (
@@ -216,7 +218,7 @@ def verify_publication_register_image(review, commands):
         register['kubectl'], '--kubeconfig', register['kubeconfig'], '--request-timeout=15s',
         '--namespace', 'register-id', 'get', 'deployment', 'register-id', '-o', 'json',
     ], timeout=25)
-    require_reviewed_register_deployment(json.loads(payload), REF['id'])
+    require_reviewed_register_deployment(json.loads(payload), PUB['id'])
     return {'register_deployment_verified': True}
 
 
@@ -234,12 +236,13 @@ def verify_live_publication_target(plan, review, commands, *, attempts=12, sleep
     try:
         hosts = [row['change']['before']['id'] for address, row in rows.items()
                  if address.startswith('module.foundation[0].aws_instance.host[')]
-        if len(hosts) != 11 or len(set(hosts)) != 11 or reviewed['support_id'] not in hosts:
-            raise ValueError('Publication requires the complete retained RDI host inventory')
+        count = 11 if kit_profile(PUB['id']) == 'rdi-reference' else 2   # the RDI topology, or the two-host selection layout
+        if len(hosts) != count or len(set(hosts)) != count or reviewed['support_id'] not in hosts:
+            raise ValueError('Publication requires the complete retained host inventory')
         scope = {
             **reviewed,
-            'account': REF['account'],
-            'region': REF['region'],
+            'account': PUB['account'],
+            'region': PUB['region'],
             'public_subnet_ids': reviewed['subnet_ids'],
             'host_ids': hosts,
             'entry_security_group_id': entry('aws_security_group.entry[0]', 'id'),
@@ -296,29 +299,49 @@ def _publication_ssh(review):
 def _reviewed_public_servers(address):
     from kit_environments import selected_public_applications
     from public_access_routes import render_public_servers
-    return render_public_servers(REF['domain'], address, selected_public_applications(REF['id']))
+    return render_public_servers(PUB['domain'], address, selected_public_applications(PUB['id']))
 
 
 def sync_isolated_listener(review, commands):
     """Bring the public listener on an already-deployed Main support up to the reviewed route policy.
 
-    Hosts write NGINX only at bootstrap, so a later route change is applied here. Only the public server blocks are
-    replaced; the private configuration around them is kept, and `nginx -t` must pass before the file is swapped.
+    Hosts write NGINX only at bootstrap, so a later route change, or a listener a host was bootstrapped without, is
+    applied here. Only the public server blocks are replaced (or added, with the larger server-name table the listener
+    needs); the private configuration around them is kept. `nginx -t` must pass before the file is swapped, and the
+    private HTTPS entry must still answer after the reload, or the previous file is restored.
     """
     ssh, address = _publication_ssh(review)
     wanted = _reviewed_public_servers(address)
     live = commands.invoke(next_read_phase(commands, 'public-entry-nginx-file'),
                            ssh + [shlex.join(['sudo', 'cat', '/etc/nginx/nginx.conf'])], timeout=40).decode()
+    marker = '\n}\n\nstream {'
     start = live.find(wanted.split('\n        ssl_reject_handshake')[0])
-    end = live.find('\n}\n\nstream {', start)
-    if start < 0 or end < 0:
-        raise ValueError('The public listener is missing from Main support; deploy the hosts stage first')
-    updated = live[:start] + wanted + live[end:]
+    if start >= 0:
+        end = live.find(marker, start)
+        if end < 0:
+            raise ValueError('The public listener on Main support cannot be located')
+        updated = live[:start] + wanted + live[end:]
+    else:
+        # A host bootstrapped without a public listener: add it where the bootstrap would have put it.
+        if live.count(marker) != 1 or live.count('http {') != 1 or 'server_names_hash_bucket_size 128;' not in live:
+            raise ValueError('The NGINX file on Main support differs from the pinned layout; deploy the hosts stage first')
+        updated = live.replace('server_names_hash_bucket_size 128;', 'server_names_hash_bucket_size 512;', 1)
+        updated = updated.replace(marker, '\n' + wanted + marker, 1)
     if updated == live:
         return False
+    private = shlex.quote(f'iam.{PUB["domain"]}')
+    resolve = shlex.quote(f'iam.{PUB["domain"]}:443:{address}')
+    restore = ("sudo cp -p nginx.conf.kit-previous nginx.conf; sudo systemctl reload nginx; "
+               "echo \"the previous NGINX file was restored (private HTTPS answered '$code')\" >&2; exit 1")
+    # The private entry must answer again after the reload; a few tries absorb a slow reload. Any failure restores the previous file.
+    check = ("ok=; for try in 1 2 3 4 5; do "
+             f"code=$(curl -sk --max-time 10 -o /dev/null -w '%{{http_code}}' --resolve {resolve} https://{private}/ || true); "
+             "case \"$code\" in 2??|3??|401|403|404) ok=1; break;; esac; sleep 3; done; "
+             f"[ -n \"$ok\" ] || {{ {restore}; }}")
     script = ('set -e; cd /etc/nginx; sudo tee kit-candidate.conf >/dev/null; '
               'sudo nginx -t -c /etc/nginx/kit-candidate.conf; sudo cp -p nginx.conf nginx.conf.kit-previous; '
-              'sudo mv kit-candidate.conf nginx.conf; sudo systemctl reload nginx')
+              'sudo mv kit-candidate.conf nginx.conf; '
+              f'sudo systemctl reload nginx || {{ {restore}; }}; ' + check)
     commands.invoke(next_read_phase(commands, 'public-entry-nginx-update'), ssh + [script],
                     input=updated.encode(), timeout=60)
     return True
@@ -329,7 +352,7 @@ def verify_isolated_listener(review, commands):
     from urllib.parse import urlencode
 
     ssh, address = _publication_ssh(review)
-    register, iam = (f'{label}.{REF["domain"]}' for label in ('register', 'iam'))
+    register, iam = (f'{label}.{PUB["domain"]}' for label in ('register', 'iam'))
     auth = '/auth/realms/mosip/protocol/openid-connect/auth?' + urlencode({
         'client_id': 'register-id', 'response_type': 'code', 'scope': 'openid',
         'redirect_uri': f'https://{register}/api/login/callback',
@@ -358,10 +381,31 @@ def verify_isolated_listener(review, commands):
             'private_configuration_sha256': checked['private_configuration_sha256']}
 
 
+def verify_private_name_resolution(review, commands, *, attempts=6, sleep=time.sleep):
+    """From inside the VPC (on Main support), the two application names must resolve to Main support's private address.
+
+    The VPN workflow adds its own hosts entries before probing, so only this check proves that the Route 53 private zones
+    answer for register and iam inside the VPC.
+    """
+    ssh, address = _publication_ssh(review)
+    names = [f'{label}.{PUB["domain"]}' for label in ('register', 'iam')]
+    for attempt in range(attempts):
+        found = {}
+        for name in names:
+            out = commands.invoke(next_read_phase(commands, 'public-entry-private-dns'),
+                                  ssh + [shlex.join(['getent', 'ahostsv4', name])], timeout=30).decode()
+            found[name] = {line.split()[0] for line in out.splitlines() if line.split()}
+        if all(addresses == {address} for addresses in found.values()):
+            return {'vpc_dns_resolves_privately': True, 'vpc_dns_names': names}
+        if attempt + 1 < attempts:
+            sleep(10)
+    raise ValueError('The application names do not resolve to Main support inside the VPC')
+
+
 def publish_entry(plan, commands):
     """Apply only after the reviewed plan, private path and candidate listener pass."""
     review = plan.review
-    if review.get('public_entry_action') != 'publish' or commands.environment != REF['id']:
+    if review.get('public_entry_action') != 'publish' or commands.environment != PUB['id']:
         raise ValueError('Publish requires the reviewed environment guard')
     decoded = plan.verify_binary('public-entry-publish')
     verify_live_publication_target(decoded, review, commands)
@@ -371,7 +415,8 @@ def publish_entry(plan, commands):
     after = verify_isolated_listener(review, commands)
     if before['private_configuration_sha256'] != after['private_configuration_sha256']:
         raise ValueError('The private NGINX configuration changed during publication')
-    return {'public_entry_action': 'publish', 'publication_applied': True, 'runtime_accepted': False}
+    names = verify_private_name_resolution(review, commands)
+    return {'public_entry_action': 'publish', 'publication_applied': True, 'runtime_accepted': False, **names}
 
 
 def unpublish_entry(plan, commands):
@@ -379,7 +424,7 @@ def unpublish_entry(plan, commands):
     from public_entry_plan import PREFIX
 
     review = plan.review
-    if review.get('public_entry_action') != 'unpublish' or commands.environment != REF['id']:
+    if review.get('public_entry_action') != 'unpublish' or commands.environment != PUB['id']:
         raise ValueError('Unpublish requires the reviewed environment guard')
     decoded = plan.verify_binary('public-entry-unpublish')
     scope = review['public_entry_scope']
@@ -392,8 +437,8 @@ def unpublish_entry(plan, commands):
         raise ValueError('Unpublish requires concrete reviewed security rule and group IDs')
 
     identity = aws(commands, 'public-entry-unpublish-identity', 'sts', 'get-caller-identity')
-    role_prefix = f"arn:aws:sts::{REF['account']}:assumed-role/{ROLE_PREFIX}-env-{REF['id']}/"
-    if identity.get('Account') != REF['account'] or not identity.get('Arn', '').startswith(role_prefix):
+    role_prefix = f"arn:aws:sts::{PUB['account']}:assumed-role/{ROLE_PREFIX}-env-{PUB['id']}/"
+    if identity.get('Account') != PUB['account'] or not identity.get('Arn', '').startswith(role_prefix):
         raise ValueError('Unpublish must run through the registered environment role')
     names = {f'{label}.{scope["domain"]}' for label in ('register', 'iam')}
 
@@ -448,7 +493,7 @@ def _detach_entry_group(decoded, commands, scope):
             if not re.fullmatch(r'eni-(?:[0-9a-f]{8}|[0-9a-f]{17})', interface):
                 raise ValueError('Main support primary interface is unavailable')
             commands.invoke('public-entry-detach-target-group', [
-                'aws', '--profile', REF['profile'], '--region', REF['region'], '--no-cli-pager', 'ec2',
+                'aws', '--profile', PUB['profile'], '--region', PUB['region'], '--no-cli-pager', 'ec2',
                 'modify-network-interface-attribute', '--network-interface-id', interface,
                 '--groups', *row['change']['after']['vpc_security_group_ids']])
 
@@ -457,7 +502,7 @@ def destroy_entry(plan, commands):
     """Delete the whole prepared or published production entry, then confirm that no entry resource or public alias remains."""
     review = plan.review
     scope = review.get('public_entry_scope') or {}
-    if (commands.environment != REF['id'] or review.get('public_entry_action') != 'destroy' or
+    if (commands.environment != PUB['id'] or review.get('public_entry_action') != 'destroy' or
             not review.get('approved') or not review.get('authorization_id')):
         raise ValueError('Entry removal requires its dedicated reviewed authorization')
     decoded = plan.verify_binary('public-entry-destroy')
@@ -521,7 +566,7 @@ def verify_support_group_membership(commands, scope, expected):
 def verify_prepared_support_groups(plan, commands, scope, *, attempts=7, sleep=time.sleep):
     """Bind the newly attached group to Terraform state and the reviewed AWS identity."""
     expected_tags = {'KitEnvironment': scope['environment'], 'KitSharedBase': scope['shared_base'],
-                     'KitProfile': 'rdi-reference', 'ManagedBy': 'mosip-sandbox-kit',
+                     'KitProfile': kit_profile(scope['environment']), 'ManagedBy': 'mosip-sandbox-kit',
                      'created-by-sandbox-kit': 'true', 'sandbox-kit-environment': scope['environment'] + '-sandbox-kit'}
     baseline = scope['support_security_group_ids']
     for attempt in range(attempts):
@@ -564,7 +609,7 @@ def _require_no_private_entry_zones(commands, scope):
 def _smoke_security_group(commands, name, required):
     result = aws(commands, next_read_phase(commands, 'public-entry-smoke-sg-read'),
                  'ec2', 'describe-security-groups', '--filters',
-                 'Name=tag:Name,Values=' + name, 'Name=tag:KitEnvironment,Values=' + REF['id'], '--output', 'json')
+                 'Name=tag:Name,Values=' + name, 'Name=tag:KitEnvironment,Values=' + PUB['id'], '--output', 'json')
     groups = result.get('SecurityGroups')
     if (not isinstance(groups, list) or len(groups) > 1 or
             (required is True and len(groups) != 1) or (required is False and groups)):
@@ -633,8 +678,8 @@ def _smoke_dns_inventory(commands, scope, *, expected_names, load_balancer=None,
 
 def _verify_smoke_role(commands):
     identity = aws(commands, next_read_phase(commands, 'public-entry-smoke-identity'), 'sts', 'get-caller-identity')
-    prefix = f"arn:aws:sts::{REF['account']}:assumed-role/{ROLE_PREFIX}-env-{REF['id']}/"
-    if identity.get('Account') != REF['account'] or not identity.get('Arn', '').startswith(prefix):
+    prefix = f"arn:aws:sts::{PUB['account']}:assumed-role/{ROLE_PREFIX}-env-{PUB['id']}/"
+    if identity.get('Account') != PUB['account'] or not identity.get('Arn', '').startswith(prefix):
         raise ValueError('Smoke entry must run through the registered environment role')
 
 
@@ -642,7 +687,7 @@ def create_smoke_entry(plan, commands):
     """Create source-restricted NLB and temporary aliases with no registered backend."""
     review = plan.review
     scope = review.get('public_entry_scope') or {}
-    if (commands.environment != REF['id'] or review.get('public_entry_action') != 'smoke-create' or
+    if (commands.environment != PUB['id'] or review.get('public_entry_action') != 'smoke-create' or
             not review.get('approved') or not review.get('authorization_id')):
         raise ValueError('Smoke create requires its dedicated reviewed authorization')
     decoded = plan.verify_binary('public-entry-smoke-create')
@@ -700,7 +745,7 @@ def cleanup_smoke_entry(plan, commands):
 
     review = plan.review
     scope = review.get('public_entry_scope') or {}
-    if (commands.environment != REF['id'] or review.get('public_entry_action') != 'smoke-cleanup' or
+    if (commands.environment != PUB['id'] or review.get('public_entry_action') != 'smoke-cleanup' or
             not review.get('approved') or not review.get('authorization_id')):
         raise ValueError('Smoke cleanup requires its dedicated reviewed authorization')
     decoded = plan.verify_binary('public-entry-smoke-cleanup')
@@ -790,7 +835,7 @@ def capacity_stage(action, review, commands):
                     raise ValueError('Smoke cleanup requires the cleanup action')
                 return cleanup_smoke_entry(plan, commands)
             if review['public_entry_action'] == 'prepare':
-                if action != 'deploy' or commands.environment != REF['id']:
+                if action != 'deploy' or commands.environment != PUB['id']:
                     raise ValueError('Public-entry prepare requires deploy in the reviewed environment')
                 decoded = plan.verify_binary('public-entry-prepare-precheck')
                 scope = review['public_entry_scope']
@@ -821,9 +866,11 @@ def capacity_stage(action, review, commands):
         result = {'action': action, 'public_entry_action': review['public_entry_action'],
                   'capacity_applied': False, 'runtime_accepted': False}
         if review['public_entry_action'] == 'publish':
+            # The listener comes first: the load balancer's health check on the private port only passes once the host listens there,
+            # and a host bootstrapped without a public listener has none until it is installed here. Nothing is opened to the internet by it.
+            result['public_listener_updated'] = sync_isolated_listener(review, commands)
             result['prepared_entry'] = verify_live_publication_target(decoded, review, commands)
             result.update(verify_publication_register_image(review, commands))
-            result['public_listener_updated'] = sync_isolated_listener(review, commands)
             result.update(verify_isolated_listener(review, commands))
         return result
     if action not in ('verify', 'deploy', 'reapply', 'cleanup'):

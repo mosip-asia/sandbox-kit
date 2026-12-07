@@ -19,6 +19,7 @@ domain from here instead of literals.
 """
 import argparse
 import copy
+import importlib.util
 import ipaddress
 import json
 import os
@@ -53,8 +54,8 @@ def public_access_problems(env_id, env, zone):
     problems = []
     if set(applications) != PUBLIC_APPLICATIONS:
         problems.append('%s: public access must select register-id and iam together for sign-in' % env_id)
-    if env.get('profile') != 'rdi-reference':
-        problems.append('%s: public access is currently restricted to the RDI profile' % env_id)
+    if env.get('profile') not in ('rdi-reference', 'hackathon'):
+        problems.append('%s: public access is available for the rdi-reference and hackathon profiles' % env_id)
     if env.get('dns_records') is not True or not zone:
         problems.append('%s: public access needs managed DNS and a hosted zone' % env_id)
     return problems
@@ -215,6 +216,15 @@ def network_problems(network, region):
     return problems
 
 
+def vpn_max_hours():
+    """The longest personal VPN registration. It is defined once, in the program the gateway runs, which has to stand alone there."""
+    source = Path(__file__).resolve().parents[1] / 'operations' / 'vpn_gateway_peers.py'
+    spec = importlib.util.spec_from_file_location('kit_vpn_gateway_limits', source)
+    program = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(program)
+    return program.MAX_HOURS
+
+
 def check(config, only_environment=None):
     from profile_selection import registry
     from profile_sizes import load_sizes
@@ -272,13 +282,17 @@ def check(config, only_environment=None):
     if not isinstance(access, dict) or set(access) - {'private_probe_ip', 'personal_vpn_expiry_hours'} or not probe_ok:
         problems.append('access may only set private_probe_ip, a private IPv4 address, and personal_vpn_expiry_hours')
     expiry = access.get('personal_vpn_expiry_hours') if isinstance(access, dict) else None
-    if isinstance(access, dict) and 'personal_vpn_expiry_hours' in access and (type(expiry) is not int or not 1 <= expiry <= 168):
-        problems.append('access.personal_vpn_expiry_hours must be an integer from 1 to 168')
+    longest = vpn_max_hours()
+    if isinstance(access, dict) and 'personal_vpn_expiry_hours' in access and (type(expiry) is not int or not 1 <= expiry <= longest):
+        problems.append('access.personal_vpn_expiry_hours must be an integer from 1 to %d' % longest)
     if 'network' in config:
         problems.extend(network_problems(config['network'], aws.get('region', '')))
     references = [i for i, e in config['environments'].items() if e.get('profile') == 'rdi-reference']
     if len(references) > 1:
         problems.append('at most one rdi-reference environment')
+    public = [i for i, e in config['environments'].items() if isinstance(e, dict) and isinstance(e.get('public_access'), dict) and e['public_access'].get('applications')]
+    if len(public) > 1:
+        problems.append('at most one environment selects public access (%s do); one AWS account has one public environment' % ', '.join(sorted(public)))
     entries = config['environments'].items() if only_environment is None else [
         (only_environment, config['environments'][only_environment])]
     for env_id, env in entries:
@@ -465,6 +479,26 @@ def reference_identity(config=None):
             'bucket': scope['bucket'], 'profile': aws_profile(config), 'label': names['label'],
             'identity_tags': names['identity_tags'], 'state_prefix': names['state_prefix'],
             'hosts': {prefix: '%s.%s' % (prefix, domain) for prefix in REFERENCE_HOST_PREFIXES}}
+
+
+def public_environment_id(config=None):
+    """The one environment that selects public access, or None when none does."""
+    config = config or load()
+    ids = [i for i, e in config['environments'].items() if isinstance(e.get('public_access'), dict) and e['public_access'].get('applications')]
+    return ids[0] if len(ids) == 1 else None
+
+
+def public_identity(config=None):
+    """Identity of the environment that publishes, whatever its profile; the reference identity when none selects public access.
+
+    It has the keys the public-entry modules read from reference_identity(): id, domain, account, region, profile,
+    label and identity_tags."""
+    config = config or load()
+    env_id = public_environment_id(config)
+    if env_id is None or config['environments'][env_id]['profile'] == 'rdi-reference':
+        return reference_identity(config)
+    ident = selection_identity(env_id, config)
+    return {key: ident[key] for key in ('id', 'domain', 'account', 'region', 'bucket', 'profile', 'label', 'identity_tags', 'kit_profile')}
 
 
 def selection_environments(config=None):
