@@ -167,15 +167,15 @@ terraform -chdir=terraform/bootstrap apply -state="$P/bootstrap.tfstate" "$P/boo
 `OWNER/REPO` in a GitHub URL is a placeholder, not a literal repository name. For example, a fork might be `my-org/sandbox-kit`. If `gh api` returns 404, check the name, `gh auth status` and the authenticated account's access. In a fresh account the expected plan creates resources; investigate unexpected changes. The roles trust only your repository and its configured branch. Preserve `$P/bootstrap.tfstate` and its backups; the second pass uses the same state.
 
 > **Only ONE environment per repository and AWS account can be public.**
-> In the shipped `sandbox-kit.config.json`, `sandboxkit` (RDI) has `"public_access": {"applications": ["register-id", "iam"]}` (public ON) and `hackathon-small` has no `public_access` (public OFF). If you set both, the config check fails with "at most one environment selects public access".
+> In the shipped `sandbox-kit.config.json`, `hackathon-small` has `"public_access": {"applications": ["register-id", "iam"]}` (public ON) and `sandboxkit` (RDI) has no `public_access` (public OFF). If you select it for both, the config check fails with "at most one environment selects public access".
 >
-> **To publish Hackathon instead of RDI:**
-> 1. If RDI's entry is published, `destroy` that deployment first (or confirm its entry is gone).
-> 2. In `sandbox-kit.config.json`, remove `public_access` from `sandboxkit`.
-> 3. Add `"public_access": {"applications": ["register-id", "iam"]}` to `hackathon-small`.
-> 4. Generate the bootstrap inputs again and re-apply the bootstrap with the same state (see below).
+> **The public-entry permissions belong to the environment that selects public access, and they are applied by the one-time bootstrap, not by the workflows.** Changing `public_access` in the config alone is therefore not enough. The deploy's preflight reads the entry's load balancer and target group with the environment's own role (only the public-entry policy grants those reads) and stops with `public_entry_permissions` failed (`PublicEntryPermissionsMissing`) when the role cannot. To move public access to another environment:
+> 1. If the current entry is published, `destroy` that deployment first (or confirm its entry is gone).
+> 2. In `sandbox-kit.config.json`, remove `public_access` from the old environment and to `{"applications": ["register-id", "iam"]}` on the new one; commit and push.
+> 3. Generate the bootstrap inputs again (with the live VPC and private subnet IDs from the account, as in step 3.4, not from an old setup folder) and plan against the **same bootstrap state**. The expected plan changes only IAM: the managed policy `sandboxkit-reference-public-entry` and its attachment, and the inline policy `sandboxkit-reference-public-entry-dns`, move to the new environment's role (2 to add, 1 to change, 2 to destroy). Investigate anything else.
+> 4. Apply that plan, then run `deploy`. The preflight also runs before `pause`, `resume` and `destroy`, so a role without these permissions cannot remove an entry either: apply the setup first.
 >
-> Never remove the selection from an environment whose entry is still published: `status`, `pause` and `destroy` could then no longer clean the entry up. If you only run one profile (the intended use), put the selection on that one environment. Omit `public_access` from every environment you do not intend to deploy publicly; do not leave an empty list or a second selection.
+> Never remove the selection from an environment whose entry is still published: `status`, `pause` and `destroy` could then no longer clean the entry up. If you only run one profile (the intended use), put the selection on that one environment. Omit a second selection; do not select both.
 
 **Public access:** if an environment sets `public_access` (see [Using your sandbox](USING-YOUR-SANDBOX.md#public-access-selection)), it must be an `rdi-reference` or `hackathon` environment with `dns_records: true`, and only one environment may select it, because the Kit allows one public entry per repository and AWS account. The input generator then adds the public-entry permissions to the bootstrap. If you add `public_access` after the bootstrap, generate the inputs again and re-apply it with the same state. These permissions include `route53:*` on all resources of the account, so use an account where that is acceptable.
 

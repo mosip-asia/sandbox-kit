@@ -46,7 +46,7 @@ def managed_type_summary(resources):
 # Where each check's input comes from, so a failure names the input and its source and never a value.
 SOURCES = {'config': 'repository config', 'github_context': 'github context', 'actor': 'github context', 'authorization': 'protected store',
            'identity': 'aws read', 'bucket_versioning': 'aws read', 'bucket_encryption': 'aws read', 'shared_base': 'aws read', 'gateway_private_source': 'aws read',
-           'hosted_zone': 'aws read', 'shared_base_and_storage': 'aws read', 'capacity_offerings': 'aws read', 'capacity_quota': 'aws read',
+           'hosted_zone': 'aws read', 'public_entry_permissions': 'aws read', 'shared_base_and_storage': 'aws read', 'capacity_offerings': 'aws read', 'capacity_quota': 'aws read',
            'external_store': 'protected store', 'tls_material': 'protected store (tls pair)', 'caches': 'protected store (artifact and data caches)',
            'environment_guard_absent': 'protected state', 'environment_listing_complete': 'protected state',
            'environment_listing_unlocked': 'protected state', 'environment_state_empty': 'protected state',
@@ -316,6 +316,32 @@ def report(environment, config_path=None, actions=None, secrets=None, aws=aws_re
         data = cloud('route53', 'get-hosted-zone', '--id', zone)
         if data['HostedZone']['Id'].split('/')[-1] != zone:
             raise CheckFailure()
+
+    def public_entry_permissions():
+        # The roles get the public-entry permissions from the one-time setup, for the single environment that selects public access.
+        # After the selection moves to another environment the setup must be applied again; without this check the deployment runs to
+        # the register step before the missing read is noticed. The load balancer reads are granted only by the public-entry policy, so a
+        # denied read means the setup was not applied for this environment. An entry that does not exist yet is the expected answer.
+        # The DNS policy moves with it in the same setup apply; a read call cannot tell it apart, because the base role already lists
+        # record sets.
+        config = context['config']
+        if not ke.selected_public_applications(environment, config):
+            return
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        import public_entry_status
+        name = public_entry_status.entry_name(environment)
+        reads = ((('elbv2', 'describe-load-balancers', '--names', name), 'LoadBalancerNotFound'),
+                 (('elbv2', 'describe-target-groups', '--names', name), 'TargetGroupNotFound'))
+        for arguments, absent in reads:
+            try:
+                cloud(*arguments)
+            except AwsReadFailed as error:
+                if error.code == absent:
+                    continue
+                failure = CheckFailure()
+                failure.code = ('PublicEntryPermissionsMissing' if error.code in ('AccessDenied', 'AccessDeniedException', 'UnauthorizedOperation', 'UnauthorizedAccess')
+                                else error.code)
+                raise failure from None
 
     def external_store():
         sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -594,6 +620,7 @@ def report(environment, config_path=None, actions=None, secrets=None, aws=aws_re
         ('shared_base', ('config', 'identity'), shared_base),
         ('gateway_private_source', ('shared_base',), gateway_private_source),
         ('hosted_zone', ('config', 'identity'), hosted_zone),
+        ('public_entry_permissions', ('config', 'identity'), public_entry_permissions),
         ('external_store', ('config', 'identity'), external_store),
         ('tls_material', ('config', 'identity', 'external_store'), tls_material),
         ('shared_base_and_storage', ('bucket_versioning', 'bucket_encryption', 'shared_base', 'external_store'), shared_storage),

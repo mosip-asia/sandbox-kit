@@ -294,6 +294,53 @@ class PreflightTests(unittest.TestCase):
         self.assertEqual(result['checks']['config']['status'], 'failed')
         self.assertNotIn('secret-value', json.dumps(result))
 
+    def test_public_entry_permissions_are_read_before_deployment(self):
+        """The entry's own reads must be allowed for the environment that selects public access; an entry that does not exist yet is fine."""
+        config = json.loads((KIT / 'sandbox-kit.config.json').read_text())
+        for row in config['environments'].values():
+            row['public_access'] = {'applications': []}
+        env = next(name for name, row in config['environments'].items() if row['profile'] == 'hackathon')
+        config['environments'][env]['public_access'] = {'applications': ['register-id', 'iam']}
+        path = Path(tempfile.mkdtemp(prefix='preflight-config-')) / 'config.json'
+        path.write_text(json.dumps(config))
+        actions = {'repository': config['github']['repository'], 'ref': 'refs/heads/' + config['github'].get('branch', 'main')}
+        account = config['aws']['account_id']
+        calls = []
+        def allowed(*args, region):
+            calls.append(args[:2])
+            if args[:2] == ('sts', 'get-caller-identity'):
+                return {'Account': account, 'Arn': 'arn:aws:sts::%s:assumed-role/sandboxkit-actions-env-%s/session' % (account, env)}
+            if args[:2] == ('elbv2', 'describe-load-balancers'):
+                raise preflight.AwsReadFailed('LoadBalancerNotFound')
+            if args[:2] == ('elbv2', 'describe-target-groups'):
+                raise preflight.AwsReadFailed('TargetGroupNotFound')
+            raise RuntimeError('not needed here')
+        result = report(env, config_path=path, actions=actions, aws=allowed)
+        self.assertEqual(result['checks']['public_entry_permissions']['status'], 'passed')
+        self.assertIn(('elbv2', 'describe-load-balancers'), calls)
+        self.assertIn(('elbv2', 'describe-target-groups'), calls)
+        for operation in ('describe-load-balancers', 'describe-target-groups'):
+            def denied(*args, region):
+                if args[:2] == ('elbv2', operation):
+                    raise preflight.AwsReadFailed('AccessDenied')
+                return allowed(*args, region=region)
+            blocked = report(env, config_path=path, actions=actions, aws=denied)
+            self.assertEqual(blocked['checks']['public_entry_permissions']['status'], 'failed', operation)
+            self.assertEqual(blocked['checks']['public_entry_permissions']['code'], 'PublicEntryPermissionsMissing')
+        def throttled(*args, region):
+            if args[0] == 'elbv2':
+                raise preflight.AwsReadFailed('Throttling')
+            return allowed(*args, region=region)
+        self.assertEqual(report(env, config_path=path, actions=actions, aws=throttled)['checks']['public_entry_permissions']['code'], 'Throttling')
+        other = next(name for name in config['environments'] if name != env)
+        calls.clear()
+        def other_identity(*args, region):
+            data = allowed(*args, region=region)
+            return {**data, 'Arn': data['Arn'].replace(env, other)} if args[:2] == ('sts', 'get-caller-identity') else data
+        unselected = report(other, config_path=path, actions=actions, aws=other_identity)
+        self.assertEqual(unselected['checks']['public_entry_permissions']['status'], 'passed')
+        self.assertNotIn(('elbv2', 'describe-load-balancers'), calls)
+
     def test_graph_and_empty_report_fail_closed(self):
         self.assertFalse(run_checks([])['passed'])
         with self.assertRaises(ValueError):
