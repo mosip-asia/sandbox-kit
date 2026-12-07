@@ -121,7 +121,7 @@ class ReadOnlyTests(unittest.TestCase):
 
 class TargetTests(unittest.TestCase):
     def test_the_mosip_stage_review_shape_names_no_freshness_service_and_the_default_section_is_used(self):
-        """Found live (chain-45256486141 mosip apply): reference_template builds the MOSIP-stage postgres section WITHOUT freshness_service; the reader raised KeyError."""
+        """Use the default freshness service when a MOSIP review omits freshness_service."""
         import reference_template
         self.assertEqual(pr.FRESHNESS_SERVICE, reference_template.FRESHNESS)
         with tempfile.TemporaryDirectory() as directory:
@@ -159,7 +159,7 @@ class TargetTests(unittest.TestCase):
 
 
 class SelectionTargetTests(unittest.TestCase):
-    """The hackathon MOSIP review has bootstrap.kubernetes only (the shape that crashed run 44780169949)."""
+    """The hackathon MOSIP review has bootstrap.kubernetes only."""
 
     def review(self, directory, bootstrap):
         path = Path(directory, 'review.json')
@@ -221,7 +221,7 @@ class ProbeScriptTests(unittest.TestCase):
 
 
 class InconclusiveTests(unittest.TestCase):
-    BARE = 'dns=ok\naddr=10.0.3.250\ntcp_tool=bash\ntcp=fail\n'                 # what the in-pod probe printed in chain 44874837951
+    BARE = 'dns=ok\naddr=10.0.3.250\ntcp_tool=bash\ntcp=fail\n'                 # Minimal in-pod probe output.
 
     def test_a_failure_with_no_reason_is_inconclusive_and_the_next_pod_decides(self):
         result, runner = run(self.BARE, OK)
@@ -349,7 +349,7 @@ class NonPostgresListenerTests(unittest.TestCase):
                 with self.subTest(tools=tools, case=name):
                     fields, layer = self.verdict(tools, **args)
                     self.assertEqual(fields['tcp'], 'ok')                          # reachable...
-                    self.assertIsNotNone(layer)                                    # ...and still not ready
+                    self.assertIsNotNone(layer)                                    # ... and still not ready
                     self.assertIn(layer, ('postgres', 'postgres_unverified'))
 
     def test_a_postgres_server_answering_the_startup_message_passes_for_python_and_bash(self):
@@ -472,7 +472,7 @@ class ReadOnlyFilesystemTests(unittest.TestCase):
         self.assertNotIn('python3', fields['tools'].split(','))
 
 
-# What the retained records of chain 44874837951 say about the selected pod, and nothing the records do not say.
+# Pod metadata fixture for readiness checks.
 RETAINED_POD = ('istio-operator', 'istio-operator-576479977f-6rpkw')
 RETAINED_NODE_POD = ('kube-system', 'cloud-controller-manager-hackathon-small-main-control-1')
 RETAINED_PROBE_OUTPUT = 'probe_host=postgres.hackathon-small.sandbox.fixture.invalid\ndns_tool=getent\ndns=ok\naddr=10.0.3.250\nnet_route=10.0.3.250 via 169.254.1.1 dev eth0 src 10.42.0.12 uid 1337 \nnet_route=    cache \ntcp=fail\n'

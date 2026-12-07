@@ -378,7 +378,7 @@ class LostOutput(unittest.TestCase):
         own_state, locks, guard = statements['OwnState'], statements['OwnLayerLocks'], statements['OwnOperationGuard']
         self.assertIn('"s3:GetObject", "s3:PutObject"]', own_state)
         self.assertNotIn('s3:DeleteObject', own_state)                       # markers are under this statement: no delete
-        self.assertIn('${each.value.state_prefix}/*"', own_state)             # ...and environments/<env>/drill/<run>/ is inside the prefix
+        self.assertIn('${each.value.state_prefix}/*"', own_state)             # ... and environments/<env>/drill/<run>/ is inside the prefix
         self.assertIn('s3:DeleteObject', locks)
         self.assertIn('*.tflock', locks)
         self.assertIn('s3:DeleteObject', guard)

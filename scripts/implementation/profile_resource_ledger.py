@@ -148,7 +148,7 @@ def parse_usage(paths):
 
 def platform(live_pods, usage):
     """Requests of what one Kubernetes node runs besides the selection: RKE2 static pods, one pod of
-    each system DaemonSet, system singletons and Istio. Monitoring, logging and Rancher are left out (D5)."""
+    each system DaemonSet, system singletons and Istio. Monitoring, logging and Rancher are left out."""
     pods = json.loads(Path(live_pods).read_text())['items']
 
     def requests(pod):

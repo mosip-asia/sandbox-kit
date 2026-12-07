@@ -53,3 +53,7 @@ tests/needs_cache/test_selection_template.py:private-key:35
 tests/needs_cache/test_selection_template.py:private-key:37
 tests/needs_cache/test_reference_template.py:private-key:341
 tests/needs_cache/test_reference_template.py:private-key:342
+tests/test_journey_route_bindings.py:private-key:82
+tests/test_reference_template.py:private-key:111
+tests/test_reference_template.py:private-key:112
+tests/test_selection_template.py:private-key:146

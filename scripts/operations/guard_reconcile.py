@@ -141,10 +141,6 @@ def reconcile_same_run(run, jobs, repository, current, own_prefix, environment, 
     return {'owner_run': current, 'released': released}
 
 
-# Kit workflows outside the `sandbox-kit-` names that take the environment guard (private repository only): a guard they leave behind is released like any other.
-OTHER_GUARD_OWNERS = ('.github/workflows/diagnostic_dev-app.yml',)
-
-
 def reconcile_completed_run(run, jobs, repository, current, environment, objects, delete, now, layers=('machines', 'platform', 'mosip')):
     """Release the guard and Terraform locks a run that has ENDED left behind (a destroy that was cancelled or lost its runner).
 
@@ -158,7 +154,7 @@ def reconcile_completed_run(run, jobs, repository, current, environment, objects
     if str(body.get('run_id')) != str(run.get('id')) or run.get('id') == current or body.get('repository') != repository:
         raise ValueError('The retained guard does not name this ended run')
     path = str(run.get('path', '')).split('@')[0]
-    if run.get('repository', {}).get('full_name') != repository or not (path.startswith('.github/workflows/sandbox-kit-') or path in OTHER_GUARD_OWNERS):
+    if run.get('repository', {}).get('full_name') != repository or not path.startswith('.github/workflows/sandbox-kit-'):
         raise ValueError('Guard owner must be a Kit workflow run of this repository')
     if run.get('status') != 'completed' or any(job.get('status') != 'completed' for job in jobs):
         raise ValueError('Guard owner run is still active; its processes may still be running')

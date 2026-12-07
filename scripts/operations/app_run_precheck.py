@@ -25,7 +25,7 @@ def check(runs, current_run):
         path = str(run.get('path', '')).split('@', 1)[0]
         name = path.rsplit('/', 1)[-1]
         if (name.startswith('sandbox-kit-orchestrator') or name.startswith('sandbox-kit-chain-') or
-                name in ('sandbox-kit-unattended-chain.yml', 'sandbox-kit-app-update.yml', 'diagnostic_dev-app.yml',
+                name in ('sandbox-kit-unattended-chain.yml', 'sandbox-kit-app-update.yml',
                          'sandbox-kit-foundation.yml', 'sandbox-kit-shared-base.yml')):
             raise Refused('A deployment or app update is running or waiting. Wait for it to finish, then retry.')
 

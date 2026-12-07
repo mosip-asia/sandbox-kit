@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Environment naming, DNS and TLS from sandbox-kit.config.json (D6).
+# Sandbox Kit implementation by Mehul Parmar.
+"""Environment naming, DNS and TLS from sandbox-kit.config.json.
 
 Every Kit environment, reference or selection profile, is declared once:
   environments.<id>.profile    a registered profile (terraform/profiles/profiles.json)
@@ -10,10 +11,10 @@ Every Kit environment, reference or selection profile, is declared once:
   environments.<id>.esignet.captcha  eSignet reCAPTCHA on (true) or off (false)
   environments.<id>.mosip_captcha   MOSIP pre-registration reCAPTCHA on (true) or off (false, the default). Reference profile only;
                                on needs the owner's MOSIP_CAPTCHA_SITE_KEY and MOSIP_CAPTCHA_SECRET_KEY, off needs neither
-  environments.<id>.optional_groups  optional; {group: true|false} for the profile's optional groups (D1)
+  environments.<id>.optional_groups  optional; {group: true|false} for the profile's optional groups
   environments.<id>.tags       optional non-secret AWS tags (Kit identity tags are derived, never set here)
   shared_base                  the shared base every environment runs beside: id and its machine groups
-  capacity.vcpu_quota          the account's recorded vCPU quota for the capacity check (D9)
+  capacity.vcpu_quota          the account's recorded vCPU quota for the capacity check
 No secret value belongs in the file. Compilers take the environment id and
 domain from here instead of literals.
 """

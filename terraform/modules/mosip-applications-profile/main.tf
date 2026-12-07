@@ -13,7 +13,7 @@
 # also covers recovery passes where a release already exists.
 #
 # mosip-release accepts layer "mosip" for any environment declared in
-# sandbox-kit.config.json (D6); this module passes its environment through unchanged.
+# sandbox-kit.config.json; this module passes its environment through unchanged.
 terraform {
   required_version = "= 1.16.0"
   required_providers {

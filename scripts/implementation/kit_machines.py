@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Machine groups, environment-contract configuration and capacity for declared environments (D4, D9).
+"""Machine groups, environment-contract configuration and capacity for declared environments.
 
 Every profile keeps terraform/profiles/<directory>/machines.json:
   - a reference profile lists fixed groups per size (instance_type and count in each group);
@@ -136,7 +136,7 @@ def foundation_inputs(config, vpc_id, private_subnet_id, availability_zone, ssh_
 
 
 def capacity(config=None):
-    """vCPU of every declared environment plus the shared base, against the recorded quota (D9)."""
+    """vCPU of every declared environment plus the shared base, against the recorded quota."""
     config = config or load()
     types = instance_types()
     rows = {}

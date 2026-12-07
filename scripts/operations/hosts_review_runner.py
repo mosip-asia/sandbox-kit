@@ -36,7 +36,7 @@ import tls_store
 
 PUBLIC_LABELS = ('api', 'prereg', 'pmp', 'admin', 'iam')  # MOSIP UI hosts and Main IAM (the selection profiles, whose renderer keeps iam on the internal gateway)
 # The reference profile uses the list its manually orchestrated chain proved (`reference_chain_builders.PUBLIC_LABELS`): Main IAM is NOT a public host. A host in
-# the public server_name block is proxied to the public Istio gateway, and Keycloak's route is on the internal one (chain 45112880177: token HTTP 404).
+# the public server_name block is proxied to the public Istio gateway, and Keycloak's route is on the internal one.
 REFERENCE_PUBLIC_LABELS = ('api', 'prereg', 'pmp', 'admin')
 
 

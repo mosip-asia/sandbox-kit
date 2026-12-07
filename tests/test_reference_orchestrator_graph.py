@@ -72,7 +72,7 @@ def simulate(workflow, inputs, outputs, fail=(), start_ok=True):
             progressed = True
             expression = job.get('if')
             # GitHub's implicit success() looks at every job in the dependency chain, not only the direct needs;
-            # run 44855207466 skipped platform_plan because an ancestor (obs_apply) was skipped.
+            # a run skipped platform_plan because an ancestor (obs_apply) was skipped.
             deps_ok = all(results[n] == 'success' for n in ancestors(jobs, name))
             if expression is None:
                 run = deps_ok

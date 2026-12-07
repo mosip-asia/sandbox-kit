@@ -1,6 +1,6 @@
 """The sealed hosts bundle is retained in, and restored from, the encrypted store for every profile.
 
-Regression for chain 44921595018 (sandboxkit): the reference hosts review carried the bytes of all 267 locked artifacts (1.012 GiB
+Regression: the reference hosts review carried the bytes of all 267 locked artifacts (1.012 GiB
 together) inside `bundle.tar`, and `chain_stage_output.retain` refuses any file over MAX_BYTES (1 GiB), so the review failed with
 `OutputFailure: inputs`. The apply already places every bound artifact from the artifact cache by digest and verifies it as it is
 consumed, so the bytes need not travel in the bundle. These tests use the real runner, the real retain and read, and the real restore

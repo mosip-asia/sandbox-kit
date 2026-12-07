@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "profile": "rdi-reference",
-  "note": "The reference machine groups, one fixed layout (size full). Copied from the reviewed protected machine inputs of 21 October 2026 (no secret fields); the protected inputs stay the deployment source. Used for capacity planning (D9) and as the model for selection-profile layouts.",
+  "note": "Machine groups, roles and disks for the full RDI reference deployment.",
   "sizes": {
     "full": {
       "groups": {

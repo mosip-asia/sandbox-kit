@@ -1,6 +1,6 @@
 """The real reference review builders run against the directory the real cache fill produces.
 
-Regression for run 44983777911: `obs_review` failed with FileNotFoundError for the NFS CSI chart. The runner tests replace the
+Regression: `obs_review` failed with FileNotFoundError for the NFS CSI chart. The runner tests replace the
 builders with fakes and skip the cache fill, and the real-builder tests need private data, so the fill and the builders had never
 met offline. Here they meet with the real lock, the real observation and Rancher records and the real cache fill. Only bytes are
 synthetic: each cached object is the marker `digest:<sha>`, and `hashlib` is shimmed in the cache modules so that the marker hashes to

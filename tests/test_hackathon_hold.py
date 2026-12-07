@@ -325,8 +325,7 @@ class Workflow(unittest.TestCase):
 
 
 class HoldReachesThePreflightAndTheStart(unittest.TestCase):
-    """Run 45744480044 died in the preflight: the stored authorization of a hold lives hold days plus 36 hours, and the preflight and the chain start re-derive it from the
-    environment. They were never told the hold, so they expected 72 hours and refused the record. The dispatch's hold has to reach both."""
+    """Pass hold duration to preflight and chain start so authorization expiry matches."""
     NOW = dt.datetime(2026, 11, 26, 3, 0, tzinfo=dt.timezone.utc)
 
     def stored_and_actions(self, env_vars):

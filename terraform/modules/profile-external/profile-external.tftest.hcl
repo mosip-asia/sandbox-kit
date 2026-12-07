@@ -1,4 +1,4 @@
-# Offline plan with mock providers for a hackathon environment's external services (D3 Option A).
+# Offline plan with mock providers for a hackathon environment's external services.
 # Inputs are compiled offline by scripts/implementation/profile_external_inputs.py --offline-fixture
 # (placeholder credentials only).
 mock_provider "helm" {}

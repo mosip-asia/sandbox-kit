@@ -1,6 +1,6 @@
 """A reference stage's post-apply inspection reads the cluster and nothing else, in the directory its deploy just used.
 
-Regression for run 45007385892 (sandboxkit): `obs_apply` deployed the Observation stage (Rancher and Keycloak running), then failed at
+Regression: `obs_apply` deployed the Observation stage (Rancher and Keycloak running), then failed at
 `Inspect live cluster resources against the saved plan` with exit code 1. The chain runs `reference_stages.py --action inspect` with the
 same `--work` directory as the deploy and the same saved first-install plan. For a reference cluster stage that ran the whole stage
 machinery again: `InitializationRecord.restore()` refuses a command directory that already holds the record ("Use a fresh command

@@ -1,4 +1,4 @@
-"""The profile platform compile reuses the reference prerequisites and drops what D5 removes; module fixtures stay current."""
+"""The profile platform compile reuses the reference prerequisites and omits observation services; module fixtures stay current."""
 import json
 from pathlib import Path
 import sys

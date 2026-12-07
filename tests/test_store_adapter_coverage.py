@@ -1,6 +1,4 @@
-"""Every S3 method a chain script calls on a store client must exist on the real adapter the chains use (ChainStoreAwsCli), and every adapter response must keep the shape the
-callers read. Chain 45151836190 passed the platform apply and then failed at the MOSIP review on a boto-shaped assumption (`LastModified.tzinfo`) the adapter does not meet,
-which an offline fake of the store had hidden; The same class also affected the development-path collectors (`list_objects_v2`).
+"""ChainStoreAwsCli supports the methods and response shapes used by its callers.
 
 REAL: the scripts' source (scanned) and ChainStoreAwsCli. SIMULATED: nothing."""
 from pathlib import Path

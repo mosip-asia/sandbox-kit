@@ -1,4 +1,4 @@
-"""Machine groups, contract configuration and capacity come from the profile files and sandbox-kit.config.json (D4, D9)."""
+"""Machine groups, contract configuration and capacity come from the profile files and sandbox-kit.config.json."""
 import copy
 import json
 from pathlib import Path
@@ -51,7 +51,7 @@ class Machines(unittest.TestCase):
         self.assertEqual(vcpu(vms), 10)
 
     def test_reference_layout_matches_the_recorded_quota_projection(self):
-        # 82 environment vCPU plus the 2 vCPU shared WireGuard host: the 84 projected in the 21 October review.
+        # 82 environment vCPUs plus the 2-vCPU shared WireGuard host.
         self.assertEqual(vcpu(environment_vms('rdi-reference', 'full')), 82)
         self.assertEqual(capacity()['shared_base_vcpu'], 2)
 

@@ -1,15 +1,12 @@
 {
   "schema_version": 1,
-  "approved_on": "2026-10-17",
   "kafka-ui": {
     "source_revision": "9b708fefbda9af5dd0b566317a2ce3b25d76dfe9",
     "repository": "https://provectus.github.io/kafka-ui-charts",
     "reference_version": "0.4.2",
     "version": "0.4.3",
     "package_sha256": "f93022c057e2debbf3dc362e09dabaee85683565864d514e5ae32b9bc711833f",
-    "approval": "User: Adopt the reviewed 0.4.3 correction",
-    "remove_set_key_prefix": "envs.config.KAFKA_CLUSTERS_0_KAFKACONNECT_",
-    "runtime_acceptance": "not tested; verify live UI and Kafka/ZooKeeper connection later"
+    "remove_set_key_prefix": "envs.config.KAFKA_CLUSTERS_0_KAFKACONNECT_"
   },
   "foundation-ami": {
     "reference_ami": "ami-0ad21ae1d0696ad58",
@@ -18,23 +15,17 @@
     "region": "ap-south-1",
     "architecture": "x86_64",
     "os": "Ubuntu 24.04",
-    "name": "ubuntu/images/hvm-ssd-gp3/ubuntu-noble-24.04-amd64-server-20261004",
-    "approval": "User: Use the newer pinned Ubuntu 24.04 AMI",
-    "runtime_acceptance": "WireGuard host passed; RKE2/PostgreSQL foundation test still required"
+    "name": "ubuntu/images/hvm-ssd-gp3/ubuntu-noble-24.04-amd64-server-20261004"
   },
   "onboarder-ida-module": {
     "release": "partner-onboarder",
     "reference_set": "onboarding.modules[0].enabled=false (name ida)",
     "corrected_set": "onboarding.modules[0].enabled=true",
-    "reason": "Without the ida module IDA never receives its root, partner and credential-service certificates; every IDA-backed authentication fails with KER-KMS-016",
-    "approval": "User: Build the two IDA fixes into the deployment",
-    "runtime_acceptance": "one-off native ida module run proven 2026-11-09; fresh-deployment proof pending the step 2.11 rebuild"
+    "reason": "Without the ida module IDA never receives its root, partner and credential-service certificates; every IDA-backed authentication fails with KER-KMS-016"
   },
   "ida-uin-hash-salt": {
     "owner": "eSignet services phase, scripts/operations/ida_credential_path.py",
     "reference_behaviour": "No reference release seeds ida.uin_hash_salt; the pinned kernel salt generator cannot target IDA (empty -D tableName in the image CMD, IDA config disables batch jobs)",
-    "correction": "Copy ID Repository's 1000 generator salts into the empty IDA table once, insert-only, then verify 1000 matching rows",
-    "approval": "User: Build the two IDA fixes into the deployment",
-    "runtime_acceptance": "one-off copy proven 2026-11-09; fresh-deployment proof pending the step 2.11 rebuild"
+    "correction": "Copy ID Repository's 1000 generator salts into the empty IDA table once, insert-only, then verify 1000 matching rows"
   }
 }

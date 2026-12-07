@@ -31,7 +31,7 @@ locals {
   chart    = one(local.charts)
   compiled = jsondecode(file(var.input_path))
 }
-# Declared environments from sandbox-kit.config.json (D6); data only.
+# Declared environments from sandbox-kit.config.json; data only.
 module "kit" {
   source = "../kit-environments"
 }

@@ -477,7 +477,7 @@
     "prereg/local-rate-limit"
   ],
   "schema_version": 1,
-  "selection_sha256": "6cbf103b16c9f8b7ad6dafed68427c6b61223cf5e13ef1aaa2a3c4de345e248f",
+  "selection_sha256": "9ec24e96b6c3e3469cf08ac9fa18a92b3d8ab4321b67ecd3d2f0a8f976c8bfb5",
   "tier_blocks": 10,
   "tiers": {
     "01": {

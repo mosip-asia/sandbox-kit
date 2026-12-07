@@ -260,8 +260,7 @@ class DiagnosticsTests(unittest.TestCase):
             self.assertIn(b'Error: rejected', files['phase.stderr'])
 
     def test_a_failed_post_apply_inspection_keeps_its_own_log_masked(self):
-        # Run 45007385892: the inspection step failed after a good deploy, and the retained diagnostics held only the deploy's stage.log,
-        # so the cause was unreadable. The inspection log is collected and masked like the others.
+        # Collect and mask the inspection log independently of the deploy log.
         with tempfile.TemporaryDirectory() as directory:
             work = Path(directory).resolve() / 'logs'
             (work / 'commands').mkdir(parents=True)
@@ -379,7 +378,7 @@ class DiagnosticsTests(unittest.TestCase):
                 retained)
 
 class RetainedLogTail(unittest.TestCase):
-    """The retained pod log keeps the END of the log (the failure), not the first bytes (chain-45513586185: the keygen error was cut off)."""
+    """The retained pod log keeps the END of the log (the failure), not the first bytes."""
     def test_the_final_error_survives_a_log_of_very_long_json_lines(self):
         record = lambda n, text: json.dumps({'@timestamp': 't%d' % n, 'level': 'INFO', 'message': text}) 
         body = [record(n, 'x' * 4000) for n in range(40)]

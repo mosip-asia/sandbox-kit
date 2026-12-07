@@ -1,4 +1,4 @@
-# External services for a selection-profile environment (D3 Option A).
+# External services for a selection-profile environment.
 # Reuses the reference owners unchanged: external-bootstrap (the same six objects),
 # external-release for every chart, and the reference install order and
 # PostgreSQL binding of external-services. PostgreSQL itself runs on the
@@ -12,7 +12,7 @@ terraform {
   }
 }
 
-# Declared environments from sandbox-kit.config.json (D6); data only.
+# Declared environments from sandbox-kit.config.json; data only.
 module "kit" {
   source = "../kit-environments"
 }

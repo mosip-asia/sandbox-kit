@@ -1,6 +1,6 @@
 """The Rancher stage's admin identity: what the chain writes is what the Rancher integration binds.
 
-Regression for run 45022491090 (sandboxkit): `ranch_apply` failed with "Explicit retained admin identity required". The Rancher stage binds
+Regression: `ranch_apply` failed with "Explicit retained admin identity required". The Rancher stage binds
 `credentials/main.json` as its admin identity, and `rancher_integration.bind_runtime_configuration` accepts exactly four fields
 (`keycloak_admin_user`, `keycloak_admin_password`, `admin_email`, `admin_firstname`). The operator-era retained file had all four; the
 chain's credential generator keeps only the password in `main_generated`, and `input_files` wrote that one-field object as `main.json`.

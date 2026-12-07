@@ -46,12 +46,10 @@ NON_INSTALL_HOOKS = frozenset({'post-delete', 'pre-delete', 'test', 'test-succes
 
 
 def persists_after_install(obj):
-    """Whether a rendered workload is still in the cluster after a successful install.
+    """Verify ordinary workloads and persistent install hooks only.
 
-    `helm template` renders hook objects too. A hook that only an uninstall, a test or a rollback runs (the Rancher chart's `rancher-post-delete` Job) is never created by
-    an install, and a hook whose delete policy includes `hook-succeeded` (the ingress-nginx admission Jobs) is removed once it succeeds. Neither can be verified later, and
-    listing them made the Observation verification fail on `jobs.batch "rancher-post-delete" not found` (chain-45256486141, 24 Nov). A hook that is kept (the default
-    `before-hook-creation` policy, or `hook-failed`) and every ordinary workload stay in the contract."""
+    Uninstall, test and rollback hooks are absent after install. Hooks with the
+    hook-succeeded deletion policy are also excluded from later verification."""
     annotations = (obj.get('metadata') or {}).get('annotations') or {}
     hooks = {h.strip() for h in str(annotations.get('helm.sh/hook', '')).split(',') if h.strip()}
     if not hooks:

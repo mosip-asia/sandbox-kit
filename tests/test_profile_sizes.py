@@ -62,7 +62,7 @@ class Sizes(unittest.TestCase):
         self.assertEqual(sizes['nano']['jvm']['mode'], 'cap')
         self.assertLessEqual(total_vcpu(sizes['small']), total_vcpu(sizes['full']))
         self.assertLessEqual(sizes['nano']['node']['memory_gib'], sizes['small']['node']['memory_gib'])
-        self.assertEqual((sizes['nano']['node']['vcpu'], sizes['nano']['node']['memory_gib']), (8, 32), 'Track 2 target shape')
+        self.assertEqual((sizes['nano']['node']['vcpu'], sizes['nano']['node']['memory_gib']), (8, 32), 'nano node shape')
 
     def test_java_opts_rewrite_replaces_or_adds_heap_flags_only(self):
         heap = {'xms': '256m', 'xmx': '768m'}

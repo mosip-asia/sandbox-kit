@@ -205,8 +205,7 @@ if __name__ == '__main__':
 
 
 class VerifiedVersionReuse(StoreTest):
-    """Found live (chain-45256486141): one `read` fetches every historic version, a bind reads the state about eight times, and the history had grown past 50 versions, so the
-    bind outlasted its 15 minute job. A version ID names immutable content, so a version that passed its checks is reused; the whole history is still walked every time."""
+    """Reuse verified immutable versions while validating the full history on each read."""
     def gets(self):
         counter = {'n': 0}
         original = self.s3.get_object

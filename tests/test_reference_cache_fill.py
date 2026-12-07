@@ -1,6 +1,6 @@
 """The directory the reference reviews build from holds every file they read.
 
-Regression for run 44983777911: `obs_review` failed with FileNotFoundError for the NFS CSI chart. The chart is cached under its
+Regression: `obs_review` failed with FileNotFoundError for the NFS CSI chart. The chart is cached under its
 digest, but it is a `foundation_artifacts` row, not a `charts` row, so the cache fill never placed it, and the first stage that
 reads it had never run live. These tests run the real cache fill against the real lock with a store that holds one object per
 locked digest. Object content is the marker `digest:<sha>`, and `hashlib` is shimmed in the two modules involved so that the

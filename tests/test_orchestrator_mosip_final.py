@@ -20,7 +20,7 @@ def needs(base, succeeded, passes=4):
 
 
 class PassSelection(unittest.TestCase):
-    """Found offline (24 Nov): the rule assumed the initial pass is attempt 1, so a held chain with earlier MOSIP attempts refused here and verification never ran."""
+    """Resolve pass attempts from the held chain's base rather than assuming attempt one."""
     def test_a_fresh_chain_keeps_its_attempt_numbers(self):
         self.assertEqual(final.pick(needs(1, {''}))['attempt'], '1')
         self.assertEqual(final.pick(needs(1, {'_r2'}))['attempt'], '3')

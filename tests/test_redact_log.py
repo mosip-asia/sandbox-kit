@@ -1,4 +1,4 @@
-"""redact_log.py (public-repo plan S27): workflow log tails are masked unless the private-only unmasked mode is on."""
+"""redact_log.py: workflow log tails are masked unless the private-only unmasked mode is on."""
 import contextlib
 import io
 from pathlib import Path

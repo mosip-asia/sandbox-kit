@@ -135,7 +135,7 @@ def merge_workload_values(views):
 
 
 def build_resolved(profile, ledgers):
-    """Resolved sizes from one ledger per optional-group state (D1). Workload values cover every
+    """Resolved sizes from one ledger per optional-group state. Workload values cover every
     release any state deploys (a compiler keeps only what its environment selects); the node fit
     is recorded per group state."""
     from profile_selection import all_groups, kept_names, load
@@ -146,15 +146,10 @@ def build_resolved(profile, ledgers):
     states = [group_state(l) for l in ledgers]
     if len(set(states)) != len(states) or 'none' not in states:
         raise ValueError('One ledger per optional-group state, including the default (none)')
-    def evidence(path):
-        # Record evidence by its path below a private directory, never as a machine-specific absolute path.
-        parts = Path(path).parts
-        return '/'.join(parts[parts.index('private') + 1:]) if 'private' in parts else Path(path).name
     inputs = ledgers[0]['inputs']
     out = {'schema_version': 2, 'profile': profile, 'generated_by': 'scripts/implementation/profile_sizes.py',
-           'ledger_inputs': {'renders': sorted({evidence(p) for l in ledgers for p in l['inputs']['renders']}),
-                             'live_pods': evidence(inputs['live_pods']), 'usage': [evidence(p) for p in inputs['usage']],
-                             'group_states': sorted(states)}, 'sizes': {}}
+           'ledger_inputs': {'render_sets': len({p for l in ledgers for p in l['inputs']['renders']}),
+                             'usage_snapshots': len(inputs['usage']), 'group_states': sorted(states)}, 'sizes': {}}
     for name in sorted(sizes['sizes']):
         views = [l['sizes'][name] for l in ledgers]
         values = merge_workload_values(views)

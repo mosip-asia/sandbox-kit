@@ -229,7 +229,7 @@ class GateTests(unittest.TestCase):
         self.assertEqual(self.gate(action='plan')['attempt'], 5)
 
     def test_only_attempts_that_reached_the_apply_count_as_recovery_passes(self):
-        """Found live (chain-45256486141): a review that was never planned and a preflight that stopped first ended a chain that still had its whole budget."""
+        """Reviews and preflight-only attempts do not consume recovery passes."""
         applied, never = ['planned', 'authorized', 'applying', 'failed'], ['planned', 'expired']
         Chain.stages = {'capacity': [never] * 9}
         self.assertEqual(self.gate(action='plan')['attempt'], 10)                          # nine attempts that never applied: no pass used

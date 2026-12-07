@@ -1,4 +1,4 @@
-# Declared Kit environments, read from the repository's sandbox-kit.config.json (D6).
+# Declared Kit environments, read from the repository's sandbox-kit.config.json.
 # Data only: no providers and no resources. Gated modules call it so that an
 # environment is accepted only when the reviewed file declares it, with its domain.
 terraform {

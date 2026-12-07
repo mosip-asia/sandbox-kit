@@ -114,11 +114,9 @@ def _review_bytes(document):
 
 
 def capacity_review_digest(proposed):
-    """The capacity REVIEW's own digest, from the retained proposed stage.
+    """Digest the capacity review by removing plan-only fields from the proposed stage.
 
-    The plan derives its proposed stage from the review by adding exactly the plan fields (the plan's files and digests), nothing else; the review is that document without
-    them, serialized as the review runner writes it. Found live (chain-45256486141): the teardown review fetches `reviews/stages/<review digest>/` and checks the stage's
-    own digest, and the digest this module used to return (the proposed stage's, which is also the capacity deploy claim's review digest) names nothing there."""
+    Use the review runner's serialization so retained reviews and claims name the same document."""
     stage = proposed['stages']['capacity']
     review = dict(proposed, stages={'capacity': {key: value for key, value in stage.items() if key not in CAPACITY_PLAN_FIELDS}})
     return hashlib.sha256(_review_bytes(review)).hexdigest()

@@ -115,7 +115,7 @@ class Groups(unittest.TestCase):
         self.assertIn('Page load is what this proves', note)
         self.assertIn('not deployed unless portal-services', note)
 
-    def test_the_shipped_hackathon_baseline_has_no_portals_as_the_track_2_spec_requires(self):
+    def test_the_shipped_hackathon_baseline_has_no_portals_by_default(self):
         groups = ke.load()['environments']['hackathon-small']['optional_groups']
         self.assertNotIn('portals', groups)
         self.assertNotIn('portal-services', groups)
@@ -209,8 +209,7 @@ CACHE = KIT / 'private/upstream-artifacts'
 
 
 class AppliedPlanMatchesTheContract(unittest.TestCase):
-    """Run 45745269877: the contract listed admin-ui and prereg-ui, but the MOSIP stage bound a fixed `tiers.otp.json`, so the portals were never applied and verify found no `admin`
-    namespace. The plan the template binds must be the one for the environment's group state, so what is applied is what is verified."""
+    """Apply the tier plan for the environment's optional groups so deployment and verification agree."""
     def plan_releases(self, plan_path):
         plan = json.loads((KIT / plan_path).read_text())
         return {name for tier in plan['tiers'].values() for name in tier}
@@ -247,8 +246,7 @@ class AppliedPlanMatchesTheContract(unittest.TestCase):
 
 
 class EverySelectionDeploysWhatItVerifies(unittest.TestCase):
-    """For every optional-group selection the environment can declare, the tier plan the MOSIP stage applies and the components the workload contract and the compiled inputs
-    are built from come from the same selection. Run 45745269877 had a contract that listed the portals and a plan that did not."""
+    """Build applied tiers, workload contracts and compiled inputs from the same optional-group selection."""
     def states(self):
         selection = ps.load('hackathon')
         names = sorted(selection['optional_groups'])

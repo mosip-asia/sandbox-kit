@@ -49,7 +49,7 @@ def resources(credentials, global_data, captcha_enabled=True):
     if not captcha_enabled and any(supplied):
         raise ValueError('CAPTCHA is off: the keys must be explicitly empty, not real or placeholder values')
     from kit_environments import reference
-    expected = reference()  # environment id and domain from sandbox-kit.config.json (D6)
+    expected = reference()  # environment id and domain from sandbox-kit.config.json
     if not isinstance(global_data, dict) or not global_data or any(not isinstance(v, str) for v in global_data.values()) or global_data.get('installation-domain') != expected['domain']:
         raise ValueError('Compiled global data for the reviewed domain required')
     labels = {'created-by-sandbox-kit': 'true', 'sandbox-kit-environment': expected['id'] + '-sandbox-kit'}

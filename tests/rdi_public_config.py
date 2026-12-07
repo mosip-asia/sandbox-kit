@@ -1,7 +1,4 @@
-"""The checked-in configuration with the public entry selected on the RDI environment instead of the hackathon one.
-
-Most public-entry tests were written for an RDI environment that selects public access; the checked-in file now selects it on the
-hackathon environment, so they take this variant."""
+"""Synthetic configuration variant with public access selected for RDI only."""
 import copy
 
 PAIR = {'applications': ['register-id', 'iam']}

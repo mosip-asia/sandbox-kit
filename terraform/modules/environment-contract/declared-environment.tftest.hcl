@@ -1,4 +1,4 @@
-# D4: the configuration generated for a declared hackathon environment
+# the configuration generated for a declared hackathon environment
 # (scripts/implementation/kit_machines.py --environment hackathon-small) satisfies the contract.
 variables {
   configuration = jsondecode(file("test-fixtures/hackathon-small.json")).configuration

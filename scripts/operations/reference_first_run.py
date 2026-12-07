@@ -1,3 +1,4 @@
+# Sandbox Kit implementation by Mehul Parmar.
 """First-run handoffs around existing collectors and one-shot initialization.
 
 Ordinary encrypted S3 records survive a runner failure. Recovery verifies actual
@@ -125,9 +126,7 @@ SERVER_CLASSES = (('istio-envoy', 'envoy'), ('envoy', 'envoy'), ('nginx', 'nginx
 
 
 def _answered_by(response):
-    """Which layer produced a response, as a fixed word from its `server` header (never the header's text): `envoy` (the Istio gateway answered; with
-    `envoy-upstream` when it forwarded the request to a backend, which only a routed request carries), `nginx` (the host proxy), `keycloak`, `other`, `none`.
-    `unknown` when the headers cannot be read. Chain 45112880177 could not say whether its 404 came from the gateway, the proxy or Keycloak."""
+    """Classify the response origin using fixed safe labels; never return raw headers."""
     try:
         headers = {str(k).lower(): str(v).lower() for k, v in response.headers.items()}
         server = headers.get('server', '')
@@ -161,13 +160,10 @@ def _failure_kind(exc):
 
 
 def iam_handoff_failure(http, response):
-    """The message for a refused Main IAM token request: what the server answered, never a value.
+    """Report safe token and realm HTTP status details for a refused IAM request.
 
-    Run 45076650658 stopped after the platform apply with only "Main IAM token handoff failed", so the retained evidence could not tell a
-    refused credential (401) from a route or gateway that was not serving Keycloak (404, 502, 503) or a realm still starting. The message
-    now carries the token endpoint's HTTP status, Keycloak's `error` code only when it is one of IAM_ERROR_CODES, and the status of one
-    unauthenticated read of the master realm bounded by REALM_PROBE_TIMEOUT. It never includes a response body, a header, a URL, an
-    exception's text or a credential, and no failure inside it can replace the original error."""
+    Include only allowed IAM error codes and a bounded realm probe, never response
+    bodies, raw headers, URLs or credentials."""
     try:
         detail = 'token HTTP ' + _status(getattr(response, 'status_code', None)) + _via(response)
         try:
@@ -187,11 +183,10 @@ def iam_handoff_failure(http, response):
 
 
 def handoff_lock_accepted(handoff, lock_sha256, lock, generation):
-    """The Rancher handoff names the lock it was produced under. It is accepted under the current lock, or under a predecessor the current lock lists in
-    `reference_execution_preparation.handoff_lock_lineage` FOR THE SAME CLUSTER GENERATION: a later fix to a source-pinned file changes the lock's own hash, and a held
-    environment's handoff (written once, at its setup) cannot be rewritten. Found live (chain-45256486141, 24 Nov): the first pinned-source fix after the setup refused it.
-    An entry is {'lock_sha256': <64 hex>, 'generation': <64 hex digest of that environment's cluster identities>}; a handoff for any other generation, or with any other
-    lock hash, is refused. A normal chain writes its handoff under its own lock and never needs an entry."""
+    """Accept the current lock or a declared predecessor from the same cluster generation.
+
+    Source-pin updates can change the lock without rewriting the stored handoff.
+    Unknown lock hashes and other generations are refused."""
     recorded = handoff.get('lock_sha256') if isinstance(handoff, dict) else None
     if not isinstance(recorded, str) or not recorded:
         return False
@@ -860,9 +855,7 @@ class FirstRun:
             raise ValueError('MOSIP completion permits only creates and no-ops')
         creates = [row for row in managed if row['change']['actions'] == ['create']]
         if not creates:
-            # Converged: the interrupted apply had already created everything the recovery plan would. Nothing is applied and nothing is removed; the verification that
-            # follows this step is the proof that the actual outcome is sound, and the record is marked verified only if it passes. (Found live on chain-45256486141,
-            # attempt 6: all 181 resources existed and only the verification was outstanding, and this step refused.)
+            # Verify existing resources after a no-op recovery; mark verified only when checks pass.
             (self.commands.work / 'mosip-completion-removed.json').write_text('[]')
             (self.commands.work / 'mosip-completion-converged.json').write_text(json.dumps({'creates': 0, 'unchanged': len(managed)}))
             return

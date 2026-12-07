@@ -1,4 +1,4 @@
-"""The platform apply may create the Istio gateways only once the API serves their resource types (run 45972162697 failed there: "no matches for kind Gateway"), and
+"""The platform apply may create the Istio gateways only once the API serves their resource types, and
 the failure evidence survives a read that returned nothing (the same run lost its bundle to one empty file). The mesh release must not report success before that check
 ends: the Helm provider does not pass wait_for_jobs on a first install, so the Job is a Helm hook. The ordering itself is proved on a real cluster by
 tests/linux/istio_ordering_kind.py.

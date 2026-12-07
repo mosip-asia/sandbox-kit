@@ -38,7 +38,7 @@ def bind_runtime_postgres(commands,credentials_path,credentials_sha256,transport
     if not isinstance(lock_sha256,str) or re.fullmatch('[0-9a-f]{64}',lock_sha256) is None:
         raise ValueError('Independent reviewed host-bootstrap lock digest required')
     from kit_environments import reference
-    expected=reference()  # environment id and domain from sandbox-kit.config.json (D6)
+    expected=reference()  # environment id and domain from sandbox-kit.config.json
     if os.environ.get('KIT_OPERATION_GUARD')!='environment/'+commands.environment or commands.environment!=expected['id'] or commands.now()>=commands.expiry:
         raise ValueError('Live reference guard and deadline required')
     def obj(path,digest):
@@ -89,7 +89,7 @@ def compile_external(config, credentials, global_data, cache, lock):
     if set(credentials) != fields or any(not isinstance(credentials[k], str) or len(credentials[k]) < 32 for k in fields - {'bootstrap', 'keycloak_client_secrets'}):
         raise ValueError('Explicit retained database and main IAM credentials required')
     from kit_environments import reference
-    expected = reference()  # environment id and domain from sandbox-kit.config.json (D6)
+    expected = reference()  # environment id and domain from sandbox-kit.config.json
     if config['environment'] != expected['id'] or config['domain'] != expected['domain']:
         raise ValueError('External bootstrap is scoped to the registered reference environment')
     from esignet_contract import mosip_captcha

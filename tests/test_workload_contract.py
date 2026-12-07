@@ -70,9 +70,7 @@ class Rows(unittest.TestCase):
         self.assertEqual((own['namespace'], default['namespace']), ('other', 'ns'))
 
     def test_helm_hook_workloads_an_install_does_not_leave_behind_are_not_in_the_contract(self):
-        """Found live (chain-45256486141, attempt 12): the Observation verification failed on `jobs.batch "rancher-post-delete" not found`. `helm template` renders the Rancher
-        chart's post-delete hook Job, which an install never creates, and the ingress-nginx admission Jobs (pre-install hooks with the `hook-succeeded` delete policy) are
-        removed once they succeed. Hooks that are kept, and every ordinary workload, stay."""
+        """Exclude Helm hooks absent after installation from later workload verification."""
         def job(name, hook=None, policy=None):
             annotations = {}
             if hook is not None:
@@ -98,7 +96,7 @@ class Rows(unittest.TestCase):
                 self.assertEqual([row['name'] for row in self.rows([obj])], ['a'])
 
     def test_the_native_artemis_standby_is_marked_passive_and_nothing_else_is(self):
-        """Found live (chain-45256486141, MOSIP apply attempt 4): 98 of 99 workloads matched and the verification then waited for the backup broker to be Ready. A backup
+        """98 of 99 workloads matched and the verification then waited for the backup broker to be Ready. A backup
         Artemis never opens its acceptor until a failover, so it is Running and never Ready by design. The verifier supports `readiness_mode: artemis-standby` for exactly
         this StatefulSet and checks its backup evidence positively, but the generator never emitted it."""
         def standby(name='activemq-activemq-artemis-slave', namespace='activemq', replicas=1, kind='StatefulSet'):

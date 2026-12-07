@@ -126,7 +126,7 @@ class ReferenceHost(unittest.TestCase):
         self.assertNotIn('<observation-', observ)
 
     def test_main_iam_is_served_by_the_internal_gateway_and_never_the_public_one(self):
-        """Chain 45112880177: Main IAM answered 404 (token HTTP 404, realm HTTP 404). Keycloak's Gateway selects `ingressgateway-internal`; a host in the public
+        """Main IAM answered 404 (token HTTP 404, realm HTTP 404). Keycloak's Gateway selects `ingressgateway-internal`; a host in the public
         server_name block is proxied to the public gateway's NodePort, which has no route for it. The selection profile already keeps iam and admin internal."""
         import re
         domain = 'sandboxkit.sandbox.fixture.invalid'
@@ -158,8 +158,7 @@ class ReferenceHost(unittest.TestCase):
                 self.assertNotIn('<cluster-', rendered)
 
     def test_the_admin_ui_is_proxied_to_the_internal_gateway_its_chart_binds_it_to(self):
-        """Found live (chain-45256486141, journey on 24 Nov): `admin.<domain>` answered an empty 404 with no Envoy route on both candidate paths while prereg and iam were served.
-        The reference configuration proxied it to the public gateway; the locked admin-ui chart binds its Gateway to `ingressgateway-internal`."""
+        """Route Admin UI through the internal ingress selected by its pinned chart."""
         import re
         domain = 'sandboxkit.sandbox.fixture.invalid'
         config = {'account': '999900001111', 'region': 'ap-south-1', 'instance_id': 'i-' + '1' * 17, 'private_ip': '10.30.1.20', 'environment': 'sandboxkit',
@@ -236,9 +235,7 @@ class ReferenceHost(unittest.TestCase):
                 verified_artifacts(lock, root)
 
 
-# What the live cluster and the reviewed hosts stage actually held (chain-45256486141, 24 Nov 2026), kept as evidence the renderer is checked against.
-#   selector: the Istio ingress gateway each host's deployed Gateway is bound to, from the retained cluster diagnostics (MOSIP attempt 10, routing/istio-routes.json).
-#   public:   the reviewed public NGINX hosts of the hosts stage (retained host-review.json, `main_public_hosts`).
+# Expected ingress selectors and public-host labels for the renderer fixtures.
 DEPLOYED_GATEWAY_SELECTOR = {'admin': 'ingressgateway-internal', 'pmp': 'ingressgateway-internal', 'regclient': 'ingressgateway-internal', 'iam': 'ingressgateway-internal',
                              'prereg': 'ingressgateway', 'api': 'ingressgateway', 'resident': 'ingressgateway'}
 REVIEWED_PUBLIC_LABELS_AT_THE_RUN = ('admin', 'api', 'pmp', 'prereg')

@@ -37,7 +37,7 @@ Container exit_code=0 reason=Completed started Mon, 23 Nov 2026 08:00:32 +0000 o
 %s
 Guard released: environment/sandboxkit
 ''' % PASSWORD_LINE
-# The values that garbled run 45112880177: single characters, digits and short words collected under secret-named containers, plus one real credential.
+# Redaction cases: single characters, digits and short words collected under secret-named containers, plus one real credential.
 NOISY = ['a', 'f', 'p', 'P', 's', 'u', '1', '2', '4', '6', 'exit_code', 'Completed', 'sandbox', '404', LIVE]
 READABLE = ('Main IAM token handoff failed (token HTTP 404 via envoy; realm HTTP 404 via nginx)', 'Guard acquired: environment/sandboxkit',
             'Container exit_code=0 reason=Completed', '08:00:32 +0000 on 10.100.0.1/32', 'Traceback (most recent call last):')
@@ -265,7 +265,7 @@ class InvalidValues(Path_):
                 output, retained, code = self.run_main(configuration(allow_sensitive_debug_logs=bad))
                 self.assertEqual(code, 0)                                        # the diagnostic is still collected...
                 self.assertIn('diagnostic masking stays ON', output)
-                self.assertNotIn('hunter2hunter2xyz', output)                    # ...and protected
+                self.assertNotIn('hunter2hunter2xyz', output)                    # ... and protected
                 self.assertNotIn('SENSITIVE DEBUG LOGGING IS ENABLED', output)
                 self.assertFalse(credential_redaction.sensitive_debug_enabled())
                 with self.assertRaises(ValueError):

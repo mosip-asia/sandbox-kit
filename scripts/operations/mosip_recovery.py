@@ -218,7 +218,7 @@ def stage_failed_before_apply(log_text):
 
     Why that proves no apply: `run_stages` builds every plan and adapter in a first loop and initializes or applies only in a second loop, so a failure raised
     from `adapter_factory` happens before the second loop starts. The retained evidence holds no other explicit signal: the chain state marks `applying` when the job starts,
-    and the stage log holds no Terraform output. Found live (chain-45256486141, attempts 9 and 10). Any other shape of log, a second traceback, extra output before the
+    and the stage log holds no Terraform output. Any other shape of log, a second traceback, extra output before the
     traceback, or text that merely mentions the function, is NOT classified: an attempt that is not classified counts as an apply that failed."""
     if not isinstance(log_text, str):
         return False

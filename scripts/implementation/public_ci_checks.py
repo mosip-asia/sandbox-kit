@@ -15,7 +15,7 @@ import tempfile
 import urllib.request
 
 TERRAFORM_VERSION = '1.16.0'
-GITLEAKS_VERSION = '8.21.2'  # Keep equal to gitleaks_version in the private release manifest.
+GITLEAKS_VERSION = '8.21.2'
 LOCKS = ('upstream-lock.json', 'terraform/esignet-lock.json',
          'terraform/upstream/observation-artifacts.json')
 

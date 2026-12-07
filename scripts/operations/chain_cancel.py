@@ -20,7 +20,7 @@ import orchestrator_actor
 
 
 # A browser-started chain is the orchestrator run itself (chain-<run id>), which calls the unattended chain as a reusable
-# workflow, so the Actions API reports the orchestrator as the run's workflow. Run 44712484874 is the evidence.
+# workflow, so the Actions API reports the orchestrator as the run's workflow.
 CHAIN_RUN_PATHS = frozenset({'.github/workflows/sandbox-kit-orchestrator.yml',
                              '.github/workflows/sandbox-kit-unattended-chain.yml'})
 

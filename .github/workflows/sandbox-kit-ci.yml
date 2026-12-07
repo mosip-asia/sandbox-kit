@@ -1,7 +1,7 @@
 name: Sandbox Kit CI
 run-name: CI | ${{ github.event_name }} | ${{ github.ref_name }}
 
-# Public CI (create-public-repo-plan S21). Runs the unit tests, the offline Terraform tests and a secret scan on every pull request and push to
+# Public CI. Runs the unit tests, the offline Terraform tests and a secret scan on every pull request and push to
 # main. It uses no secrets, no cloud credentials and no id-token, and it never deploys anything. It must pass while the configuration still holds
 # TBC values, so nothing here reads a deployment value.
 

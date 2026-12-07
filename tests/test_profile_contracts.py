@@ -1,4 +1,4 @@
-"""Decision-independent face-login contracts (D8): identity create against the pinned schema, and the biosdk calls kept services make."""
+"""Pinned identity and BioSDK contracts: identity create against the pinned schema, and the biosdk calls kept services make."""
 import base64
 import copy
 import json

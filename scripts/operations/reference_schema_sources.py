@@ -1,12 +1,7 @@
-"""The locked source Git repositories the reference schema contracts are derived from, fetched on the runner by their pinned commits.
+"""Fetch every pinned source repository needed by the reference schema contracts.
 
-`prepare_reference_masterdata_sources.prepare` acquires the two repositories the masterdata loader needs (the data and the master schema).
-The platform compile also derives the contracts of every other locked database (`build_reference_schema_contracts.derive` demands one
-retained repository per schema source pin), which the operator's checkout held in `private/locked-source-git`. Run 45058362768 failed at
-`platform_review` with "One retained Git repository required per source pin" because the runner's staged cache held only the two.
-This acquires the rest the same way and with the same limits: a bare repository per distinct pinned commit, one shallow fetch of exactly
-that commit from the pinned https://github.com/mosip/ repository, no credential helper and no redirects, and the commit object must hash
-to the pinned id before the repository is used."""
+Use one bare repository per distinct commit, fetched from the locked MOSIP GitHub
+URL without credential helpers or redirects. Verify each commit before use."""
 import hashlib
 from pathlib import Path
 import re

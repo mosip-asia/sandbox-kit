@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "profile": "hackathon",
-  "note": "Machine groups for every size (D4, Option A of D3): one Kubernetes node and one support host. Instance types and counts come from sizes.json (node, support_host); roles and disks are set here. Group names follow the reference so host names and operations conventions (for example <environment>-main-support-1) carry over.",
+  "note": "One Kubernetes node and one support host per deployment; instance shapes come from sizes.json.",
   "groups": {
     "main-control": {
       "host": "node",
@@ -38,9 +38,9 @@
     }
   },
   "evidence": {
-    "root_disk": "One node pulls every selected image. Reference nodes ran 64 GiB root disks holding about 9 GiB of images each; the selected namespaces' images total about 17 GiB as recorded by the kubelet (2026-10-25 runtime-ready node status), plus RKE2 and logs. 96 GiB keeps image use well under the kubelet's 85 percent garbage-collection threshold.",
-    "nfs": "Selected volume claims total about 26 GiB (one Kafka broker 8 GiB and ZooKeeper 2 GiB, Keycloak PostgreSQL 8 GiB, MinIO 8 GiB, two SoftHSM tokens); reference claims from 2026-10-25 runtime-ready storage. The reference export was 300 GiB for the full estate including logging.",
-    "postgres": "Four fewer databases than the reference (digitalcard, hotlist, prereg and resident dropped). Not measured: review after R0. The reference disk was 200 GiB.",
-    "activemq": "No ActiveMQ disk: ActiveMQ is stubbed in this profile, so the activemq-storage role is not used."
+    "root_disk": "96 GiB accommodates selected images, RKE2 and logs below the kubelet garbage-collection threshold.",
+    "nfs": "64 GiB for selected volume claims, approximately 26 GiB before growth.",
+    "postgres": "64 GiB for the selected databases; usage sizing is unmeasured.",
+    "activemq": "No disk: ActiveMQ is stubbed."
   }
 }

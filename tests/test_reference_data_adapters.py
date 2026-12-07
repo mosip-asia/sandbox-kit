@@ -229,7 +229,7 @@ class DataAdapters(unittest.TestCase):
         return [sql for sql in seen if "cr_by IS DISTINCT FROM 'admin'" in sql]
 
     def test_a_recovery_bounds_the_loaded_tables_by_the_record_start_and_nothing_else(self):
-        """Found offline (24 Nov): a recovery review is issued after the rows were loaded, so its own window (it starts now) cannot contain them."""
+        """Bound recovered rows by the interrupted record's start, not the later review window."""
         def naive(value): return datetime.datetime.fromisoformat(value).astimezone(datetime.timezone.utc).replace(tzinfo=None).isoformat()
         plain = self.sql_of_verify(dict(self.window))
         self.assertEqual(len(plain), 37)

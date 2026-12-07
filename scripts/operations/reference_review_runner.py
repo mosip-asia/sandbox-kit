@@ -58,12 +58,7 @@ def captcha_from_environment(env=None, enabled=True):
 
 
 def admin_identity(domain):
-    """The three non-secret fields of the Observation Keycloak admin identity the Rancher SAML integration binds.
-
-    The generated credential bundle holds only the password (`main_generated`); the operator-era retained `credentials/main.json` also
-    carried the user, an email and a first name. Run 45022491090 failed at `ranch_apply` with "Explicit retained admin identity required"
-    because the chain wrote the one-field file. The user is the Keycloak admin the operator-era identity used; the email is an address in
-    the environment's own domain (it only has to contain `@`: nothing is ever sent to it), so no person's address is needed in a fork."""
+    """Non-secret admin identity for Rancher SAML; the email uses the deployment domain."""
     return {'keycloak_admin_user': 'admin', 'admin_firstname': 'admin', 'admin_email': 'admin@' + domain}
 
 

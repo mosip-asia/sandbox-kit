@@ -100,8 +100,7 @@ class ClaimsTests(unittest.TestCase):
         self.assertFalse(self.s3.puts)
 
     def test_attempt_numbers_are_bounded_by_the_evidence_prefix_not_by_the_recovery_limit(self):
-        """Found live (chain-45256486141): attempt 6 was a legitimate third recovery pass (three earlier attempts had never reached the apply) and the claim was refused as an
-        invalid record because the attempt was capped at 5. The recovery limit is enforced from chain state by the gate; this number only has to be a valid attempt."""
+        """Recovery limits count applied passes; evidence attempt numbers may be higher."""
         for attempt in (1, 2, 5, 6, 7, 15, 16, 100):
             value = dict(self.record, attempt=attempt)
             validate(value, copy.deepcopy(value), NOW)

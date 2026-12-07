@@ -141,7 +141,7 @@ class Tiers(unittest.TestCase):
         self.assertNotIn('sandboxkit', code)
 
     def test_reused_release_module_accepts_declared_environments_only(self):
-        # D6: the reused release module reads sandbox-kit.config.json instead of the reference literal.
+        # the reused release module reads sandbox-kit.config.json instead of the reference literal.
         release = (KIT / 'terraform/modules/mosip-release/main.tf').read_text()
         self.assertIn('var.layer == "mosip" ? contains(keys(module.kit.environments), var.environment_id)', release)
         self.assertNotIn('"sandboxkit"', release)

@@ -3,7 +3,7 @@
 
 Reuses the reference prerequisites compiler (build_prerequisite_inputs) for the
 global ConfigMap, the IstioOperator mesh and the monitoring CRD chart, and drops
-what the profile does not run (D5): no OBS cluster, Rancher, monitoring stack,
+what the profile does not run: no OBS cluster, Rancher, monitoring stack,
 logging or httpbin. The monitoring CRDs stay because sixteen selected charts
 render ServiceMonitor objects. The size's platform policy sets the sidecar proxy
 and istiod requests in the IstioOperator values; limits stay at Istio's defaults.

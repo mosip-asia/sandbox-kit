@@ -1,4 +1,4 @@
-# D6: the environment must be declared, and the landing-page domain must be that environment's.
+# the environment must be declared, and the landing-page domain must be that environment's.
 mock_provider "kubernetes" {}
 variables {
   input_path   = "../../../private/2.8-platform-prerequisites/external-bootstrap-fixture.json"

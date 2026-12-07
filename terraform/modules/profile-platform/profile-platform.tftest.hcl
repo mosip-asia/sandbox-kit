@@ -1,4 +1,4 @@
-# Offline plan with mock providers for a hackathon environment's platform (D3 Option A, D5).
+# Offline plan with mock providers for a hackathon environment's platform.
 # Inputs are compiled offline by scripts/implementation/profile_platform_inputs.py --offline-fixture.
 mock_provider "helm" {}
 mock_provider "kubernetes" {}

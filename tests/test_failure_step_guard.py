@@ -105,7 +105,7 @@ class LiveReads(unittest.TestCase):
                     output, retained, calls = self.run_main(flag, guard)
                     self.assertEqual(calls, [])                                       # no live read was attempted
                     self.assertIn(self.FAILURE, output)                               # the original failure is shown...
-                    self.assertIn(self.FAILURE, retained['stage.log'].decode())       # ...and retained
+                    self.assertIn(self.FAILURE, retained['stage.log'].decode())       # ... and retained
                     self.assertIn('Live cluster reads were NOT made', retained['workloads/live-reads-unavailable.txt'].decode())
                     self.assertIn('Live cluster reads were NOT made', output)         # said in the display too, not only in the store
                     self.assertNotIn('routing/istio-routes.json', retained)

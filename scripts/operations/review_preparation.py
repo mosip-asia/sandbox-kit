@@ -717,8 +717,7 @@ def started_recover(review, bundle, fetch_record, kit=KIT, name='observation', r
         raise ValueError('Only an interrupted started record can be recovered')
     window = stage['bootstrap'].get('masterdata', {}).get('window') if name == 'mosip' else None
     if record_time is not None and isinstance(window, dict) and window.get('not_before'):
-        # The workbook rows were loaded after this record was first written and before this review, so this review's own window (it starts now) cannot contain them.
-        # Found offline (24 Nov): the loaded tables would fail the audit-field check at the recovery's verification. The check keeps its bounded window for everything else.
+        # Loaded rows may predate this recovery review; use the interrupted record's start time.
         started_at = record_time(key)
         if not isinstance(started_at, datetime.datetime) or started_at.tzinfo is None:
             raise ValueError('The interrupted initialization record time must carry a zone')

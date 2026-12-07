@@ -1,4 +1,4 @@
-"""Run 46008051562 was cancelled inside `start`: teardown, inventory and release all wait for a successful start, so the environment stayed held. And a cluster
+"""Cancellation inside `start` must still reach teardown: teardown, inventory and release all wait for a successful start, so the environment stayed held. And a cluster
 apply that is cancelled or timed out must still record the attempt and keep its diagnostics."""
 from pathlib import Path
 import sys

@@ -1,25 +1,12 @@
 #!/usr/bin/env python3
-"""Decision-independent face-login contracts for a selection profile (D8, plan F.0 step 3).
+"""Pinned identity-schema and BioSDK interfaces for selection profiles.
 
-Whatever G1 option is chosen (an SBI-compatible capture shim, a gateway that
-authenticates the face itself, or a custom login plugin), two interfaces inside
-the deployment stay fixed by the pinned sources, and this tool records them:
+Records identity-create requirements and the BioSDK calls used by IDRepo and IDA.
+Capture integration, request signing and browser face authentication are outside
+this contract. Unconfirmed client-jar endpoints remain marked as unconfirmed.
 
-  identity  the identity a gateway creates through IDRepo `POST /idrepository/v1/identity/`
-            must satisfy the pinned identity schema; a face-enrolled identity carries a
-            CBEFF document under `individualBiometrics`, which IDRepo hands to biosdk for
-            template extraction;
-  biosdk    the calls the kept services make to biosdk-service, as the pinned
-            configuration declares them (IDRepo extraction URL, the spec 1.0 client
-            class and version IDA and IDRepo load).
-
-It does not choose G1, define request signing or packaging, or claim that IDA
-accepts a browser capture. Paths that live only inside the biosdk client jar are
-listed as unconfirmed rather than guessed.
-
-`--write` regenerates terraform/profiles/<profile>/contracts.json from the pinned
-identity schema workbook and a local mosip-config clone (read with git show at the
-locked commit); `--check` fails when the checked-in file differs.
+Use --write with the pinned identity workbook and mosip-config clone to regenerate
+terraform/profiles/<profile>/contracts.json; --check detects stale output.
 """
 import argparse
 import base64
@@ -114,8 +101,7 @@ def build(profile, workbook, config_repo):
         'schema_version': 1,
         'profile': profile,
         'generated_by': 'scripts/implementation/profile_contracts.py',
-        'decision': 'D8',
-        'scope': 'Decision-independent: holds for every G1 option. Request packaging, signing and the face-to-IDA path stay open until D8 and G1 are agreed.',
+        'scope': 'Pinned identity and BioSDK interfaces; capture integration and request signing are outside this contract.',
         'sources': {
             'identity_schema': {'repository': data['repository'], 'commit': data['commit'], 'file': 'identity_schema.xlsx',
                                 'sha256': hashlib.sha256(Path(workbook).read_bytes()).hexdigest(), 'id_version': version},
@@ -142,7 +128,7 @@ def build(profile, workbook, config_repo):
                              'client_class': idrepo[face + 'classname'], 'client_version': idrepo[face + 'version']},
                 'ida-auth': {'client_class': ida[face + 'classname'], 'client_version': ida[face + 'version']},
             },
-            'unconfirmed': 'Match, quality and conversion paths are defined inside the biosdk spec 1.0 client jar, not in configuration; confirm them from the client source at its pinned version before an AI matcher is built against them (G5).',
+            'unconfirmed': 'Match, quality and conversion paths require verification against the pinned BioSDK client source.',
         },
         'kit_services': SERVICES,
     }

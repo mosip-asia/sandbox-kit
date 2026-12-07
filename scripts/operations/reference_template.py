@@ -250,7 +250,7 @@ def rancher_review(environment, cache, admin_identity, rancher_runtime, signing_
     `rancher-handoff.json`, which the platform and MOSIP stages then bind, so there is no handoff to generate here.
 
     The four private inputs are byte copies of retained production files: `admin_identity` is credentials/main.json,
-    `rancher_runtime` is credentials/rancher-runtime.json, and the signing pair is rancher/saml-signing.key and .crt."""
+    `rancher_runtime` is credentials/rancher-runtime.json, and the signing pair is rancher/saml-signing.key and.crt."""
     cache = Path(cache)
     files = {}
 

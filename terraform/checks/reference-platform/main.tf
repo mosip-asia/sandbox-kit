@@ -17,7 +17,7 @@ variable "environment_id" {
     error_message = "Only the registered reference environment is supported."
   }
 }
-# Declared environments from sandbox-kit.config.json (D6); data only.
+# Declared environments from sandbox-kit.config.json; data only.
 module "kit" {
   source = "../../modules/kit-environments"
 }

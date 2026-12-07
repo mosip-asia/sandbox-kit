@@ -202,7 +202,7 @@ class AuthenticatedAction(unittest.TestCase):
 
 class SmallVpnJourneyTests(unittest.TestCase):
     def test_a_captured_sign_in_document_response_is_recorded_without_failing_the_journey(self):
-        """Found offline (24 Nov): the `finally` block named an undefined variable, so any run that captured a document response aborted after a successful sign-in."""
+        """Record captured sign-in document responses without failing the journey."""
         class Request:
             resource_type = 'document'
             url = 'https://iam.hackathon-small.sandbox.fixture.invalid/auth/realms/master/protocol/openid-connect/auth'
@@ -587,7 +587,7 @@ if __name__ == '__main__':
 
 
 class LayerAndFormEvidence(unittest.TestCase):
-    """Retained-shape fixtures from chain 44888146256: the admin and prereg hosts answered 404 with only `server: nginx`
+    """Retained-shape fixtures from the admin and prereg hosts answered 404 with only `server: nginx`
     and an empty body; the Keycloak console answered 200 through Envoy with a script shell and no form at DOMContentLoaded."""
     def steps(self, headers, status, body_bytes):
         return [{'step': 'admin', 'host': 'admin.' + DOMAIN, 'candidates': [
@@ -654,7 +654,7 @@ class LayerAndFormEvidence(unittest.TestCase):
         config['environments']['hackathon-small']['optional_groups']['portals'] = on
         return config
 
-    def test_the_shipped_hackathon_baseline_follows_the_track_2_spec_and_checks_neither_portal_page(self):
+    def test_the_shipped_hackathon_baseline_checks_neither_portal_page(self):
         self.assertEqual(set(journey.profile_exclusions('hackathon-small')), {'admin', 'prereg'})
         self.assertEqual(journey.checked_sites('hackathon-small'), ())
         self.assertEqual(journey.checked_sites('sandboxkit'), ('admin', 'prereg'))       # RDI keeps both checks

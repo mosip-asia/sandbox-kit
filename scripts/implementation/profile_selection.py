@@ -35,13 +35,12 @@ FORBIDDEN_LITERALS = [
     (re.compile(r'ap-south-1|us-east-1'), 'AWS region'),
 ]
 
-TOP_LEVEL = {'schema_version', 'profile', 'status', 'sources', 'decisions', 'plan_changes', 'ordering', 'phases', 'namespaces',
+TOP_LEVEL = {'schema_version', 'profile', 'status', 'sources', 'ordering', 'phases', 'namespaces',
              'external_namespaces', 'components', 'optional_groups', 'copies', 'producers', 'stubs',
              'onboarder_modules', 'databases', 'stub_values', 'external_values', 'config_overrides', 'accepted_references', 'excluded'}
 LAYERS = {'external', 'mosip', 'esignet'}
 KINDS = {'service', 'initializer', 'retained_secret', 'host_service', 'objects', 'routing'}
 WAITS = {'ready', 'job_complete'}
-DECISIONS = {'D%d' % n for n in range(1, 10)}
 OBJECT = re.compile(r'^(ConfigMap|Secret)/([a-z0-9-]+)/([a-z0-9-]+)$')
 NAME = re.compile(r'^[a-z0-9][a-z0-9-]{0,62}$')
 
@@ -87,7 +86,7 @@ def all_groups(selection):
 
 
 def for_environment(environment, selection=None):
-    """The selection with each optional group set as the environment declares it (D1); undeclared groups keep their default."""
+    """The selection with each optional group set as the environment declares it; undeclared groups keep their default."""
     import copy
     selection = copy.deepcopy(selection or load(environment['profile']))
     states = environment.get('optional_groups', {})
@@ -190,11 +189,6 @@ def check(selection, dsf=None, copies=None, raw=None, config=None):
         return problems
     if selection['schema_version'] != 1 or selection['profile'] not in selection_profiles():
         bad('schema_version must be 1 and profile must be a registered selection profile')
-    for change in selection['plan_changes']:
-        if not all(isinstance(change.get(k), str) and change[k] for k in ('date', 'change', 'why')) or not change.get('evidence'):
-            bad('every plan change needs a date, a change, a reason and evidence')
-    if set(selection['decisions']) != DECISIONS:
-        bad('decisions must list exactly D1 to D9')
     ordering = selection['ordering']
     if not (isinstance(ordering.get('max_services_per_tier'), int) and ordering['max_services_per_tier'] >= 1
             and isinstance(ordering.get('tier_blocks'), int) and 1 <= ordering['tier_blocks'] <= 20):
@@ -243,8 +237,8 @@ def check(selection, dsf=None, copies=None, raw=None, config=None):
                 bad('%s: unknown precondition phase' % label)
 
     for group, row in groups.items():
-        if type(row.get('enabled')) is not bool or row.get('decision') not in DECISIONS:
-            bad('optional group %s needs a boolean enabled and a decision' % group)
+        if type(row.get('enabled')) is not bool:
+            bad('optional group %s needs a boolean enabled' % group)
         for member in row.get('components', []):
             if by_name.get(member, {}).get('group') != group:
                 bad('optional group %s lists %s, which does not carry the group' % (group, member))

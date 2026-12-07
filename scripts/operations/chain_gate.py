@@ -45,7 +45,7 @@ def applied_before(attempts, attempt):
     """Recovery passes already used: the earlier attempts of this stage that reached `applying`.
 
     The limit bounds repeated applies of an expensive stage. An attempt that never reached the apply (a review that was never planned, a plan that was refused, a preflight
-    that stopped first) mutated nothing, so it is not a pass; counting it ended a chain that still had its whole budget (chain-45256486141)."""
+    that stopped first) mutated nothing, so it is not a pass; counting it ended a chain that still had its whole budget."""
     return sum(1 for history in attempts[:max(attempt, 1) - 1] if 'applying' in history)
 
 

@@ -1,6 +1,6 @@
 """The runner stages every locked schema source repository, not only the two the masterdata loader needs.
 
-Regression for run 45058362768 (sandboxkit): `platform_review` failed at the compile's schema-contract step with "One retained Git repository
+Regression: `platform_review` failed at the compile's schema-contract step with "One retained Git repository
 required per source pin". The runner's `_stage_git` called `prepare_reference_masterdata_sources.prepare`, which fetches the two repositories the
 masterdata loader reads; `build_reference_schema_contracts.derive` needs one retained repository per schema source pin (twelve distinct commits).
 The operator's checkout held them all in `private/locked-source-git`, so the earlier operator-run builds never saw the gap.

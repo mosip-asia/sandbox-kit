@@ -1,4 +1,4 @@
-"""Environment naming, DNS and TLS come from sandbox-kit.config.json for every profile (D6)."""
+"""Environment naming, DNS and TLS come from sandbox-kit.config.json for every profile."""
 import copy
 import json
 from pathlib import Path
@@ -16,7 +16,7 @@ from kit_environments import check, environment, kit_configuration, load, operat
 # Files that still carry the reference environment id as a literal. Until each reads the
 # file, the reference entry must keep today's values; this list shrinks as they migrate.
 LITERAL_AREAS = ('scripts/operations', '.github/workflows', 'terraform/bootstrap', 'terraform/checks/ami-package-baseline')
-# Terraform gates that read the file through terraform/modules/kit-environments (D6).
+# Terraform gates that read the file through terraform/modules/kit-environments.
 GATED = ('terraform/modules/foundation-storage/main.tf', 'terraform/modules/external-release/main.tf',
          'terraform/modules/external-bootstrap/main.tf', 'terraform/modules/mosip-release/main.tf',
          'terraform/modules/mosip-applications/main.tf', 'terraform/modules/reference-platform/main.tf',

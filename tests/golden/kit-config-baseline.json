@@ -4,13 +4,13 @@
       "hackathon-small": {
         "profile": "hackathon",
         "size": "small",
-        "status": "selected for R0; AWS registration pending",
+        "status": "",
         "vcpu": 10
       },
       "sandboxkit": {
         "profile": "rdi-reference",
         "size": "full",
-        "status": "the deployed reference environment",
+        "status": "",
         "vcpu": 82
       }
     },
@@ -30,7 +30,7 @@
         "vcpu": 10
       }
     },
-    "quota_basis": "AWS Running On-Demand Standard instances vCPU quota for the account and region, as recorded in the 21 October 2026 quota review. Confirm it read-only before a run.",
+    "quota_basis": "AWS Running On-Demand Standard instances vCPU quota for the account and region.",
     "quota_vcpu": 96,
     "shared_base_vcpu": 2,
     "total_vcpu": 94
@@ -60,7 +60,7 @@
         "profile": "hackathon",
         "public_applications": [],
         "size": "small",
-        "status": "selected for R0; AWS registration pending",
+        "status": "",
         "tags": {
           "Purpose": "hackathon-training"
         },
@@ -170,7 +170,7 @@
         "profile": "rdi-reference",
         "public_applications": [],
         "size": "full",
-        "status": "the deployed reference environment",
+        "status": "",
         "tags": {
           "Purpose": "student-reference"
         },

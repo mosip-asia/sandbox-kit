@@ -13,7 +13,7 @@ variable "environment_id" {
     error_message = "This prepared reference owner is scoped to the registered reference environment."
   }
 }
-# Declared environments from sandbox-kit.config.json (D6); data only.
+# Declared environments from sandbox-kit.config.json; data only.
 module "kit" {
   source = "../kit-environments"
 }

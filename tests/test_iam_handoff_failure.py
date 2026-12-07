@@ -1,6 +1,6 @@
 """A refused Main IAM token request names what the server answered and nothing else.
 
-Run 45076650658 deployed the Main platform and then stopped at the first initialization's verification with "Main IAM token handoff failed" and no
+a run deployed the Main platform and then stopped at the first initialization's verification with "Main IAM token handoff failed" and no
 status, so the retained evidence could not separate a refused credential from a route that was not serving Keycloak. The message now carries the token
 endpoint's HTTP status, a Keycloak error code only when it is on a fixed allowlist, and the status of one bounded, unauthenticated master-realm read.
 Nothing else the server or the failure says is repeated, and no failure of the diagnostic can replace the original error.
@@ -233,7 +233,7 @@ class LockedHttp(unittest.TestCase):
 
 
 class AnsweredBy(unittest.TestCase):
-    """Chain 45112880177 answered 404 to both requests and nothing said which layer: the gateway, the host proxy or Keycloak."""
+    """Distinguish proxy, ingress and Keycloak responses without exposing raw headers."""
     def said(self, headers):
         return rfr._answered_by(Response(404, None, headers))
 

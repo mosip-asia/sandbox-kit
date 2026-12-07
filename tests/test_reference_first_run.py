@@ -595,7 +595,7 @@ class MosipWorkloadVerification(unittest.TestCase):
 
 
 class HandoffLockLineage(unittest.TestCase):
-    """Found live (chain-45256486141, 24 Nov): a fix to a source-pinned file changes the lock's own hash, and the held environment's stored handoff carries the old one."""
+    """Accept handoffs only across declared locks in the same cluster generation."""
     CURRENT, SETUP, GENERATION = 'a' * 64, 'e' * 64, 'c' * 64
     UIDS = {'main': 'uid-main', 'observ': 'uid-observ'}
 

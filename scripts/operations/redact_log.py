@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Print the end of a run log's ERROR output for a workflow's public output (create-public-repo-plan S27).
+"""Print the end of a run log's ERROR output for a workflow's public output.
 
   redact_log.py --lines N FILE
   redact_log.py --protect DIRECTORY      (mask diagnostic files in place before they are uploaded)

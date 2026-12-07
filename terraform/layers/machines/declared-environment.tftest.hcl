@@ -1,4 +1,4 @@
-# D4 and D6: an offline machines plan (mock AWS) for the generated hackathon configuration.
+# an offline machines plan (mock AWS) for the generated hackathon configuration.
 mock_provider "aws" {}
 
 variables {

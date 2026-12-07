@@ -13,12 +13,7 @@ import re
 
 from reference_runtime import read_bound, next_read_phase
 
-# Workloads the reference profile's census is told about because no chart the Kit renders can list them, one reviewed set per cluster:
-#   main    the Kit's own routing manifest (terraform/modules/mosip-applications/routing.json, applied unconditionally by the MOSIP applications module) holds one workload,
-#           the admin proxy; the contract's rows are digest-pinned and its image is a tag. Found live (chain-45256486141, attempt 4): reported as unexpected.
-#   observ  Rancher installs its own `rancher-webhook` Deployment into `cattle-system` of the Observation cluster. Found live (attempt 12): reported as unexpected owned.
-# Callers that are not the reference profile do not pass a set, so their census is unchanged; a test ties the main set to the manifest so a new routing workload has to be
-# reviewed here.
+# Account for the routing proxy and Rancher webhook outside rendered chart contracts.
 REFERENCE_KIT_WORKLOADS = {
     'main': frozenset({('Deployment', 'admin', 'admin-proxy')}),
     'observ': frozenset({('Deployment', 'cattle-system', 'rancher-webhook')}),
@@ -32,7 +27,7 @@ WORKLOAD_KINDS = ('Deployment', 'StatefulSet', 'DaemonSet', 'Job')
 def selection_routing_workloads(environment):
     """The workloads the Kit's own routing manifests create for a selection profile's optional-group state: read from the tier plan the MOSIP stage applies (`routing_keys`) and from
     the routing manifest those keys name, so the census accepts exactly what the plan applies and nothing else. With the portals group off the plan has no `admin/admin-proxy` and the
-    set is empty; with it on, the admin proxy Deployment (not in any chart the contract is built from) is reviewed in. Found live (chain-45760872958): verify matched all 50 contract
+    set is empty; with it on, the admin proxy Deployment (not in any chart the contract is built from) is reviewed in. verify matched all 50 contract
     workloads and then failed on `Deployment/admin/admin-proxy`. A routing key the manifest does not hold is refused, never ignored."""
     import kit_environments as ke
     import profile_selection as ps

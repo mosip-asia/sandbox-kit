@@ -18,7 +18,7 @@ variable "configuration" {
   type        = any
 }
 
-# Declared environments from sandbox-kit.config.json (D6); data only.
+# Declared environments from sandbox-kit.config.json; data only.
 module "kit" {
   source = "../../modules/kit-environments"
 }

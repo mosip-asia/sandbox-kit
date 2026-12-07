@@ -226,9 +226,7 @@ class BothProfiles(unittest.TestCase):
                 public = next(n for n in names if 'api.' + domain in n)
                 self.assertIn('iam.' + domain, internal)
                 self.assertNotIn('iam.' + domain, public)
-        # Both renderers move admin to the internal server. It used to be a difference kept on purpose (the RDI renderer left admin as the manual flow had it), but the
-        # deployed admin-ui release has no gateway override and its locked chart's own Gateway is selected by `ingressgateway-internal`, so a public-block admin answered an
-        # empty 404 (chain 45256486141, journey on 24 Nov: both admin candidates 404 while prereg and iam were served).
+        # Both renderers must route Admin UI through its internal ingress gateway.
         for label in ('hackathon', 'rdi-reference'):
             domain, text = rendered[label]
             with self.subTest(label):

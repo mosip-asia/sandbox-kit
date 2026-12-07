@@ -1,4 +1,4 @@
-# D6: the storage domain must be one declared in sandbox-kit.config.json.
+# the storage domain must be one declared in sandbox-kit.config.json.
 mock_provider "helm" {}
 mock_provider "kubernetes" {}
 

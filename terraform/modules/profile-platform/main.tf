@@ -1,8 +1,8 @@
-# Platform for a selection-profile environment on one Main cluster (D3 Option A, D5).
+# Platform for a selection-profile environment on one Main cluster.
 # Reuses the reference leaf modules in the reference order: NFS storage from the
 # environment's support host, the global ConfigMap, the monitoring CRDs (sixteen
 # selected charts render ServiceMonitor objects), the Istio operator, the mesh and
-# the HTTP gateway behind the support-host NGINX. Not installed (D5): an OBS
+# the HTTP gateway behind the support-host NGINX. Not installed: an OBS
 # cluster, Rancher, the monitoring stack, logging and httpbin. ActiveMQ is stubbed,
 # so its NFS class is not created.
 terraform {
@@ -13,7 +13,7 @@ terraform {
   }
 }
 
-# Declared environments from sandbox-kit.config.json (D6); data only.
+# Declared environments from sandbox-kit.config.json; data only.
 module "kit" {
   source = "../kit-environments"
 }

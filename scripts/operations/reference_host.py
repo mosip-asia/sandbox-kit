@@ -135,17 +135,10 @@ def nginx_configuration(config):
             public_hosts.append(esignet_host)
     internal_hosts = []
     if config['kind'] == 'mosip':
-        # Main IAM is an internal-gateway host: Keycloak's Gateway (istio-addons-iam) selects `ingressgateway-internal`. A host in the public server_name
-        # block is proxied to the PUBLIC gateway (NodePort 30080), which has no route for it and answers 404 (chain 45112880177: token HTTP 404, realm
-        # HTTP 404). Whatever the reviewed list says, keep it out of the public block and name it on the internal default server (the selection profile
-        # does the same). The other hosts are left exactly as the manually orchestrated chain had them.
+        # Keycloak uses internal ingress; the public gateway has no route for IAM.
         iam_host = 'iam.' + config['domain']
         internal_hosts = [iam_host]
-        # The hosts whose own Gateway is selected by `ingressgateway-internal` are the same kind of host. The admin UI (its locked chart: "Domain name to access Admin UI must be
-        # secure/internal/over vpn") was proxied to the public gateway (NodePort 30080), which has no route for it, and answered an empty 404 (chain 45256486141, journey on
-        # 24 Nov: both admin candidates 404 while prereg and iam were served). The PMP UI is placed the same way and its deployed Gateway `pms/pmp-revamp-gateway` is selected
-        # by `ingressgateway-internal` too (retained cluster diagnostics); its HTTP answer was never probed, so a 404 is predicted, not observed. The selection profile already
-        # keeps admin internal.
+        # Route hosts bound to internal ingress through the internal proxy.
         for label in INTERNAL_GATEWAY_LABELS:
             host = label + '.' + config['domain']
             if host in public_hosts:

@@ -1,77 +1,11 @@
 {
   "schema_version": 1,
   "profile": "hackathon",
-  "status": "proposal for review; deployment stays gated by upstream-lock.json hackathon.deployment_available",
+  "status": "Core services with optional OTP, eSignet and portals.",
   "sources": {
-    "plan": "hackathon profile plan, section D.1 (minimum set), reviewed 11 November 2026",
-    "spec": "sandbox docs/specs/TRACK-2-FACE-AUTH-ARCHITECTURE.md at 35f62db",
     "config_ref": "v1.3.1-rc.1",
     "upstream_order": "terraform/upstream/infra-mosip Helmsman/dsf/mosip-platform-java21/mosip-dsf.yaml priorities"
   },
-  "decisions": {
-    "D1": {
-      "topic": "keep the OTP factor",
-      "state": "open",
-      "applied_here": "optional group otp is disabled"
-    },
-    "D2": {
-      "topic": "Kafka",
-      "state": "recommended",
-      "applied_here": "one broker and one ZooKeeper, replication factors 1"
-    },
-    "D3": {
-      "topic": "topology",
-      "state": "decided 11 November 2026: Option A, a node plus a support host; one VM may be tried later as ladder R3",
-      "applied_here": "PostgreSQL, NFS and NGINX stay on the support host"
-    },
-    "D4": {
-      "topic": "instance family and size",
-      "state": "open",
-      "applied_here": "none"
-    },
-    "D5": {
-      "topic": "drop OBS, Rancher, monitoring and logging",
-      "state": "decided 11 November 2026: dropped",
-      "applied_here": "none of them is in this selection or its sizes"
-    },
-    "D6": {
-      "topic": "environment naming, DNS and TLS",
-      "state": "decided 11 November 2026: configurable, read from sandbox-kit.config.json for every profile",
-      "applied_here": "environment, domain, TLS mode and eSignet captcha come from sandbox-kit.config.json, never from this file"
-    },
-    "D7": {
-      "topic": "sibling modules",
-      "state": "recommended",
-      "applied_here": "owner mosip-applications-profile"
-    },
-    "D8": {
-      "topic": "face login contract",
-      "state": "open",
-      "applied_here": "none"
-    },
-    "D9": {
-      "topic": "event size and workload",
-      "state": "open",
-      "applied_here": "startup footprint only"
-    }
-  },
-  "plan_changes": [
-    {
-      "date": "2026-11-11",
-      "change": "captcha release removed from the D.1 minimum set",
-      "requested_by": "project owner",
-      "why": "The MOSIP captcha service has no caller in this profile. Pre-registration is its only caller and is excluded. eSignet validates reCAPTCHA itself against Google, and the mosip-captcha Secret that config-server reads comes from the external bootstrap, not from this chart.",
-      "evidence": [
-        "pre-registration-default.properties:410 mosip.preregistration.captcha.resourse.url calls /v1/captcha/validatecaptcha (pre-registration is excluded)",
-        "captcha-default.properties configures only the preregistration module (mosip.captcha.googlerecaptchav2.secret.preregistration)",
-        "resident-default.properties:363 uses resident-captcha in the resident namespace (resident is excluded)",
-        "esignet-default.properties:135-140 GoogleRecaptchaValidatorService with https://www.google.com/recaptcha/api/siteverify",
-        "closure check: no kept component references the captcha service; the Secret/captcha/mosip-captcha producer is external-bootstrap"
-      ],
-      "kept": "The captcha namespace and its mosip-captcha Secret stay: config-server reads the prereg and resident captcha keys from it at startup.",
-      "saves": "one Java service and its sidecar: 250m CPU and 1500Mi requested by the chart, about 1.3 GiB measured"
-    }
-  ],
   "ordering": {
     "max_services_per_tier": 6,
     "tier_blocks": 10,
@@ -80,7 +14,7 @@
   "phases": [
     {
       "name": "platform",
-      "owner": "hackathon platform module (waits on D3 and D5)",
+      "owner": "profile-platform",
       "provides": [
         "ConfigMap/default/global",
         "istio-system",
@@ -89,7 +23,7 @@
     },
     {
       "name": "external",
-      "owner": "external-services (hackathon variant not built)",
+      "owner": "profile-external",
       "provides": [
         "postgres-init",
         "keycloak",
@@ -103,11 +37,11 @@
     },
     {
       "name": "iam",
-      "owner": "esignet module IAM initializer, moved before the MOSIP phase",
+      "owner": "eSignet IAM initializer",
       "provides": [
         "esignet-keycloak-init"
       ],
-      "why": "PMS reads its Keycloak client scope (mosip-pms-client) only at startup; running the eSignet IAM additions first removes the PMS restart the reference needed."
+      "why": "PMS requires its Keycloak client scope before startup."
     },
     {
       "name": "mosip",
@@ -118,7 +52,7 @@
     },
     {
       "name": "esignet",
-      "owner": "esignet (existing module, unchanged)",
+      "owner": "esignet",
       "provides": [
         "esignet-redis",
         "softhsm-esignet",
@@ -131,7 +65,7 @@
     },
     {
       "name": "operations",
-      "owner": "existing operation steps",
+      "owner": "Lifecycle operations",
       "provides": [
         "IDA salt seeding",
         "MISP licence",
@@ -467,7 +401,7 @@
           "why": "config"
         }
       ],
-      "removal_candidate": "only if the gateway supplies UINs and VIDs are not needed (G2, ladder R4)"
+      "removal_candidate": "Requires gateway-supplied UINs and no VID support."
     },
     {
       "name": "masterdata",
@@ -708,8 +642,7 @@
           "wait": "job_complete",
           "why": "salts"
         }
-      ],
-      "removal_candidate": "login by VID only (ladder R4)"
+      ]
     },
     {
       "name": "partner-onboarder",
@@ -1059,18 +992,16 @@
   "optional_groups": {
     "otp": {
       "enabled": false,
-      "decision": "D1",
       "components": [
         "mock-smtp",
         "otpmanager",
         "notifier",
         "ida-otp"
       ],
-      "note": "Keep enabled for R0 if D8 is not settled, so S9 has an IDA-backed factor (plan D1)."
+      "note": "Adds OTP authentication and notification services."
     },
     "esignet": {
       "enabled": false,
-      "decision": "D6",
       "components": [
         "esignet-keycloak-init",
         "esignet-redis",
@@ -1085,17 +1016,15 @@
     },
     "portals": {
       "enabled": false,
-      "decision": "D1",
       "components": [
         "admin-ui",
         "prereg-gateway",
         "prereg-ui"
       ],
-      "note": "The Admin and Pre-registration page journeys: the two UIs and the pre-registration gateway, with the routing they need. Page load is what this proves. Their backends are not deployed unless portal-services is also on, so signing in to a portal and creating an application are not supported by this group."
+      "note": "Admin and pre-registration pages. Page load is what this proves; backends are not deployed unless portal-services is enabled."
     },
     "portal-services": {
       "enabled": false,
-      "decision": "D1",
       "requires": [
         "portals",
         "otp"
@@ -1296,7 +1225,7 @@
   "config_overrides": {
     "mosip.ida.kafka.bootstrap.servers": {
       "value": "kafka-0.kafka-headless.kafka.svc.cluster.local:9092",
-      "why": "IDA names kafka-0, kafka-1 and kafka-2; with one broker only kafka-0 exists (config-pin-check D2). Value expands the tag defaults kafka.profile=kafka.svc.cluster.local and kafka.port=9092."
+      "why": "IDA names kafka-0, kafka-1 and kafka-2; with one broker only kafka-0 exists. Value expands the tag defaults kafka.profile=kafka.svc.cluster.local and kafka.port=9092."
     }
   },
   "accepted_references": [
@@ -1310,7 +1239,7 @@
         "mosip.pms.esignet.oauth-client-update-url",
         "mosip.pms.esignet.config-url"
       ],
-      "why": "eSignet is an opt-in group (D6) and off as declared, so Partner Management is expected not to be able to create or update OIDC or OAuth clients, or read the eSignet configuration. Accepted as a limitation of the eSignet-off state; that only those operations use these URLs is inferred from the property names, not verified live. With the group on, eSignet is deployed and this rule matches nothing."
+      "why": "With eSignet disabled, these Partner Management client operations are unavailable; this scope is inferred from property names."
     },
     {
       "from": "pms-policy",
@@ -1322,7 +1251,7 @@
         "mosip.pms.esignet.oauth-client-update-url",
         "mosip.pms.esignet.config-url"
       ],
-      "why": "eSignet is an opt-in group (D6) and off as declared, so Partner Management is expected not to be able to create or update OIDC or OAuth clients, or read the eSignet configuration. Accepted as a limitation of the eSignet-off state; that only those operations use these URLs is inferred from the property names, not verified live. With the group on, eSignet is deployed and this rule matches nothing."
+      "why": "With eSignet disabled, these Partner Management client operations are unavailable; this scope is inferred from property names."
     },
     {
       "from": "*",
@@ -1333,7 +1262,7 @@
         "otp-generate.rest.uri",
         "otp-validate.rest.uri"
       ],
-      "why": "OTP factor only (D1); otpmanager is in the disabled otp group. Kernel properties are shared by every kernel service and only OTP requests call these URLs."
+      "why": "OTP factor only; otpmanager is in the disabled otp group. Kernel properties are shared by every kernel service and only OTP requests call these URLs."
     },
     {
       "from": "*",
@@ -1345,7 +1274,7 @@
         "sms-notification.rest.uri",
         "emailResourse.url"
       ],
-      "why": "OTP and notification delivery only (D1). PMS emailResourse sends partner notification mail; assumed best-effort for the onboarder, to verify in R0 with S6."
+      "why": "OTP and partner notification delivery. Best-effort partner notification behaviour is unverified."
     },
     {
       "from": "*",
@@ -1370,7 +1299,7 @@
       "keys": [
         "mosip.esignet.authenticator.ida.send-otp-url"
       ],
-      "why": "Send-OTP only (D1). With OTP off the eSignet UI must not offer OTP; that is still unknown (config-pin-check)."
+      "why": "Send-OTP only. With OTP disabled, the UI must not offer OTP; UI behaviour is unverified."
     },
     {
       "from": "admin-service",
@@ -1416,7 +1345,7 @@
     }
   ],
   "excluded": {
-    "captcha": "Removed from the plan's D.1 set on 11 November 2026 (see plan_changes): its only caller is pre-registration, which is excluded; eSignet validates reCAPTCHA with Google directly.",
+    "captcha": "Used by pre-registration, which is excluded. eSignet validates reCAPTCHA directly with Google.",
     "mock-abis": "registration processing only",
     "mock-mv": "registration processing only",
     "ridgenerator": "registration processing only",

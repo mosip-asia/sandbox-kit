@@ -1,9 +1,4 @@
-"""Golden checks for config-derived values (single fork configuration plan, step 2).
-
-The baseline file was captured from the checked-in config before consolidation began. Derived
-inputs must stay byte-for-byte equal to it, and identifier derivation must keep the exact names
-the guards, state layout and IAM bootstrap use. A different fork config must derive different names.
-"""
+"""Golden checks for config-derived deployment inputs, identifiers and fork isolation."""
 import copy
 import json
 from pathlib import Path

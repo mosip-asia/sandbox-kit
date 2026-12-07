@@ -364,8 +364,7 @@ if __name__ == '__main__':
 
 
 class ContinuationGate(unittest.TestCase):
-    """Found live (chain-45256486141, run 45415091345): the routing diagnostic after a failed journey ended `GateRefused`, so no routing evidence was retained. On a development
-    continuation the chain's open authorization is the continuation's own; the diagnostic's gate never received it."""
+    """Check continuation authorization for routing diagnostics after journey failure."""
     def run_main(self, environment):
         import chain_authorization_dispatch as dispatch
         import chain_gate

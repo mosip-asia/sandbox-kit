@@ -48,8 +48,7 @@ class WaitTests(unittest.TestCase):
 
 
 class ThroughTheRealAdapter(unittest.TestCase):
-    """Chain 45151836190: the MOSIP review failed with `'str' object has no attribute 'tzinfo'`, because the real adapter returns LastModified as the CLI's string.
-    REAL: ChainStoreAwsCli (its JSON parsing and error handling), chain_stage_output.modified, seed_window_wait.main and .wait. SIMULATED: the `aws` process."""
+    """Accept AWS CLI timestamp strings through the real object-store adapter."""
     def store(self, last_modified, returncode=0, stderr=b''):
         def run(command, **kw):
             assert 'head-object' in command, command

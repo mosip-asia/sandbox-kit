@@ -5,12 +5,7 @@
       "none",
       "otp"
     ],
-    "live_pods": "2026-10-25-resume-repair/runtime-ready/main-pods.json",
-    "renders": [
-      "kit-exclusion-render",
-      "profile-renders/hackathon/full",
-      "profile-renders/hackathon/full-otp"
-    ],
+    "render_sets": 3,
     "supplements": [
       {
         "base_state": "none",
@@ -57,13 +52,7 @@
         "state": "otp+portal-services+portals"
       }
     ],
-    "usage": [
-      "2026-10-24-browser-reapply/final-verification-result/commands/collect-112.stdout",
-      "2026-10-25-resume-repair/verification-result/commands/collect-112.stdout",
-      "2026-10-25-clean-recovery/verification-result/commands/collect-112.stdout",
-      "2026-10-30-esignet-resume/verification-retry-result/commands/collect-112.stdout",
-      "2026-10-30-esignet-resume/verification-post-integration-r4-result/commands/collect-112.stdout"
-    ]
+    "usage_snapshots": 5
   },
   "profile": "hackathon",
   "schema_version": 2,

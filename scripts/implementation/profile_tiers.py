@@ -117,7 +117,7 @@ def render(plan):
 
 
 def build(profile):
-    """One tier plan per optional-group state (D1), by output path."""
+    """One tier plan per optional-group state, by output path."""
     from build_mosip_inputs import selection as reference_selection
     raw = profile_path(profile, 'selection').read_bytes()
     priorities = {name: row['priority'] for name, row in reference_selection().items()}

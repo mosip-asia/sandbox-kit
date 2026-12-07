@@ -151,7 +151,7 @@ START_WITH = "      authorization_id: ${{ needs.authorize_start.outputs.authoriz
 
 def pass_hold_days(block):
     """The orchestrator's `start` job hands the authorization to the unattended chain, whose preflight and start re-derive it. A hold's authorization lives longer than a normal
-    one (hold days plus 36 hours), so they must be told the hold the dispatch asked for; without it they recompute 72 hours and refuse the stored record (run 45744480044)."""
+    one (hold days plus 36 hours), so they must be told the hold the dispatch asked for; without it they recompute 72 hours and refuse the stored record."""
     assert block.count(START_WITH) == 1
     return block.replace(START_WITH, START_WITH + "      hold_days: ${{ inputs.hold_days }}\n")
 
@@ -427,8 +427,7 @@ jobs:
 
 AUTHORIZE_JOB = '''  authorize:
     runs-on: ubuntu-24.04
-    # The bind verifies the whole chain-state history (one version per recorded transition) several times, so its time grows with every attempt: 10 minutes at 45
-    # versions, past 15 at 54 (chain-45256486141). The cost is also cut in chain_state_store; this is the margin.
+    # Allow time for repeated validation of the chain-state history.
     timeout-minutes: 45
     permissions:
       actions: read

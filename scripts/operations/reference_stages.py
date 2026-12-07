@@ -377,8 +377,7 @@ def lifecycle_plan(review, commands):
     inventory = json.loads(read_bound(inventory_record['path'], inventory_record['sha256']))
     from kit_environments import operation_scope
     if operation_scope(commands.environment)['profile'] == 'rdi-reference':
-        # The reference profile has the full eleven-host topology; the selection verifier refuses it by design. The review builder and the executor already use this one.
-        # Found offline (24 Nov): the pause plan for sandboxkit raised 'Reference hosts use the full-reference topology' before any plan was written.
+        # The reference profile requires its eleven-host inventory verifier.
         from reference_cluster import verify_inventory as verify_reference_inventory
         hosts = verify_reference_inventory(inventory)
     else:
@@ -417,7 +416,7 @@ def precheck_adapter(name, review, commands, plan, adapter_factory=None):
 
     The MOSIP adapter checks the Rancher handoff, the lock, the schema packet and masterdata contract bindings, the reviewed window and, for a recovery, that the planned
     initializer inputs are the ones the retained record was started with. All of that is decided from files the plan job already holds, yet it ran only in the apply job
-    about 25 minutes later, after the single-use claim, and each refusal cost a full round (chain-45256486141, attempts 9 and 10). The adapter is the same class the apply
+    about 25 minutes later, after the single-use claim, and each refusal cost a full round. The adapter is the same class the apply
     constructs, so nothing is checked differently; only the moment changes. Reference MOSIP stages only: a selection profile has no adapter."""
     if name != 'mosip' or not review.get('bootstrap') or review.get('disposal') or review.get('capability'):
         return None

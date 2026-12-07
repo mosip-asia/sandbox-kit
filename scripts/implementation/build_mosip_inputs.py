@@ -108,7 +108,7 @@ def compile_mosip(config, credentials, cache, lock):
         return compile_profile_mosip(config, credentials, cache, lock)
     validate_configuration(config)
     from kit_environments import reference
-    expected = reference()  # environment id and domain from sandbox-kit.config.json (D6)
+    expected = reference()  # environment id and domain from sandbox-kit.config.json
     if config['environment'] != expected['id'] or config['domain'] != expected['domain']:
         raise ValueError('Only the registered reference environment is supported')
     fields = {'conf_secrets', 'minio_root_user', 'minio_root_password'}

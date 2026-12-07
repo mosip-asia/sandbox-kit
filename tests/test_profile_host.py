@@ -77,7 +77,7 @@ class ProfileHost(unittest.TestCase):
                  'public_hosts': ['hackathon-small.sandbox.fixture.invalid', 'api.hackathon-small.sandbox.fixture.invalid',
                                   'iam.hackathon-small.sandbox.fixture.invalid']}
         text = nginx_configuration(proxy)
-        # Ubuntu's nginx 1.24 fails `nginx -t` on these names with the default 64 byte bucket (seen live on 13 November).
+        # Ubuntu's nginx 1.24 fails `nginx -t` on these names with the default 64 byte bucket.
         self.assertIn('\n    server_names_hash_bucket_size 128;\n', text)
         self.assertNotIn('# server_names_hash_bucket_size', text)
         longest = max(len(name) for name in text.split('server_name ', 1)[1].split(';', 1)[0].split())

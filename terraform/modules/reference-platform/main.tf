@@ -27,7 +27,7 @@ variable "stage" {
     error_message = "Choose observation first, then complete after the Rancher handoff."
   }
 }
-# Declared environments from sandbox-kit.config.json (D6); data only.
+# Declared environments from sandbox-kit.config.json; data only.
 module "kit" {
   source = "../kit-environments"
 }

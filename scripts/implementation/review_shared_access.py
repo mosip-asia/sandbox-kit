@@ -132,7 +132,7 @@ def main():
         "protected_log": str(logfile), "log_sha256": sha(logfile), "rendered_bootstrap_sha256": hashlib.sha256(rendered.encode()).hexdigest(),
         "sources": {str(p.relative_to(kit)): sha(p) for p in sorted(sources)},
         "reviewer_sha256": sha(Path(__file__)), "cloud_mutation": False, "state_lock_taken": False,
-        "runtime_acceptance": "not tested; apply, bootstrap readiness, OIDC and WireGuard checks still pending",
+        "runtime_acceptance": "Read-only review; apply and runtime checks not executed",
     }, indent=2) + "\n")
     print(f"PASS: {len(resources)} create actions reviewed; 1 shared VM, 0 NAT gateways; awaiting billing approval")
 

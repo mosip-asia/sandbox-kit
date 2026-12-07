@@ -1,4 +1,4 @@
-"""The finish's teardown wiring and the inventory's exit status: defects found by an offline rehearsal of the DEV finish (24 Nov 2026) against the held chain."""
+"""Teardown review bindings and inventory exit-status regressions."""
 import hashlib
 from pathlib import Path
 import re
@@ -25,8 +25,7 @@ class FinishTeardownWiring(unittest.TestCase):
 
     @unittest.skipUnless((KIT / '.github/workflows/sandbox-kit-orchestrator-dev-finish.yml').is_file(), 'private workflow not shipped')
     def test_the_apply_restores_the_review_the_teardown_plan_validated_not_the_original_capacity_review(self):
-        """The apply syncs `reviews/stages/<bundle_sha256>/` and `prepare_bundle_tools` reads every bound source file in it. A finish runs at a newer commit than the deploy,
-        so the original capacity review's sources differ (24 of 232 at c5b8778) and the apply died before its claim, leaving the teardown attempt `planned`."""
+        """Restore the teardown review bound to the plan, including its source digests."""
         jobs = self.finish()
         self.assertIn('bundle_sha256: ${{ needs.teardown_review.outputs.review_sha256 }}', jobs['teardown_apply'])
         self.assertNotIn('needs.check.outputs.bundle_sha256', jobs['teardown_apply'])
@@ -95,8 +94,7 @@ class PublicDestroyWiring(unittest.TestCase):
 
 class PipelineExitStatus(unittest.TestCase):
     def test_no_workflow_step_pipes_to_tee_without_pipefail(self):
-        """Found offline: the inventory step ran `aws_inventory.py | tee` with no `shell:`, whose default `bash -e` has no pipefail, so the step's status was tee's. It reported
-        success with 11 instances running (finish run 45343145384) and the abandon gate was never gated by it."""
+        """Require pipefail so inventory failures cannot be hidden by tee."""
         offenders = []
         for workflow in sorted(WORKFLOWS.glob('*.yml')):
             for step in re.split(r'(?m)^      - ', workflow.read_text())[1:]:

@@ -97,7 +97,7 @@ class HackathonCompile(unittest.TestCase):
         base = json.loads((KIT / 'upstream-lock.json').read_bytes())
         cls.lock = compile_esignet(cls.config, offline_esignet_credentials(), base, json.loads((KIT / 'terraform/esignet-lock.json').read_bytes()), CACHE)['lock']
         cls.credentials = offline_mosip_credentials(cls.lock, CACHE)
-        # The selection as hackathon-small declares it in sandbox-kit.config.json (D1: OTP on for R0).
+        # The selection as hackathon-small declares it in sandbox-kit.config.json (OTP enabled).
         from kit_environments import environment
         from profile_selection import for_environment
         cls.selection = for_environment(environment('hackathon-small'))

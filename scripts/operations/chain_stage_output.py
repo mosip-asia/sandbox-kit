@@ -112,9 +112,9 @@ def read(environment, chain_id, stage, action, attempt, name, *, store):
 
 
 def object_time(value):
-    """An object's LastModified as a datetime. boto returns a datetime; the AWS CLI adapter the chains use (ChainStoreAwsCli) returns the CLI's JSON, where it is a
-    string, ISO 8601 (`2026-11-23T08:00:12+00:00`, or `Z`) or RFC 822 (`Mon, 23 Nov 2026 08:00:12 GMT`). Chain 45151836190's MOSIP review failed on `.tzinfo` of that
-    string. Anything else is refused, and a string without a zone is returned zoneless so the caller's zone check refuses it."""
+    """Parse LastModified from datetime, ISO 8601 or RFC 822.
+
+    Missing timezone information is left for the caller to reject."""
     if isinstance(value, datetime.datetime):
         return value
     if isinstance(value, str):

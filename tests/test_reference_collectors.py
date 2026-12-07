@@ -90,8 +90,7 @@ if __name__ == '__main__': unittest.main()
 
 
 class KitRoutingWorkloads(unittest.TestCase):
-    """Found live (chain-45256486141, attempt 4): the Kit-owned census reported Deployment/admin/admin-proxy, which the Kit's routing manifest creates, as unexpected.
-    The exemption is one reviewed constant, passed only by the reference profile's callers; every other caller's census is unchanged."""
+    """Include Kit routing workloads absent from upstream chart contracts."""
     ADMIN_PROXY = ('Deployment', 'admin', 'admin-proxy')
 
     def census(self, items, cluster='main', kit_workloads=None):
@@ -130,7 +129,7 @@ class KitRoutingWorkloads(unittest.TestCase):
             reference_kit_workloads('no-such-environment', 'main')
 
     def test_a_selection_profile_with_the_portals_group_on_accepts_exactly_the_admin_proxy_its_plan_applies(self):
-        """Found live (chain-45760872958): all 50 contract workloads matched, then verify failed on Deployment/admin/admin-proxy, created by the routing manifest of the portals plan."""
+        """Accept the admin proxy deployed by the selected portals tier plan."""
         from unittest import mock
         import kit_environments as ke
         import reference_collectors as rc
@@ -167,7 +166,7 @@ class KitRoutingWorkloads(unittest.TestCase):
             rc.selection_routing_workloads('hackathon-small')
 
     def test_the_observation_census_accepts_rancher_webhook_and_still_reports_anything_else(self):
-        """Found live (chain-45256486141, attempt 12): Rancher installs its own webhook Deployment into cattle-system, which no chart the Kit renders lists."""
+        """Rancher installs its own webhook Deployment into cattle-system, which no chart the Kit renders lists."""
         from reference_collectors import reference_kit_workloads
         items = [('Deployment', 'admin', 'admin-hotlist'), ('Deployment', 'admin', 'rancher-webhook'), ('Deployment', 'admin', 'stray')]
         strict = self.census(items, cluster='observ')

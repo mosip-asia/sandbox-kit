@@ -66,7 +66,7 @@ class Fixture(unittest.TestCase):
     def rebound(self, records=()):
         return rp.rebind(copy.deepcopy(self.review), self.kit, self.bundle, 'new', list(records))
 
-    def test_selection_reviews_allow_only_the_internal_r0_stages(self):
+    def test_selection_reviews_allow_only_supported_stages(self):
         for name in ('capacity', 'hosts', 'platform', 'mosip'):
             review = {'environment': 'hackathon-small', 'stages': {name: {'approved': False}}}
             self.assertIsNotNone(rp.plain_stage(review))

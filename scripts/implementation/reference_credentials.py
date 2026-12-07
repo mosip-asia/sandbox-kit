@@ -26,12 +26,9 @@ BOOTSTRAP_FIELDS = {'captcha', 'minio_root_password', 'minio_root_user', 's3_pre
 
 
 def merged(external, postgres_root_password, captcha_site_key=None, captcha_secret_key=None, captcha_enabled=True):
-    """The complete external credentials document and its bootstrap section, validated the way the compilers do.
+    """Validate external credentials and their bootstrap section.
 
-    `captcha_enabled` is the environment's stated CAPTCHA state, as in `build_external_bootstrap.resources`: on needs all six fields
-    supplied; off needs all six explicitly empty (a stated absence, which the chain writes), and a real or placeholder value while off is
-    refused. Run 45039517657 failed at the platform review because this check demanded non-empty fields for an environment that states
-    CAPTCHA off."""
+    CAPTCHA requires all six values when enabled and explicitly empty values when disabled."""
     if not isinstance(external, dict) or set(external) != PRE_DEPLOY_FIELDS:
         raise ValueError('The retained external credentials differ from the expected fields')
     if type(captcha_enabled) is not bool:

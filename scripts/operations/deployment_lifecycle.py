@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Sandbox Kit implementation by Mehul Parmar.
 """`status`, `pause`, `resume`, `verify` and `destroy` for the repository's one deployment, each in its own Actions run.
 
 The deployment is found from the environment's ownership record; nobody supplies a chain ID. `status` reads only. `destroy-check` is the single entry to a destroy:

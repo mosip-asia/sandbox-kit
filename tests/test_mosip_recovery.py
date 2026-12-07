@@ -37,7 +37,7 @@ class SignatureTests(unittest.TestCase):
         self.assertEqual(one['signature'], two['signature'])
 
     def test_informational_probe_lines_are_not_failure_evidence(self):
-        """Found live (chain-45256486141): `net_route=sh: 21: ip: not found` from a passing readiness probe was in every retained signature."""
+        """`net_route=sh: 21: ip: not found` from a passing readiness probe was in every retained signature."""
         noise = b'PostgreSQL readiness passed\nnet_route=sh: 21: ip: not found\nnet_arp=\nprobe_uid=1000\ntools=python3,bash,\ndns=literal\ntcp_tool=python3\n'
         quiet = recovery.failure_signature({'preflight.log': b'PostgreSQL readiness passed\n', 'stage.log': b'ValueError: x\n'})
         noisy = recovery.failure_signature({'preflight.log': noise, 'stage.log': b'ValueError: x\n'})
@@ -95,7 +95,7 @@ class StopRuleTests(unittest.TestCase):
         self.assertEqual(recovery.stop_decision(2, {})['reason'], 'previous_failure_not_recorded')
 
     def test_a_previous_attempt_that_left_no_diagnostics_allows_exactly_one_pass(self):
-        """Found live (chain-45256486141): the MOSIP apply was cancelled by its job limit before its diagnostics step, so attempt 2 has no signature."""
+        """Allow exactly one recovery pass when an earlier apply left no diagnostics."""
         allowed = recovery.stop_decision(3, {1: 'a'}, frozenset({2}))
         self.assertEqual(allowed, {'allowed': True, 'reason': 'previous_attempt_left_no_diagnostics_one_pass_allowed'})
         self.assertEqual(recovery.stop_decision(3, {}, frozenset({1, 2})), {'allowed': False, 'reason': 'repeated_attempts_left_no_diagnostics'})
@@ -113,7 +113,7 @@ class StopRuleTests(unittest.TestCase):
         self.assertEqual(recovery.stop_decision(3, {}, frozenset(), frozenset({1, 2}))['reason'], 'previous_failure_not_recorded')     # nothing ever applied: no recovery
         self.assertEqual(recovery.stop_decision(4, {1: 'a'}, frozenset({2}), frozenset())['reason'], 'previous_failure_not_recorded')      # attempt 3 is an apply failure with diagnostics but no signature
 
-    # The retained stage log of attempt 10 (chain-45256486141), a stored handoff refused while the stage adapter was built; attempt 9's is identical.
+    # The retained stage log of attempt 10, a stored handoff refused while the stage adapter was built; attempt 9's is identical.
     BEFORE_APPLY = 'Guard acquired: environment/sandboxkit\nSENSITIVE DEBUG LOGGING IS ENABLED (allow_sensitive_debug_logs): masking is OFF.\nTraceback (most recent call last):\n  File "/home/runner/work/mosip-sandbox-kit/mosip-sandbox-kit/scripts/operations/reference_stages.py", line 466, in <module>\n    raise SystemExit(main())\n                     ^^^^^^\n  File "/home/runner/work/mosip-sandbox-kit/mosip-sandbox-kit/scripts/operations/reference_stages.py", line 462, in main\n    print(json.dumps(run_stages(args.action, review[\'stages\'], commands, plan_document=plan_document)))\n                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File "/home/runner/work/mosip-sandbox-kit/mosip-sandbox-kit/scripts/operations/reference_stages.py", line 230, in run_stages\n    adapter = adapter_factory(commands, name, review) if bootstrap and action != \'cleanup\' and not selection else None\n              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File "/home/runner/work/mosip-sandbox-kit/mosip-sandbox-kit/scripts/operations/reference_first_run.py", line 215, in __init__\n    raise ValueError(\'Main platform and MOSIP require the actual preceding Rancher handoff\')\nValueError: Main platform and MOSIP require the actual preceding Rancher handoff\nGuard released: environment/sandboxkit\n'
 
     def test_the_real_attempt_logs_are_classified_by_what_they_prove(self):
@@ -311,7 +311,7 @@ class WorkflowGraphTests(unittest.TestCase):
 
     def test_every_job_after_a_possible_mosip_failure_carries_an_explicit_status_condition(self):
         """GitHub's default condition skips a job when any job upstream of it failed, so a recovery job and everything
-        after it would be skipped (live: chain 44780169949 skipped mosip_plan_r1 after mosip_apply failed). Each such job
+        after it would be skipped. Each such job
         needs its own status function and must still not run on a cancelled run or when its direct need did not succeed."""
         names = (['mosip_final', 'verify', 'pause_review', 'pause_plan', 'pause_apply', 'resume_review', 'resume_plan',
                   'resume_apply', 'vpn_journey'] +

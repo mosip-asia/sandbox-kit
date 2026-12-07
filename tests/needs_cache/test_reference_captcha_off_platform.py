@@ -1,6 +1,6 @@
 """A reference platform review builds when the environment states CAPTCHA off.
 
-Regression for run 45039517657 (sandboxkit): `platform_review` failed closed with "All six CAPTCHA fields are required, and no placeholder is
+Regression: `platform_review` failed closed with "All six CAPTCHA fields are required, and no placeholder is
 invented". With CAPTCHA off the chain writes `credentials/external.json` with the six CAPTCHA fields explicitly empty (an off-state the
 external bootstrap compiler accepts). `Builders.build_platform` merged those credentials through `reference_credentials.merged`, which still
 demanded non-empty fields. The runner tests replace the builders with fakes, so the two never met.

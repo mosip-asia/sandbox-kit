@@ -122,8 +122,7 @@ def annotate_profile(record, environment, config=None):
 
 
 def checked_sites(environment, config=None):
-    """The portal pages this environment's profile deploys and the journey therefore checks: both for the reference profile and for a selection with the portals group on, none
-    for the Hackathon baseline (the Track 2 specification skips Pre-Registration and Administration entirely). A page that is not deployed is never checked, never passed and never failed."""
+    """Check only portal pages deployed by the selected profile and optional groups."""
     excluded = profile_exclusions(environment, config)
     return tuple(site for site in PAGE_SITES if site not in excluded)
 

@@ -3,14 +3,13 @@
   "profile": "hackathon",
   "default_size": "small",
   "sources": {
-    "names": "Kit README size tiers: nano is the smallest, small is reduced, full is the reference tier",
-    "spec": "Track 2 section 2: one node, t3a.2xlarge (8 vCPU, 32 GiB) or r7a.xlarge (4 vCPU, 32 GiB), about 6.5 to 7.5 GB of runtime memory",
+    "names": "nano, small and full size tiers.",
     "evidence": "resource ledger: rendered requests, live reference requests and measured reference usage"
   },
   "sizes": {
     "full": {
-      "intent": "Reference tier: every MOSIP, eSignet and external chart request and JVM heap unchanged; only Istio sidecar and istiod requests follow measurement (they are Istio defaults, not reference sizing).",
-      "status": "Fits a 16 vCPU node; 18 vCPU in total exceeds the recorded quota headroom alongside the reference estate.",
+      "intent": "Chart requests and JVM heaps; measured Istio requests.",
+      "status": "Requires 18 vCPUs including the support host.",
       "node": {
         "instance_type": "m7a.4xlarge",
         "vcpu": 16,
@@ -41,8 +40,8 @@
       }
     },
     "small": {
-      "intent": "Reduced tier: requests follow the measured reference, JVM heaps unchanged. First ladder rung (R0, R1).",
-      "status": "Fits by measured requests on 8 vCPU with the OTP group on or off (memory factor 1.15, chosen so the R0 OTP factor fits, plan D1); memory needs the 64 GiB shape.",
+      "intent": "Measured resource requests; chart JVM heaps.",
+      "status": "Measured requests fit an 8 vCPU, 64 GiB node with OTP enabled or disabled.",
       "node": {
         "instance_type": "r6a.2xlarge",
         "vcpu": 8,
@@ -79,8 +78,8 @@
       }
     },
     "nano": {
-      "intent": "Smallest tier: the Track 2 target of one 8 vCPU, 32 GiB node.",
-      "status": "Unvalidated: the heap caps are hypotheses to measure at ladder R1 and R2 before any claim.",
+      "intent": "8 vCPU, 32 GiB node with capped JVM heaps.",
+      "status": "Unvalidated sizing; capped JVM heaps require workload testing.",
       "node": {
         "instance_type": "t3a.2xlarge",
         "vcpu": 8,

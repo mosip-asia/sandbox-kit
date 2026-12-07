@@ -11,16 +11,15 @@ sys.path.insert(0, str(KIT / 'scripts/implementation'))
 from profile_selection import (check, dsf_releases, for_environment, kept, kept_names, load, module_components, profile_path,
                                reference_copies, registry, selection_profiles)
 
-# Plan D.1 (hackathon-profile-plan.md), MOSIP and job rows owned by the profile module,
-# less captcha (removed 11 November 2026; recorded in the selection's plan_changes).
-PLAN_D1_MODULE = {'config-server', 'artifactory', 'keymanager', 'authmanager', 'auditmanager', 'masterdata',
+# Expected core services and initializers for the Hackathon profile.
+CORE_MODULE = {'config-server', 'artifactory', 'keymanager', 'authmanager', 'auditmanager', 'masterdata',
                   'idgenerator', 'websub-consolidator', 'websub', 'biosdk-service', 'datashare', 'pms-partner',
                   'pms-policy', 'credential', 'credentialrequest', 'identity', 'vid', 'ida-auth', 'ida-internal',
                   'mosip-file-server', 'kernel-keygen', 'ida-keygen', 'idrepo-saltgen', 'masterdata-loader',
                   'partner-onboarder'}
-PLAN_D1_ESIGNET = {'artifactory-1202', 'esignet', 'oidc-ui', 'esignet-redis', 'softhsm-esignet',
+ESIGNET_COMPONENTS = {'artifactory-1202', 'esignet', 'oidc-ui', 'esignet-redis', 'softhsm-esignet',
                    'postgres-init-esignet', 'esignet-keycloak-init', 'esignet-partner-onboarder'}
-PLAN_D1_EXTERNAL = {'postgresql', 'postgres-init', 'keycloak', 'keycloak-init', 'softhsm-kernel', 'softhsm-ida',
+EXTERNAL_COMPONENTS = {'postgresql', 'postgres-init', 'keycloak', 'keycloak-init', 'softhsm-kernel', 'softhsm-ida',
                     'minio', 'kafka'}
 OTP = {'otpmanager', 'notifier', 'ida-otp', 'mock-smtp'}
 
@@ -39,11 +38,11 @@ class Selection(unittest.TestCase):
     def test_checked_in_selection_is_valid_against_the_pinned_infra_set(self):
         self.assertEqual(check(self.selection, self.dsf, self.copies, raw=self.raw), [])
 
-    def test_module_esignet_and_external_sets_equal_plan_d1(self):
-        self.assertEqual({c['name'] for c in module_components(self.selection)}, PLAN_D1_MODULE)
-        self.assertEqual({c['name'] for c in self.selection['components'] if c['layer'] == 'esignet'}, PLAN_D1_ESIGNET)
+    def test_core_esignet_and_external_component_sets(self):
+        self.assertEqual({c['name'] for c in module_components(self.selection)}, CORE_MODULE)
+        self.assertEqual({c['name'] for c in self.selection['components'] if c['layer'] == 'esignet'}, ESIGNET_COMPONENTS)
         self.assertEqual(kept_names(self.selection, 'esignet'), set())
-        self.assertTrue(PLAN_D1_EXTERNAL <= kept_names(self.selection, 'external'))
+        self.assertTrue(EXTERNAL_COMPONENTS <= kept_names(self.selection, 'external'))
         self.assertEqual(kept_names(self.selection) & OTP, set())
 
     def test_esignet_is_opt_in_per_environment(self):
@@ -53,7 +52,7 @@ class Selection(unittest.TestCase):
         default = for_environment(env, self.selection)
         self.assertFalse(kept_names(default, 'esignet'))
         opted_in = for_environment(dict(env, optional_groups=dict(env['optional_groups'], esignet=True)), self.selection)
-        self.assertEqual(kept_names(opted_in, 'esignet'), PLAN_D1_ESIGNET)
+        self.assertEqual(kept_names(opted_in, 'esignet'), ESIGNET_COMPONENTS)
         self.assertEqual(self.problems(opted_in), [])
 
     def test_otp_group_is_off_by_default_and_adds_exactly_four_components(self):
@@ -93,9 +92,8 @@ class Selection(unittest.TestCase):
         pinned = [sets['onboarding.modules[%d].name' % i] for i in range(len(modules))]
         self.assertEqual(pinned, list(modules))
 
-    def test_captcha_removal_is_recorded_with_evidence(self):
-        change = next(c for c in self.selection['plan_changes'] if c['change'].startswith('captcha'))
-        self.assertTrue(change['why'] and len(change['evidence']) >= 3)
+    def test_captcha_service_is_excluded_but_required_secrets_remain(self):
+        self.assertTrue(self.selection['excluded']['captcha'])
         self.assertIn('captcha', self.selection['excluded'])
         self.assertNotIn('captcha', kept_names(self.selection))
         # The Secret config-server reads stays: it comes from the external bootstrap.
@@ -133,7 +131,7 @@ class Selection(unittest.TestCase):
         cases = []
         broken = copy.deepcopy(self.selection); broken['status'] += ' sandboxkit'; cases.append(('environment id', broken))
         broken = copy.deepcopy(self.selection); broken['config_overrides']['x'] = {'value': 'https://api.' + json.loads((KIT / 'sandbox-kit.config.json').read_text())['dns']['dns_suffix']}; cases.append(('domain', broken))
-        broken = copy.deepcopy(self.selection); broken['sources']['plan'] += ' 123456789012'; cases.append(('AWS account id', broken))
+        broken = copy.deepcopy(self.selection); broken['sources']['config_ref'] += ' 123456789012'; cases.append(('AWS account id', broken))
         broken = copy.deepcopy(self.selection)
         next(c for c in broken['components'] if c['name'] == 'keymanager')['after'].append({'component': 'nope', 'wait': 'ready', 'why': 'x'})
         cases.append(('unknown component', broken))

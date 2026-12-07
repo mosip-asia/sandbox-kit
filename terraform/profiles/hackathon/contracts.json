@@ -17,9 +17,8 @@
     },
     "namespace": "biosdk",
     "service": "biosdk-service",
-    "unconfirmed": "Match, quality and conversion paths are defined inside the biosdk spec 1.0 client jar, not in configuration; confirm them from the client source at its pinned version before an AI matcher is built against them (G5)."
+    "unconfirmed": "Match, quality and conversion paths require verification against the pinned BioSDK client source."
   },
-  "decision": "D8",
   "generated_by": "scripts/implementation/profile_contracts.py",
   "identity": {
     "biometrics": {
@@ -97,7 +96,7 @@
   },
   "profile": "hackathon",
   "schema_version": 1,
-  "scope": "Decision-independent: holds for every G1 option. Request packaging, signing and the face-to-IDA path stay open until D8 and G1 are agreed.",
+  "scope": "Pinned identity and BioSDK interfaces; capture integration and request signing are outside this contract.",
   "sources": {
     "config": {
       "commit": "8e103f7c86bb25daee36896045aea4d5cc4e16fc",

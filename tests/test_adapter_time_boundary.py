@@ -1,8 +1,4 @@
-"""The object time the AWS CLI prints, run through the real adapter into every consumer that reads one, in both profiles.
-
-Chain 45151836190 failed at the RDI MOSIP review because the adapter returns `LastModified` as the CLI's string and the reader treated it as a datetime. Only the reference (RDI)
-profile reads an object time: its review runner (`reference_review_runner`, the masterdata window) and the seed-window wait before its MOSIP review. The Hackathon profile's
-runners (`platform_review_runner`, `mosip_review_runner`) read no object time; a scan here keeps that true, so a new reader there has to be added to this test.
+"""Adapter timestamp compatibility across RDI reviews and seed-window reads.
 
 REAL: ChainStoreAwsCli (its JSON parsing), chain_stage_output, seed_window_wait.main, reference_review_runner.build with its default object_time. SIMULATED: the `aws` process (the
 head-object document has every field the CLI prints, with LastModified in each form AWS CLI v1 and v2 print) and the stores behind the review gate."""

@@ -663,7 +663,7 @@ def main(argv=None):
         # `diagnostics` is a read-only action on an already-applied stage; the gate checks actor, commit, ownership and scope.
         stage = args.checkpoint
         # On a development continuation the chain's open authorization is the continuation's own, which the environment carries (None for every normal run). Without it the
-        # gate refused the diagnostic on a continuation chain (`GateRefused`, run 45415091345), so the routing evidence was never retained after a failed journey.
+        # gate refused the diagnostic on a continuation chain, so the routing evidence was never retained after a failed journey.
         chain_gate.authorize(args.environment, args.chain_id, 'verify', 'inspect', actions=actions, config=config, store=store,
                              continuation=chain_gate.continuation_from_environment(store, args.environment))
         phase = 'inputs'

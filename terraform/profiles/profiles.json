@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "note": "Registry of Kit profiles. Every profile keeps machines.json (machine groups per size) in terraform/profiles/<directory>/. A selection profile also keeps selection.json (hand-written), sizes.json (hand-written size policy), and the generated sizes.resolved.json and tiers*.json. The environment contract accepts every profile named here.",
+  "note": "Profile registry and paths to machine, selection, size and generated deployment data.",
   "size_names": [
     "nano",
     "small",
@@ -16,7 +16,7 @@
     "hackathon": {
       "kind": "selection",
       "directory": "hackathon",
-      "description": "Minimum MOSIP and eSignet core for the Track 2 face authentication journeys.",
+      "description": "Core MOSIP services with optional OTP, eSignet and portals.",
       "deployment_gate": "upstream-lock.json hackathon.deployment_available"
     }
   }

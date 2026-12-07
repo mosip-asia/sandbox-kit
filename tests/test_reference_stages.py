@@ -451,7 +451,7 @@ class CredentialLifetime(unittest.TestCase):
 
 
 class PlanTimeAdapterCheck(unittest.TestCase):
-    """Found live (chain-45256486141, attempts 9 and 10): the adapter's file-bound refusals ran only in the apply job, after the single-use claim."""
+    """Reject invalid file-bound adapter inputs before consuming the single-use apply claim."""
     def setUp(self):
         import reference_stages
         self.rs = reference_stages
@@ -514,7 +514,7 @@ class PlanTimeAdapterCheck(unittest.TestCase):
 
 
 class ReferenceLifecyclePlan(unittest.TestCase):
-    """Found offline (24 Nov): the pause plan used the selection inventory verifier, which refuses the full-reference topology, so pause, resume and the journey could never run for sandboxkit."""
+    """Use the full-reference inventory verifier for RDI lifecycle plans."""
     def inventory(self):
         import reference_cluster
         prefix = reference_cluster._id()

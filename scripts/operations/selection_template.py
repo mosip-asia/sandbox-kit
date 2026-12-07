@@ -170,7 +170,7 @@ def platform_template(environment, configuration, platform_inputs, external_inpu
 def applications_plan(environment):
     """The checked-in tier plan (path relative to the repository) this environment's MOSIP applications stage deploys: the plan generated for the environment's optional-group
     state (`tiers.<groups>.json`), with eSignet off because that capability is deployed by its own later stage. The plan MUST be the one the workload contract was built from;
-    a fixed `tiers.otp.json` deployed only the OTP state, so a group such as `portals` was in the contract and never applied (run 45745269877: verify found no `admin` namespace)."""
+    a fixed `tiers.otp.json` deployed only the OTP state, so a group such as `portals` was in the contract and never applied."""
     import kit_environments as ke
     import profile_selection as ps
     declared = ke.environment(environment, ke.load())

@@ -5,7 +5,7 @@ mock_provider "helm" {}
 mock_provider "kubernetes" {}
 
 variables {
-  # A selection-profile environment declared in sandbox-kit.config.json (D6).
+  # A selection-profile environment declared in sandbox-kit.config.json.
   environment_id    = "hackathon-small"
   profile           = "hackathon"
   kubeconfig_path   = "offline-main.kubeconfig"
@@ -69,7 +69,7 @@ run "otp_group_state_uses_its_own_plan" {
 
   assert {
     condition     = output.handoff.releases == 29 && output.handoff.tiers == 8
-    error_message = "With the OTP group on (D1), the module installs 29 releases in 8 tiers."
+    error_message = "With the OTP group on, the module installs 29 releases in 8 tiers."
   }
   assert {
     condition     = alltrue([for name in ["mock-smtp", "otpmanager", "notifier", "ida-otp"] : contains(keys(merge(module.tier_04, module.tier_05, module.tier_06)), name)])

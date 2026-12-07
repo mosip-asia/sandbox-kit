@@ -49,8 +49,7 @@ jobs:
           aws-region: ${{ steps.scope.outputs.region }}
           role-session-name: inventory
       - name: Read-only inventory of what the environment owns
-        # `shell: bash` is what turns pipefail on: without it the step's status was tee's, so this step could not fail and the abandon gate was never gated by it
-        # (finish run 45343145384: `success` with 11 instances running).
+        # Use Bash pipefail so an inventory failure is not hidden by tee.
         shell: bash
         run: python3 scripts/operations/aws_inventory.py --environment "$KIT_ENVIRONMENT" | tee "$RUNNER_TEMP/inventory.json"
       - name: Summarize

@@ -1,6 +1,6 @@
 """The pinned kubectl reaches the cluster handoff.
 
-Regression for run 44995299167 (sandboxkit): after the CSI fix the Observation review built, then failed at `handoff` with
+Regression: after the CSI fix the Observation review built, then failed at `handoff` with
 FileNotFoundError for `work/observation/tools/kubectl`. `cluster_handoff` verifies the pinned kubectl in the review directory and runs
 it against the live cluster to read the cluster identities. The operator-era `Builders.build` placed it in `upload`; the chain runner
 builds the stage and goes straight to the handoff, so nothing placed it, and the runner tests (which fake the builders) never saw it.

@@ -23,7 +23,7 @@ variable "domain" {
     error_message = "Only the reviewed foundation harness domain is enabled."
   }
 }
-# Declared environments from sandbox-kit.config.json (D6); data only.
+# Declared environments from sandbox-kit.config.json; data only.
 module "kit" {
   source = "../kit-environments"
 }
