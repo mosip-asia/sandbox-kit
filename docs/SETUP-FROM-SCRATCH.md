@@ -492,3 +492,15 @@ Not built yet: running the one-time setup (step 3) from a GitHub workflow, with 
 **Run the tests with `run_synthetic_tests.py` (below), not with a bare `python3 -m unittest` or an editor's test button.** The shipped configuration is a placeholder; a bare run fails because it does not use the synthetic test configuration. Tests that need the locked chart cache are in `tests/needs_cache/` (see its README) and skip with a reason when the cache is absent.
 
 After the repository has an initial commit, run `python3 scripts/implementation/run_synthetic_tests.py`. It copies the checkout to a temporary directory, excludes private inputs, and uses a synthetic account and domain only in that copy. It does not change your configuration. Tests requiring private inputs or a local chart cache can be skipped; CI fetches the locked public charts for broader coverage.
+
+## Local checks before pushing code
+
+Requires Python 3.10+, Terraform 1.16.0, Git, OpenSSL and nginx with stream support. Install once per clone; repeat after updating the hook scripts:
+
+```sh
+python3 scripts/implementation/install_public_push_hook.py --install-gitleaks
+```
+
+The installer adds pinned Gitleaks. The hook checks each pushed revision in a temporary clone using CI's Python tests, eligible Terraform tests and a secret scan of that revision's history. It caches verified packages and blocks pushes on failed checks or missing dependencies. Your configuration and global hooks stay unchanged. Unit-test Git fixtures ignore host Git configuration. Tests requiring unavailable private inputs are skipped, as in CI; local success cannot guarantee GitHub success. Use `git push --no-verify` only to explicitly bypass the checks.
+
+For a custom `core.hooksPath` that forwards to repository hooks, add `--repository-hook-delegator` to the installer command. Review check-script changes: each revision runs its own checks; older revisions require the installed fallback. Reinstall after script updates, before pushing older revisions.

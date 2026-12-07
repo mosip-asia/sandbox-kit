@@ -55,7 +55,10 @@ class PublicWorkflowSurface(unittest.TestCase):
         self.assertLess(rehearsal.index('Validate registered environment without AWS'), rehearsal.index(synthetic))
         self.assertNotIn(synthetic, reviewed)
         ci = (WORKFLOWS / 'sandbox-kit-ci.yml').read_text()
-        self.assertEqual(ci.count(synthetic), 2)
+        self.assertIn('public_ci_checks.py --group unit', ci)
+        self.assertIn('public_ci_checks.py --group terraform', ci)
+        checks = (ROOT / 'scripts/implementation/public_ci_checks.py').read_text()
+        self.assertIn("root / 'tests/fixtures/synthetic-kit-config.json'", checks)
 
     def test_legacy_stage_driver_points_to_lifecycle(self):
         result = subprocess.run([sys.executable, str(ROOT / 'scripts/operations/reference_chain.py')],

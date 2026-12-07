@@ -25,19 +25,13 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
-      - name: Download the locked public chart packages and verify their digests
-        run: python3 scripts/implementation/fetch_locked_charts.py
       # The gateway configuration tests parse a `stream` block, which Ubuntu's nginx ships as a separate module.
       - name: Install nginx with the stream module
         run: |
           sudo apt-get update -qq > /dev/null
           sudo apt-get install -y -qq nginx libnginx-mod-stream > /dev/null
-      # The tests state the contexts they check. Left set, GITHUB_ACTIONS makes the code under test treat this public repository's logs differently and they fail.
-      - name: Python unit tests
-        run: |
-          rm -f sandbox-kit.config.json
-          cp tests/fixtures/synthetic-kit-config.json sandbox-kit.config.json
-          env -u GITHUB_ACTIONS python3 -m unittest discover -s tests
+      - name: Python unit tests with synthetic inputs
+        run: python3 scripts/implementation/public_ci_checks.py --group unit
 
   terraform-tests:
     runs-on: ubuntu-24.04
@@ -50,62 +44,20 @@ jobs:
         with:
           terraform_version: 1.16.0
           terraform_wrapper: false
-      # Some tests read files under private/, which a repository never carries. The pinned chart packages are downloaded; the generated deployment inputs are not.
-      # A directory with any missing input is NOT tested here: it is named in a warning and counted, and runs only where an operator has prepared the inputs.
-      - name: Download the locked public chart packages and verify their digests
-        run: python3 scripts/implementation/fetch_locked_charts.py
-      - name: Offline Terraform tests (every directory whose tests need no private input)
-        shell: bash
-        run: |
-          set -euo pipefail
-          rm -f sandbox-kit.config.json
-          cp tests/fixtures/synthetic-kit-config.json sandbox-kit.config.json
-          failed=0
-          skipped=0
-          for dir in $(git ls-files '*.tftest.hcl' | xargs -n1 dirname | sort -u); do
-            missing=0
-            while IFS= read -r ref; do
-              [[ -z "$ref" || -e "$dir/${ref%%'${'*}" ]] && continue                      # a templated name is checked up to its first expression
-              if [[ "$ref" == *private/upstream-artifacts/* ]]; then                     # the step above supplies every such file: its absence is a failure, never a skip
-                echo "::error::$dir names a package that was not fetched: ${ref##*/}"
-                failed=1
-              fi
-              missing=$((missing + 1))
-            done <<< "$(grep -ohE '(\.\./)+private/[^"]*' "$dir"/*.tftest.hcl | sort -u || true)"
-            if ((missing > 0)); then
-              echo "::warning title=Terraform tests not run::$dir reads $missing input(s) under private/ that are not present"
-              skipped=$((skipped + 1))
-              continue
-            fi
-            echo "::group::$dir"
-            if ! (terraform -chdir="$dir" init -backend=false -input=false >/dev/null && terraform -chdir="$dir" test); then
-              echo "::error::terraform test failed in $dir"
-              failed=1
-            fi
-            echo "::endgroup::"
-          done
-          echo "Directories not tested for lack of private inputs: $skipped" | tee -a "$GITHUB_STEP_SUMMARY"
-          exit "$failed"
+      - name: Offline Terraform tests with synthetic inputs
+        run: python3 scripts/implementation/public_ci_checks.py --group terraform
 
   secret-scan:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
-    env:
-      GITLEAKS_VERSION: 8.21.2   # keep equal to gitleaks_version in the private release manifest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
           fetch-depth: 0
-      - name: Install the pinned gitleaks and verify its checksum
-        shell: bash
+      - name: Install the checksum-verified pinned Gitleaks
         run: |
-          set -euo pipefail
-          base="https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}"
-          tarball="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
-          curl -fsSLO "$base/$tarball"
-          curl -fsSLO "$base/gitleaks_${GITLEAKS_VERSION}_checksums.txt"
-          grep " $tarball\$" "gitleaks_${GITLEAKS_VERSION}_checksums.txt" | sha256sum -c -
-          tar -xzf "$tarball" gitleaks
-      - name: Scan the history and the tree (findings are redacted)
-        run: ./gitleaks git --no-banner --redact --verbose .
+          python3 scripts/implementation/public_ci_checks.py --install-gitleaks "${{ runner.temp }}/public-ci-bin"
+          echo "${{ runner.temp }}/public-ci-bin" >> "$GITHUB_PATH"
+      - name: Scan Git history (findings are redacted)
+        run: python3 scripts/implementation/public_ci_checks.py --group secrets
