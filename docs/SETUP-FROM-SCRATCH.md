@@ -433,7 +433,7 @@ Run `status` before choosing an operation. The workflow checks common invalid st
 | App check or update during deployment or another app update | Refused by its precheck; if the run list cannot be checked, it fails closed with a generic retry message. |
 | App check or update while paused or hosts are not all running | Refused before connecting. Update and rollback use the environment guard against concurrent lifecycle mutations. |
 | VPN add or replace while paused | Allowed if the web hosts still exist; the VPN peer can be registered, but the sites remain unavailable until resume. |
-| VPN add or replace during teardown or after destroy | A lifecycle-run precheck refuses add and replace while teardown is running. After destroy, missing web hosts cause refusal. List and revoke use the gateway independently. |
+| VPN add or replace during teardown or after destroy | Add and replace no longer check for lifecycle runs (that check could be blocked by a run stuck in GitHub's queue), so avoid peer changes during a deployment or teardown. After destroy, missing web hosts cause refusal. List and revoke use the gateway independently. |
 
 A full `rdi-reference` deploy takes about seven hours; its MOSIP install alone can take close to three. Do not push to `main` while a run is in progress.
 

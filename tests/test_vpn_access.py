@@ -548,16 +548,11 @@ class Failures(Case):
 
 
 class Wiring(unittest.TestCase):
-    def test_peer_changes_check_lifecycle_before_aws_but_cleanup_stays_available(self):
-        workflow = workflow_graph.load(KIT / '.github/workflows/sandbox-kit-personal-vpn.yml')
-        self.assertEqual(workflow['permissions']['actions'], 'read')
-        steps = workflow['jobs']['vpn_access']['steps']
-        gate = next(i for i, step in enumerate(steps) if step.get('name') == 'Refuse peer changes during lifecycle activity')
-        self.assertIn("inputs.operation == 'add'", steps[gate]['if'])
-        self.assertIn("inputs.operation == 'replace'", steps[gate]['if'])
-        self.assertNotIn('revoke', steps[gate]['if'])
-        self.assertIn('app_run_precheck.py', steps[gate]['run'])
-        self.assertLess(gate, next(i for i, step in enumerate(steps) if step.get('name') == 'Resolve registered AWS identity'))
+    def test_peer_changes_do_not_wait_for_lifecycle_runs(self):
+        # A run stuck in GitHub's queue must not block VPN access; operators avoid peer changes during a deployment.
+        text = (KIT / '.github/workflows/sandbox-kit-personal-vpn.yml').read_text()
+        self.assertNotIn('app_run_precheck.py', text)
+        self.assertNotIn('Refuse peer changes during lifecycle activity', text)
 
     def test_config_driven_workflow_keeps_the_existing_security_and_has_no_expiry_input(self):
         text = (KIT / '.github/workflows/sandbox-kit-personal-vpn.yml').read_text()
