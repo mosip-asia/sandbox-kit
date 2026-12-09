@@ -11,6 +11,7 @@ import json
 import re
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 KIT = Path(__file__).resolve().parents[2]
@@ -165,7 +166,22 @@ class _Collectors:
             raise DevPathError('github_unreadable')
         return json.loads(result.stdout)
 
+    # GitHub builds the list of runs and its total from separate reads, and a run that changes state in between shows up as a list that does not match its total.
+    # That is a moment, not a fault: a run that is still inconsistent after a few fresh reads is refused as before (fail closed), so no decision is ever made on a
+    # list that did not add up.
+    LIST_ATTEMPTS = 4
+    LIST_PAUSE_SECONDS = 5
+
     def list_runs(self):
+        for attempt in range(1, self.LIST_ATTEMPTS + 1):
+            try:
+                return self._list_runs_once()
+            except DevPathError as error:
+                if error.code != 'github_incomplete' or attempt == self.LIST_ATTEMPTS:
+                    raise
+                time.sleep(self.LIST_PAUSE_SECONDS)
+
+    def _list_runs_once(self):
         rows = []
         for status in ('in_progress', 'queued', 'waiting', 'pending', 'requested'):
             found = []
