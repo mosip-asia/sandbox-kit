@@ -21,7 +21,6 @@ for folder in ('tests', 'scripts/operations', 'scripts/implementation'):
 import chain_apply
 import chain_capacity_lifecycle_review
 import chain_gate
-import chain_journey_evidence
 import chain_mark
 import chain_plan_evidence
 import chain_stage_output
@@ -137,96 +136,49 @@ class Operate(LaterRun):
         return summary, seen
 
 
-    def journey(self, deployment, result, actions, *, die_at=None):
-        """The browser journey job of `resume` or `verify`, step by step with the real evidence, gate and mark code; the browser itself is not run."""
-        environment, operation = deployment.environment, result['authorization_id']
-
-        def reached(point):
-            if die_at == point:
-                raise Interrupted()
-        with mock.patch.dict(os.environ, {'KIT_OPERATION_AUTHORIZATION_ID': operation, 'GITHUB_RUN_ID': operation[6:]}):
-            planned = chain_journey_evidence.retain(environment, CHAIN, result['mosip_review_sha256'], 'vpn-journey', None, store=deployment.store, now=NOW)
-            reached('planned')
-            chain_gate.authorize(environment, CHAIN, 'vpn-journey', 'journey', actions=actions, config=CONFIG, store=deployment.store, now=NOW,
-                                 review_sha256=planned['review_sha256'], plan_sha256=planned['plan_sha256'],
-                                 review_issued_at=dt.datetime.fromisoformat(planned['review_issued_at'].replace('Z', '+00:00')))
-            reached('authorized')
-            for status in ('applying', 'applied', 'verified'):
-                chain_mark.mark(environment, CHAIN, 'vpn-journey', planned['attempt'], status, store=deployment.store)
-                reached(status)
-        return planned['attempt']
-
-
-class RepeatedJourney(Operate):
-    def test_the_journey_is_repeated_after_every_resume_and_verify_under_that_runs_own_authorization(self):
+class NoBrowserJourney(Operate):
+    def test_verify_runs_no_stage_and_authorizes_nothing_while_pause_and_resume_keep_their_own(self):
         for environment in (HACKATHON, RDI):
             with self.subTest(environment=environment):
                 deployment = self.deployed(environment)
-                for status in ('planned', 'authorized', 'applying', 'applied', 'verified'):       # the deploy run's own journey
-                    deployment.transition('vpn-journey', 1, status)
-                numbers = []
-                for cycle in (1, 2):
-                    self.host_operation(deployment, 'pause')
-                    result = self.host_operation(deployment, 'resume')
-                    numbers.append(self.journey(deployment, result, self.last_actions))
-                result, actions = self.check(deployment, 'verify')
-                numbers.append(self.journey(deployment, result, actions))
-                self.assertEqual(numbers, [2, 3, 4])
-                self.assertEqual(self.attempts(deployment, 'vpn-journey'), ['verified'] * 4)
+                result, _ = self.check(deployment, 'verify')
+                self.assertEqual(result['authorization_id'], '')
+                self.assertTrue(result['mosip_review_sha256'] and result['mosip_bundle_sha256'])      # the workload verification still gets its inputs
 
-    def test_a_journey_lost_at_any_point_is_settled_by_the_next_operation(self):
-        for point in ('planned', 'authorized', 'applying', 'applied'):
-            with self.subTest(point=point):
-                deployment = self.deployed()
-                result, actions = self.check(deployment, 'verify')
-                with self.assertRaises(Interrupted):
-                    self.journey(deployment, result, actions, die_at=point)
-                again, actions = self.check(deployment, 'verify')
-                # `applied` already allows a new attempt (the stage is repeatable); every earlier point is an open attempt that is ended first
-                self.assertEqual([row['was'] for row in again['settled']], [] if point == 'applied' else [point])
-                self.assertEqual(self.journey(deployment, again, actions), 2)
-
-    def test_an_uploaded_journey_intent_without_state_burns_that_number(self):
+    def test_a_chain_that_recorded_a_browser_journey_in_an_earlier_release_is_still_read_and_operated(self):
         deployment = self.deployed()
-        deployment.put('environments/%s/chains/%s/vpn-journey/journey/1/journey-intent.json' % (HACKATHON, CHAIN), b'{}')
-        result, actions = self.check(deployment, 'verify')
-        self.assertEqual([row['was'] for row in result['settled']], ['evidence_without_state'])
-        self.assertEqual(self.journey(deployment, result, actions), 2)
+        for status in ('planned', 'authorized', 'applying', 'applied', 'verified'):
+            deployment.transition('vpn-journey', 1, status)
+        self.host_operation(deployment, 'pause')
+        self.host_operation(deployment, 'resume')
+        result, _ = self.check(deployment, 'verify')
+        self.assertEqual(result['settled'], [])
+        self.assertEqual(self.attempts(deployment, 'vpn-journey'), ['verified'])
 
-    def test_a_journey_cannot_run_without_a_covering_authorization(self):
-        deployment = self.deployed()
-        result, actions = self.check(deployment, 'pause')
-        planned = chain_journey_evidence.retain(HACKATHON, CHAIN, 'a' * 64, 'vpn-journey', None, store=deployment.store, now=NOW)
-        with mock.patch.dict(os.environ, {'KIT_OPERATION_AUTHORIZATION_ID': result['authorization_id'], 'GITHUB_RUN_ID': result['authorization_id'][6:]}):
-            with self.assertRaises(chain_gate.GateRefused):
-                chain_gate.authorize(HACKATHON, CHAIN, 'vpn-journey', 'journey', actions=actions, config=CONFIG, store=deployment.store, now=NOW,
-                                     review_sha256=planned['review_sha256'], plan_sha256=planned['plan_sha256'], review_issued_at=NOW)
-        with self.assertRaises(ValueError):
-            chain_journey_evidence.retain(HACKATHON, CHAIN, 'a' * 64, 'esignet-journey', None, store=deployment.store, now=NOW)
+    def test_a_deploy_is_authorized_for_no_browser_journey(self):
+        import chain_authorization_dispatch as dispatch
+        for profile in ('hackathon', 'rdi-reference'):
+            for mode in ('rehearsal', 'retain'):
+                stages = dispatch._profile_stages({'completion_mode': mode, 'public_applications': []}, profile)
+                self.assertNotIn('vpn-journey', stages, (profile, mode))
 
 
-class JourneyWiring(unittest.TestCase):
-    def test_resume_and_verify_pass_their_authorization_and_every_journey_step_uses_the_planned_attempt(self):
+class VerificationWiring(unittest.TestCase):
+    def test_the_workload_verification_records_its_check_around_its_own_work(self):
         import workflow_graph
         workflows = KIT / '.github/workflows'
-        called = workflow_graph.load(workflows / 'sandbox-kit-chain-small-vpn-journey.yml')['jobs']['journey']
-        self.assertEqual(called['env']['KIT_OPERATION_AUTHORIZATION_ID'], '${{ inputs.operation_authorization_id }}')
-        text = (workflows / 'sandbox-kit-chain-small-vpn-journey.yml').read_text()
-        self.assertNotIn('--attempt 1', text)
-        self.assertIn('--stage vpn-journey --attempt next', text)
-        self.assertEqual(text.count('ATTEMPT: ${{ steps.plan.outputs.attempt }}'), 4)
-        for workflow, kind in (('sandbox-kit-chain-small-vpn-journey.yml', 'browser-journey'), ('sandbox-kit-chain-cluster-verify.yml', 'workloads')):
-            steps = next(iter(workflow_graph.load(workflows / workflow)['jobs'].values()))['steps']
-            names = [step.get('id') or step.get('name') for step in steps]
-            mark = next(step for step in steps if 'verification_record.py mark' in step.get('run', ''))
-            self.assertEqual(('continue-on-error' in mark, 'if' in mark, '--kind ' + kind in mark['run']), (False, False, True))
-            for earlier in steps[:names.index('mark')]:                # only identity and credential steps come first: nothing that exercises the environment
-                self.assertNotRegex(earlier.get('run', ''), r'wg-quick|apt-get|terraform|small_vpn_journey|chain_verify')
-            record = next(step for step in steps if 'verification_record.py record' in step.get('run', ''))
-            self.assertIn('--kind ' + kind, record['run'])
-            self.assertIn('!cancelled()', record['if'])
-            self.assertTrue(record['continue-on-error'])                    # a lost record never destroys a deploy; status then reports the result as not current
-            self.assertLess(names.index('mark'), names.index('journey' if kind == 'browser-journey' else 'verification'))
+        self.assertFalse((workflows / 'sandbox-kit-chain-small-vpn-journey.yml').exists())
+        steps = next(iter(workflow_graph.load(workflows / 'sandbox-kit-chain-cluster-verify.yml')['jobs'].values()))['steps']
+        names = [step.get('id') or step.get('name') for step in steps]
+        mark = next(step for step in steps if 'verification_record.py mark' in step.get('run', ''))
+        self.assertEqual(('continue-on-error' in mark, 'if' in mark, '--kind workloads' in mark['run']), (False, False, True))
+        for earlier in steps[:names.index('mark')]:                # only identity and credential steps come first: nothing that exercises the environment
+            self.assertNotRegex(earlier.get('run', ''), r'wg-quick|apt-get|terraform|chain_verify')
+        record = next(step for step in steps if 'verification_record.py record' in step.get('run', ''))
+        self.assertIn('--kind workloads', record['run'])
+        self.assertIn('!cancelled()', record['if'])
+        self.assertTrue(record['continue-on-error'])                    # a lost record never destroys a deploy; status then reports the result as not current
+        self.assertLess(names.index('mark'), names.index('verification'))
 
 
 class TwoCycles(Operate):
@@ -355,16 +307,17 @@ class Refusals(Operate):
         deployment = self.deployed()
         result, _ = self.check(deployment, 'pause')
         self.assertEqual(deployment.store.read(result['authorization_id'])[0]['stages'], {'pause': ['plan', 'pause']})
-        for operation, stages in (('resume', {'resume': ['plan', 'resume'], 'vpn-journey': ['journey']}), ('verify', {'vpn-journey': ['journey']})):
-            deployment = self.deployed()
-            if operation == 'resume':
-                for host in self.machines.hosts.values():
-                    host['State']['Name'] = 'stopped'
-            result, actions = self.check(deployment, operation)
-            self.assertEqual(deployment.store.read(result['authorization_id'])[0]['stages'], stages, operation)
-            with self.assertRaises(chain_gate.GateRefused):                      # nothing destroys or deploys under it
-                chain_gate.authorize(deployment.environment, CHAIN, 'teardown', 'plan', actions=actions, config=CONFIG, store=deployment.store,
-                                     operation=result['authorization_id'])
+        deployment = self.deployed()
+        for host in self.machines.hosts.values():
+            host['State']['Name'] = 'stopped'
+        result, actions = self.check(deployment, 'resume')
+        self.assertEqual(deployment.store.read(result['authorization_id'])[0]['stages'], {'resume': ['plan', 'resume']})
+        with self.assertRaises(chain_gate.GateRefused):                      # nothing destroys or deploys under it
+            chain_gate.authorize(deployment.environment, CHAIN, 'teardown', 'plan', actions=actions, config=CONFIG, store=deployment.store,
+                                 operation=result['authorization_id'])
+        deployment = self.deployed()
+        result, _ = self.check(deployment, 'verify')
+        self.assertEqual(result['authorization_id'], '')                     # `verify` runs no stage, so it has nothing to authorize
 
     def test_repeated_power_operation_is_refused_before_authorization(self):
         for operation, state, code in (('pause', 'stopped', 'already_paused'), ('resume', 'running', 'already_running')):

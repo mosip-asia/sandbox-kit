@@ -642,7 +642,7 @@ class Status(Case):
         return deployment
 
     def checks(self, result):
-        return (result['checks']['workloads']['state'], result['checks']['browser-journey']['state'], result['deployment_verified'])
+        return (result['checks']['workloads']['state'], result['deployment_verified'])
 
     def power_cycle(self, deployment, number=1, started='2026-02-01T00:00:00+00:00'):
         for stage in ('pause', 'resume'):
@@ -650,63 +650,65 @@ class Status(Case):
                 deployment.transition(stage, number, status_name)
         deployment.host_started = started
 
-    def test_a_completed_deploy_is_verified_only_while_both_checks_describe_the_hosts_as_they_are(self):
+    def test_a_completed_deploy_is_verified_only_while_the_check_describes_the_hosts_as_they_are(self):
         deployment = self.deployed()
         result = self.read(deployment)
-        self.assertEqual((result['deployment_complete'], self.checks(result), result['next']), (True, ('not run', 'not run', False), ['pause', 'verify', 'destroy']))
+        self.assertEqual((result['deployment_complete'], self.checks(result), result['next']), (True, ('not run', False), ['pause', 'verify', 'destroy']))
+        self.assertEqual(list(result['checks']), ['workloads'])                       # there is no browser journey to wait for
         deployment.check_recorded('workloads')
-        self.assertEqual(self.checks(self.read(deployment)), ('passed', 'not run', False))
-        deployment.check_recorded('browser-journey')
         result = self.read(deployment)
-        self.assertEqual((self.checks(result), result['verification'], result['browser_journey']),
-                         (('passed', 'passed', True), 'current: workloads and browser journey passed', 'passed'))
+        self.assertEqual((self.checks(result), result['verification']), (('passed', True), 'current: workload verification passed'))
         self.assertNotIn('RETAINED', lifecycle.status_summary(result).upper().split('RETENTION')[0])
+        self.assertNotIn('browser', lifecycle.status_summary(result).lower())
 
-    def test_a_pause_and_resume_makes_both_results_stale_until_each_is_repeated(self):
+    def test_a_pause_and_resume_makes_the_result_stale_until_it_is_repeated(self):
         deployment = self.deployed()
         for kind in verification_record.KINDS:
             deployment.check_recorded(kind)
         deployment.hosts = ['stopped', 'stopped']
         result = self.read(deployment)
-        self.assertEqual((self.checks(result), result['verification']), (('hosts not running', 'hosts not running', False), 'not current: the hosts are not running'))
+        self.assertEqual((self.checks(result), result['verification']), (('hosts not running', False), 'not current: the hosts are not running'))
         deployment.hosts = ['running', 'running']
         self.power_cycle(deployment)
         result = self.read(deployment)
-        self.assertEqual((self.checks(result), result['verification']), (('stale', 'stale', False), 'retained, not verified since the hosts last changed'))
+        self.assertEqual((self.checks(result), result['verification']), (('stale', False), 'retained, not verified since the hosts last changed'))
         self.assertIn('STALE'.lower(), lifecycle.status_summary(result))
         deployment.check_recorded('workloads')
-        self.assertEqual(self.checks(self.read(deployment)), ('passed', 'stale', False))
-        deployment.check_recorded('browser-journey')
         self.assertTrue(self.read(deployment)['deployment_verified'])
 
-    def test_a_host_restarted_outside_the_kit_also_makes_results_stale(self):
+    def test_a_host_restarted_outside_the_kit_also_makes_the_result_stale(self):
         deployment = self.deployed()
         for kind in verification_record.KINDS:
             deployment.check_recorded(kind)
         deployment.host_started = '2026-03-01T00:00:00+00:00'
-        self.assertEqual(self.checks(self.read(deployment)), ('stale', 'stale', False))
+        self.assertEqual(self.checks(self.read(deployment)), ('stale', False))
 
     def test_the_newest_record_wins_and_a_failure_is_never_hidden_by_an_older_pass(self):
         deployment = self.deployed()
         for kind in verification_record.KINDS:
             deployment.check_recorded(kind)
-        deployment.check_recorded('browser-journey', 'failed')
+        deployment.check_recorded('workloads', 'failed')
         result = self.read(deployment)
-        self.assertEqual((self.checks(result), result['verification']), (('passed', 'failed', False), 'retained, not fully verified: the latest check failed'))
+        self.assertEqual((self.checks(result), result['verification']), (('failed', False), 'retained, not fully verified: the latest check failed'))
         self.assertIn('RETAINED, NOT FULLY VERIFIED', lifecycle.status_summary(result))
-        deployment.check_recorded('browser-journey')
+        deployment.check_recorded('workloads')
         self.assertTrue(self.read(deployment)['deployment_verified'])
 
     def test_a_check_that_starts_and_never_finishes_replaces_the_older_pass(self):
         deployment = self.deployed()
         for kind in verification_record.KINDS:
             deployment.check_recorded(kind)
-        marked = deployment.check_started('browser-journey', run_id='45500000900')
+        marked = deployment.check_started('workloads', run_id='45500000900')
         result = self.read(deployment)
         self.assertEqual((self.checks(result), result['verification']),
-                         (('passed', 'incomplete', False), 'retained, not fully verified: the latest check did not finish'))
-        deployment.check_recorded('browser-journey', marked=marked, run_id='45500000900')
+                         (('incomplete', False), 'retained, not fully verified: the latest check did not finish'))
+        deployment.check_recorded('workloads', marked=marked, run_id='45500000900')
         self.assertTrue(self.read(deployment)['deployment_verified'])
+
+    def test_an_old_browser_journey_record_is_neither_read_nor_required(self):
+        self.assertNotIn('browser-journey', verification_record.KINDS)
+        with self.assertRaises(ValueError):
+            verification_record._prefix(HACKATHON, CHAIN, 'browser-journey')
 
     def mark_with_failures(self, deployment, failures, run_id):
         pauses = []
@@ -735,7 +737,7 @@ class Status(Case):
         self.power_cycle(deployment)
         for kind, before in started.items():
             deployment.check_recorded(kind, marked=before, run_id='45500000600')
-        self.assertEqual(self.checks(self.read(deployment)), ('stale', 'stale', False))
+        self.assertEqual(self.checks(self.read(deployment)), ('stale', False))
 
     def test_records_are_write_once_bound_to_their_deployment_and_never_read_as_absent_when_wrong(self):
         deployment = self.deployed()

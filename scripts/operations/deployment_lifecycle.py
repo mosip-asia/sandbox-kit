@@ -34,9 +34,8 @@ import verification_record
 OPERATION_LIFETIME = dt.timedelta(hours=24)             # one run's work; a later run creates its own
 DESTROY_STAGES = {'teardown': ['plan', 'teardown']}
 OPERATION_STAGES = {'pause': {'pause': ['plan', 'pause']},
-                    'resume': {'resume': ['plan', 'resume'], 'vpn-journey': ['journey']},
-                    'verify': {'vpn-journey': ['journey']}}
-EVIDENCE_ACTION = {'vpn-journey': 'journey'}           # the retained intent that burns an attempt number; every other stage uploads a plan
+                    'resume': {'resume': ['plan', 'resume']},
+                    'verify': {}}                       # `verify` runs no stage of its own
 ORCHESTRATOR_PATH = '.github/workflows/sandbox-kit-orchestrator.yml'
 # How an open teardown attempt of a dead run is ended, so that a new reviewed attempt may start. `applied` is open too: the survivor audit did not record `verified`.
 OPEN_ENDS = {'planned': 'expired', 'authorized': 'failed', 'applying': 'failed', 'applied': 'failed'}
@@ -127,7 +126,7 @@ def _live(runs, chain_id):
 
 
 def _checks(environment, found, store, hosts, completed):
-    """Whether the workload verification and the browser journey describe the environment as it is now. A completed deploy is history; only a record made since the
+    """Whether the workload verification describes the environment as it is now. A completed deploy is history; only a record made since the
     last power change, on the hosts as they last started, is current."""
     state = found['state']
     live_hosts = hosts() if state is not None else []
@@ -135,11 +134,11 @@ def _checks(environment, found, store, hosts, completed):
                      verification_record.assess(verification_record.latest(environment, found['chain_id'], kind, store=store), state, live_hosts))
               for kind in verification_record.KINDS}
     states = [checks[kind]['state'] for kind in verification_record.KINDS]
-    verified = completed and states == ['passed', 'passed']
+    verified = completed and states == ['passed']
     if not completed:
         summary = 'incomplete'
     elif verified:
-        summary = 'current: workloads and browser journey passed'
+        summary = 'current: workload verification passed'
     elif 'hosts not running' in states:
         summary = 'not current: the hosts are not running'
     elif 'failed' in states:
@@ -148,7 +147,7 @@ def _checks(environment, found, store, hosts, completed):
         summary = 'retained, not fully verified: the latest check did not finish'
     else:
         summary = 'retained, not verified since the hosts last changed' if 'stale' in states else 'retained, not fully verified'
-    return {'checks': checks, 'deployment_verified': verified, 'verification': summary, 'browser_journey': checks['browser-journey']['state']}
+    return {'checks': checks, 'deployment_verified': verified, 'verification': summary}
 
 
 def status(environment, *, store, collectors, instances, hosts, run_id=None):
@@ -211,7 +210,7 @@ def settle_open(environment, found, store, stage):
     history = attempts()
     following = len(history) + 1
     if stage != 'public-intent' and (not history or history[-1][-1] in chain_state_store.ended(stage)):   # an intent record uploads no plan evidence
-        prefix = chain_stage_interface.evidence_prefix(environment, chain_id, stage, EVIDENCE_ACTION.get(stage, 'plan'), following)
+        prefix = chain_stage_interface.evidence_prefix(environment, chain_id, stage, 'plan', following)
         page = store.client.list_object_versions(Bucket=store.bucket, ExpectedBucketOwner=store.account_id, Prefix=prefix)
         if any(str(row.get('Key', '')).startswith(prefix) for kind in ('Versions', 'DeleteMarkers') for row in page.get(kind, [])):
             move('planned')
@@ -313,7 +312,7 @@ def verification_inputs(state, read_json):
 
 def operation_check(environment, operation, *, run_id, actions, event, config, store, collectors, instances, reconcile_guard, read_json_for, now, config_path=None):
     """Everything `pause`, `resume` or `verify` needs before its first job: a completed deployment nothing else is working on. What a dead run left open is ended and
-    this run gets its own 24-hour authorization for that operation only: the host change of `pause` or `resume`, and the browser journey that ends `resume` and `verify`."""
+    this run gets its own 24-hour authorization for that operation only: the host change of `pause` or `resume`. `verify` runs no stage and gets none."""
     if operation not in OPERATION_STAGES:
         raise LifecycleRefused('operation')
     context, found = _checked_deployment(environment, run_id=run_id, actions=actions, event=event, config=config, store=store)
@@ -333,7 +332,7 @@ def operation_check(environment, operation, *, run_id, actions, event, config, s
               'capacity_review_sha256': '', 'capacity_attempt': '', 'hosts_attempt': '', 'public_entry_enabled': False, 'settled': []}
     if operation == 'verify' and power(instances()) != 'running':
         raise LifecycleRefused('not_running')
-    if operation in ('verify', 'resume'):                                             # these end with a browser verification
+    if operation in ('verify', 'resume'):                                             # these end with the workload verification
         result.update(verification_inputs(state, read_json_for(found['chain_id'])))
     stages = dict(OPERATION_STAGES[operation])
     if public_entry_selected(environment, config) and ((operation == 'pause' and public_entry_attempted(state)) or
@@ -348,13 +347,15 @@ def operation_check(environment, operation, *, run_id, actions, event, config, s
         result.update(capacity_review_sha256=capacity['bundle_sha256'], capacity_attempt=capacity['attempts']['capacity'],
                       hosts_attempt=hosts_attempt, public_entry_enabled=True)
         stages['public-entry'] = ['cleanup', 'plan'] if operation == 'pause' else ['cleanup', 'deploy', 'plan']
-    authorization = operation_authorization(environment, config, stages=stages, run_id=run_id, actions=actions, now=now,
-                                            config_path=config_path)
-    store.create(authorization, context, now)
+    authorization = None
+    if stages:                                                                        # `verify` runs no stage, so it has nothing to authorize
+        authorization = operation_authorization(environment, config, stages=stages, run_id=run_id, actions=actions, now=now,
+                                                config_path=config_path)
+        store.create(authorization, context, now)
     settle_public = operation in ('pause', 'resume') and public_entry_selected(environment, config)
-    for stage in ('pause', 'resume', 'vpn-journey') + (('public-entry', 'public-intent') if settle_public else ()):
+    for stage in ('pause', 'resume', 'vpn-journey') + (('public-entry', 'public-intent') if settle_public else ()):   # vpn-journey: only an old state can still hold one open
         result['settled'] += settle_open(environment, found, store, stage)
-    result['authorization_id'] = authorization['id']
+    result['authorization_id'] = authorization['id'] if authorization else ''
     return result
 
 
@@ -443,8 +444,8 @@ def status_summary(result):
                   '- Stages: ' + (', '.join('%s %s' % item for item in result['stages'].items()) or
                                   ('none' if result['chain_state_present'] else 'ownership is held but no chain state exists; nothing was applied')),
                   '- Deploy: %s.' % ('completed' if result['deployment_complete'] else 'not complete'),
-                  '- Verification (recorded checks, not live health): **%s**.' % ((result['verification'] if result['deployment_verified'] else result['verification'].upper()).replace('browser journey', 'headless browser journey')),
-                  *['  - %s: %s%s' % ('headless browser journey' if kind == 'browser-journey' else kind, check['state'], (' (%s in run %s, %s)' % (check['outcome'], check['run_id'], check['recorded_at']))
+                  '- Verification (recorded checks, not live health): **%s**.' % (result['verification'] if result['deployment_verified'] else result['verification'].upper()),
+                  *['  - %s: %s%s' % (kind, check['state'], (' (%s in run %s, %s)' % (check['outcome'], check['run_id'], check['recorded_at']))
                                       if 'run_id' in check else '') for kind, check in result['checks'].items()],
                   '- Deploy run still live: %s. Teardown verified: %s.' % tuple('yes' if result[name] else 'no' for name in ('deploy_run_live', 'teardown_verified')),
                   '- Other runs that block `destroy` now: %s' % (', '.join(result['other_runs']) or 'none'),

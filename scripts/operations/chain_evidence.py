@@ -37,22 +37,20 @@ JOBS = {
     'public_entry_probe_cleanup': ('public-entry', 'cleanup'),
     'artifact_prepare': ('capacity', 'artifact-prepare'), 'capacity_review': ('capacity', 'prepare-review'), 'capacity_plan': ('capacity', 'plan'), 'capacity_apply': ('capacity', 'deploy'),
     'hosts_review': ('hosts', 'prepare-review'), 'hosts_deploy': ('hosts', 'deploy'), 'hosts_inspect': ('hosts', 'inspect'),
-    'net_diag_hosts': ('hosts', 'net-diagnostics'),
     'obs_review': ('observation', 'prepare-review'), 'obs_plan': ('observation', 'plan'), 'obs_apply': ('observation', 'deploy'),
     'ranch_review': ('rancher', 'prepare-review'), 'ranch_plan': ('rancher', 'plan'), 'ranch_apply': ('rancher', 'deploy'),
     'platform_review': ('platform', 'prepare-review'), 'platform_plan': ('platform', 'plan'), 'platform_apply': ('platform', 'deploy'),
-    'net_diag_platform': ('platform', 'net-diagnostics'),
     'mosip_review': ('mosip', 'prepare-review'), 'mosip_plan': ('mosip', 'plan'), 'mosip_apply': ('mosip', 'deploy'),
-    'net_diag_mosip': ('mosip', 'net-diagnostics'), 'mosip_final': ('mosip', 'select-pass'), 'verify': ('mosip', 'verify'),
+    'mosip_final': ('mosip', 'select-pass'), 'verify': ('mosip', 'verify'),
     'esignet_core': ('esignet-integration', 'chain'), 'esignet_bootstrap': ('esignet-bootstrap', 'chain'),
     'esignet_services': ('esignet-services', 'chain'), 'esignet_final': ('esignet-journey', 'chain'),
     'pause_review': ('pause', 'prepare-review'), 'pause_plan': ('pause', 'plan'), 'pause_apply': ('pause', 'pause'),
     'resume_review': ('resume', 'prepare-review'), 'resume_plan': ('resume', 'plan'), 'resume_apply': ('resume', 'resume'),
-    'vpn_journey': ('vpn-journey', 'journey'), 'routing_diag': ('vpn-journey', 'net-diagnostics'),
+    'routing_diag': ('vpn-journey', 'net-diagnostics'),
     'teardown_review': ('teardown', 'prepare-review'), 'teardown_plan': ('teardown', 'plan'), 'teardown_apply': ('teardown', 'teardown'),
     'inventory': ('teardown', 'inventory'), 'abandon': ('teardown', 'abandon'),
 }
-DIAGNOSTIC_JOBS = frozenset(('net_diag_hosts', 'net_diag_platform', 'net_diag_mosip', 'routing_diag'))
+DIAGNOSTIC_JOBS = frozenset(('routing_diag',))
 RECOVERY = re.compile(r'^(mosip_(?:review|plan|apply))_r([1-4])$')
 # The first matching step name decides the fixed failure-phase label.
 PHASES = (('verify the authorized', 'actor_check'), ('locked artifact cache', 'artifact_cache'), ('validate registered scope', 'scope_validation'), ('obtain', 'aws_credentials'),
@@ -61,7 +59,7 @@ PHASES = (('verify the authorized', 'actor_check'), ('locked artifact cache', 'a
           ('initialize the backends and run the guarded stage', 'guarded_stage'), ('record the attempt as applied', 'record_applied'),
           ('record the teardown as verified', 'teardown_audit'), ('retain', 'retain_outputs'), ('mark', 'record_state'),
           ('plan', 'plan'), ('apply', 'apply'), ('inspect', 'inspect'), ('diagnos', 'diagnostics'), ('journey', 'journey'),
-          ('load the default pages', 'journey_pages'), ('print the bounded', 'log_tail'), ('remove temporary', 'cleanup_temp'))
+          ('print the bounded', 'log_tail'), ('remove temporary', 'cleanup_temp'))
 CLAIM_ACTIONS = ('deploy', 'recover', 'reapply', 'teardown', 'pause', 'resume', 'journey', 'verify', 'inspect')
 
 
@@ -274,37 +272,21 @@ def build_with_live(context, needs, src, now=None):
     return doc, list(live or [])                      # the values go to the writer for masking only; they are not part of the document
 
 
-LAYERS = {'istio_envoy_handled', 'nginx_answered_no_envoy_header', 'layer_not_identified'}
-FORM_WAITS = {'present_immediately', 'present_after_wait', 'absent_after_wait', 'not_waited', 'check_failed'}
-SITE_LABELS = {'admin', 'prereg', 'keycloak_admin_console'}
 HOP_LABELS = {None, 'front_nginx_server_name', 'gateway_host', 'virtualservice_host', 'virtualservice_destination', 'backend_service',
               'ready_endpoints', 'unknown_gateway_table_unreadable', 'unknown_virtualservice_table_unreadable', 'unknown_endpoints_table_unreadable'}
-JOURNEY_PATHS = {'/', '/admin-ui/', '/pre-registration-ui/', '/auth/admin/master/console/', '/admin/master/console/', '/auth/'}
 TABLE_STATES = {'ok', 'failed', 'empty', 'truncated', 'not_collected'}
 
 
 def failure_window(needs, stages, rec, src, env, chain):
-    """What the journey and the routing tables showed while the cluster was still up. Read only when the journey or verification failed
+    """What the routing tables showed while the cluster was still up. Read only when the verification failed
     or the routing diagnostic ran; every field is a number, a label from a fixed set or a boolean, never a header value or page text.
     Anything that could not be read is listed in `unavailable`, never reported as a clean result."""
     ran = (needs.get('routing_diag') or {}).get('result') not in (None, 'skipped')
-    journey_failed = any(r['job'] in ('vpn_journey', 'verify') and r['result'] == 'failure' for r in stages)
-    if not (ran or journey_failed):
+    verify_failed = any(r['job'] == 'verify' and r['result'] == 'failure' for r in stages)
+    if not (ran or verify_failed):
         return None
     base = 'environments/%s/chains/%s/vpn-journey/' % (env, chain)
     out = {'unavailable': []}
-    record = rec.run('journey_record', lambda: src.read_json(base + 'diagnostics/1/journey-record.json'), None)
-    if isinstance(record, dict):
-        sites = []
-        for site in record.get('sites') or []:
-            sites.append({'site': site.get('site'), 'deployed_by_profile': site.get('deployed_by_profile'),
-                          'sign_in': site.get('sign_in'), 'sign_in_form_presented': site.get('sign_in_form_presented'),
-                          'candidates': [{k: c.get(k) for k in ('path', 'status', 'layer', 'envoy_header_present', 'body_bytes', 'form_wait', 'sign_in_form_present')}
-                                         for c in (site.get('candidates') or [])[:8] if isinstance(c, dict)]})
-        out['journey'] = sites[:4]
-    else:
-        out['journey'] = None
-        out['unavailable'].append('journey_record')
     if ran:
         findings = rec.run('routing_findings', lambda: src.read_json(base + 'net-diagnostics/1/routing-findings.json'), None)
         if isinstance(findings, dict):
@@ -332,12 +314,7 @@ def head_state(rec, step, fn):
 def skip_reason(name, needs, context):
     """Why a job did not run, as a fixed label."""
     if name == 'routing_diag':
-        return 'journey_and_verify_did_not_fail'
-    if name.startswith('net_diag_'):
-        mode = context.get('diagnostic')
-        if name == 'net_diag_mosip':
-            return 'diagnostic_mode_not_mosip_failure_or_apply_did_not_fail' if mode == 'mosip-failure' else 'diagnostic_mode_not_mosip_failure'
-        return 'diagnostic_mode_not_network'
+        return 'verify_did_not_fail'
     match = RECOVERY.match(name)
     if match:
         prior = 'mosip_apply' + ('' if match.group(2) == '1' else '_r%d' % (int(match.group(2)) - 1))
@@ -461,10 +438,9 @@ STATE_WORDS = {'present', 'absent', 'unknown'}
 AUDIT = {'passed', 'not_recorded', 'not_verified'}
 PROFILES = {'hackathon', 'rdi-reference'}
 # The diagnostic steps this module itself names; a step label outside these families is not printed.
-STEP_FAMILIES = re.compile(r'(?:journey_record|routing_findings|chain_state|jobs_api|stage_object_listing|claim_check|guard_check|ownership|inventory|live_value_masking|live_values|credential_names|'
+STEP_FAMILIES = re.compile(r'(?:routing_findings|chain_state|jobs_api|stage_object_listing|claim_check|guard_check|ownership|inventory|live_value_masking|live_values|credential_names|'
                            r'tls_bindings|cache_bindings|failure_signature_[0-9]+|plan_counts_[a-z-]+_[0-9]+):(?:could_not_run|skipped)')
-SKIP_REASONS = {'journey_and_verify_did_not_fail', 'diagnostic_mode_not_network', 'diagnostic_mode_not_mosip_failure', 'diagnostic_mode_not_mosip_failure_or_apply_did_not_fail',
-                'earlier_pass_succeeded', 'earlier_pass_not_run', 'upstream_condition_not_met'}
+SKIP_REASONS = {'verify_did_not_fail', 'earlier_pass_succeeded', 'earlier_pass_not_run', 'upstream_condition_not_met'}
 
 
 def summary_lines(doc):
@@ -506,12 +482,6 @@ def summary_lines(doc):
     lines.append('bindings: credentials %s objects, tls %s, cache %s objects' % (F('int', b['credentials']['count']), 'observed' if b['tls'].get('observed', True) and len(b['tls']) > 2 else 'not observed', F('int', b['cache']['objects'])))
     window = doc.get('failure_window')
     if window:
-        for site in window.get('journey') or []:
-            for c in site.get('candidates') or []:
-                lines.append('journey %s %s status %s layer %s envoy=%s body_bytes=%s form_wait %s profile_deploys=%s' % (
-                    enum(site.get('site'), SITE_LABELS), enum(c.get('path'), JOURNEY_PATHS | {None}), F('int', c.get('status')), enum(c.get('layer'), LAYERS | {None}),
-                    enum(str(c.get('envoy_header_present')), {'True', 'False', 'None'}), F('int', c.get('body_bytes')), enum(c.get('form_wait'), FORM_WAITS | {None}),
-                    enum(str(site.get('deployed_by_profile')), {'True', 'False', 'None'})))
         routing = window.get('routing')
         if routing:
             lines.append('routing tables: ' + ' '.join('%s=%s' % (enum(k, set(TABLE_STATES) | {'gateways', 'virtualservices', 'services', 'endpoints', 'ingress-pods', 'nginx-front'}),
@@ -521,7 +491,7 @@ def summary_lines(doc):
             lines.append('routing not collected: %s; pod DNS resolution tested: %s' % (F('int', len(routing.get('not_collected') or [])),
                          enum(str(routing.get('pod_dns_resolution_tested')), {'True', 'False', 'None'})))
         if window.get('unavailable'):
-            lines.append('failure window unavailable: ' + ' '.join(x for x in window['unavailable'] if x in ('journey_record', 'routing_findings')))
+            lines.append('failure window unavailable: ' + ' '.join(x for x in window['unavailable'] if x == 'routing_findings'))
     d = doc['diagnostics']
     lines.append('collection %s; diagnostic steps not ok: %s %s' % ('complete' if d['collection_complete'] else 'INCOMPLETE', F('int', d['not_ok']),
                  ' '.join(x for x in d['skipped_or_failed'][:12] if STEP_FAMILIES.fullmatch(x))))

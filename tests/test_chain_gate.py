@@ -144,14 +144,10 @@ class GateTests(unittest.TestCase):
         self.refused('scope', stage='public-entry', action='deploy', record=record, operation='chain-2',
                      review_sha256=REVIEW, plan_sha256=PLAN, review_issued_at=NOW)
 
-    def test_small_vpn_journey_has_its_own_single_use_scope(self):
+    def test_no_authorization_covers_the_removed_browser_journey(self):
         Chain.stages = {'vpn-journey': [['planned']]}
-        claims = Claims()
-        result = self.gate(stage='vpn-journey', action='journey', claims=claims,
-                           review_sha256=REVIEW, plan_sha256=PLAN, review_issued_at=NOW)
-        self.assertTrue(result['claimed'])
-        self.assertEqual((claims.claimed[0]['stage'], claims.claimed[0]['action']),
-                         ('vpn-journey', 'journey'))
+        self.refused('scope', stage='vpn-journey', action='journey',
+                     review_sha256=REVIEW, plan_sha256=PLAN, review_issued_at=NOW)
 
     def test_an_esignet_journey_is_a_single_use_mutation(self):
         Chain.stages = {'esignet-journey': [['planned']]}
@@ -169,15 +165,6 @@ class GateTests(unittest.TestCase):
                            review_sha256=REVIEW, plan_sha256=PLAN, review_issued_at=NOW)
         self.assertEqual((result['attempt'], result['claimed']), (1, True))
         self.assertEqual(claims.claimed[0]['action'], 'journey')
-        self.assertEqual(Chain.transitions[0][1]['status'], 'authorized')
-
-    def test_the_default_vpn_journey_is_a_single_use_mutation(self):
-        Chain.stages = {'vpn-journey': [['planned']]}
-        claims = Claims()
-        result = self.gate(stage='vpn-journey', action='journey', claims=claims,
-                           review_sha256=REVIEW, plan_sha256=PLAN, review_issued_at=NOW)
-        self.assertEqual((result['attempt'], result['claimed']), (1, True))
-        self.assertEqual(claims.claimed[0]['stage'], 'vpn-journey')
         self.assertEqual(Chain.transitions[0][1]['status'], 'authorized')
 
     def test_a_claim_conflict_refuses_and_leaves_the_state_alone(self):

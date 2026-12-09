@@ -29,7 +29,7 @@ class Graph(unittest.TestCase):
 
     def run_graph(self, teardown='true', release='true', fail=None, operation='destroy'):
         outputs = {'destroy_check': {'teardown': teardown, 'release': release}, 'resume_checkpoint': {'mosip_state': 'applied'}}
-        return workflow_graph.simulate(self.workflow, {'operation': operation, 'diagnostic': 'none'}, outputs, {fail: 'failure'} if fail else {})
+        return workflow_graph.simulate(self.workflow, {'operation': operation}, outputs, {fail: 'failure'} if fail else {})
 
     def results(self, **kwargs):
         results = self.run_graph(**kwargs)
@@ -69,7 +69,7 @@ class Graph(unittest.TestCase):
             self.assertNotIn('end_release', order, failing)
             self.assertIn('end_inventory', order, failing)
         for operation in ('status', 'cancel', 'lock-drill', 'resume'):
-            _, order = strict_graph.simulate(self.workflow, {'operation': operation, 'diagnostic': 'none'}, outputs)
+            _, order = strict_graph.simulate(self.workflow, {'operation': operation}, outputs)
             self.assertFalse(set(JOBS) & set(order), operation)
 
     def test_a_refused_check_of_either_operation_satisfies_no_entry_condition(self):

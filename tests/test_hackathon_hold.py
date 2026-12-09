@@ -160,10 +160,10 @@ class Command(unittest.TestCase):
         self.assertEqual(len(written), 1)
         self.assertEqual(written[0]['kind'], 'complete')
         self.assertEqual(json.loads(out)['kind'], 'complete')
-        code, summary, _, err = self.run_command('hold-summary', dict(complete_state(), stages=dict(complete_state()['stages'], **{'vpn-journey': [['planned', 'verified']]})), held=written[0])
+        code, summary, _, err = self.run_command('hold-summary', complete_state(), held=written[0])
         self.assertEqual(code, 0, err)
         import dev_path
-        for needle in ('Selection-profile hold: chain-1', 'still RUNNING', 'this hold is final', dev_path.FINISH_WORKFLOW, dev_path.CLEANUP_WORKFLOW, 'Browser journey: attempt 1, verified', 'runtime_accepted'):
+        for needle in ('Selection-profile hold: chain-1', 'still RUNNING', 'this hold is final', dev_path.FINISH_WORKFLOW, dev_path.CLEANUP_WORKFLOW, 'runtime_accepted'):
             self.assertIn(needle, summary)
         self.assertNotIn('Continue with', summary)
 
@@ -280,7 +280,7 @@ class Workflow(unittest.TestCase):
             self.assertEqual(body(block), body(original), name)
 
     def test_it_runs_the_whole_deployment_and_none_of_the_other_operations(self):
-        for name in ('capacity_apply', 'hosts_deploy', 'platform_apply', 'mosip_apply', 'mosip_apply_r4', 'mosip_final', 'verify', 'pause_apply', 'resume_apply', 'vpn_journey', 'routing_diag', 'hackathon_hold',
+        for name in ('capacity_apply', 'hosts_deploy', 'platform_apply', 'mosip_apply', 'mosip_apply_r4', 'mosip_final', 'verify', 'pause_apply', 'resume_apply', 'routing_diag', 'hackathon_hold',
                      'teardown_review', 'teardown_apply', 'inventory', 'abandon'):
             self.assertIn(name, self.jobs)
         for name in self.jobs:
@@ -297,10 +297,10 @@ class Workflow(unittest.TestCase):
         self.assertIn("KIT_DEV_HOLD_DAYS: ${{ inputs.hold_days }}", self.jobs['authorize_start'])
         self.assertIn("KIT_DEV_RECOVERY_LIMIT: '4'", self.jobs['authorize_start'])
 
-    def test_the_hold_needs_verification_pause_and_resume_but_not_a_passing_journey(self):
+    def test_the_hold_needs_verification_pause_and_resume(self):
         hold = self.jobs['hackathon_hold']
         self.assertIn("needs.verify.result == 'success' && needs.resume_apply.result == 'success'", hold)
-        self.assertNotIn("vpn_journey.result == 'success'", hold)
+        self.assertNotIn('vpn_journey', hold)
         self.assertIn('hold-complete', hold)
         self.assertIn('hold-summary', hold)
 

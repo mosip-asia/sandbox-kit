@@ -1,0 +1,73 @@
+name: Sandbox Kit chain private probe
+run-name: Private probe | ${{ inputs.environment }} | ${{ inputs.chain_id }}
+
+# The VPN-side check of a published public entry: the two public names must resolve to the reviewed private addresses and answer over HTTPS through the
+# VPN interface. It signs in nowhere and needs no browser.
+'on':
+  workflow_call:
+    inputs:
+      environment: { required: true, type: string }
+      chain_id: { required: true, type: string }
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: sandbox-kit-wireguard-${{ github.repository }}
+  cancel-in-progress: false
+
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      ENVIRONMENT: ${{ inputs.environment }}
+      CHAIN_ID: ${{ inputs.chain_id }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/verify-authorized-actor
+      - name: Validate registered scope
+        run: |
+          set -euo pipefail
+          [[ "$CHAIN_ID" =~ ^chain-[0-9]{6,20}$ ]]
+          python3 scripts/operations/export_kit_scope.py --environment "$ENVIRONMENT" --prefix ''
+      - uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd
+        with:
+          role-to-assume: ${{ env.ROLE }}
+          aws-region: ${{ env.REGION }}
+          role-duration-seconds: 3600
+      - name: Connect through the VPN
+        env:
+          KIT_WIREGUARD_CONFIG: ${{ secrets.KIT_WIREGUARD_CONFIG }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          sudo apt-get update -qq > "$RUNNER_TEMP/probe-install.log" 2>&1
+          sudo apt-get install -y wireguard-tools > "$RUNNER_TEMP/probe-install.log" 2>&1
+          printf '%s\n' "$KIT_WIREGUARD_CONFIG" > "$RUNNER_TEMP/kit-reference.conf"
+          sudo wg-quick up "$RUNNER_TEMP/kit-reference.conf" > "$RUNNER_TEMP/probe-network.log" 2>&1
+      - name: Configure the reviewed private application names
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          ! grep -q '# sandbox-kit-public-entry$' /etc/hosts
+          python3 scripts/operations/public_entry_private_probe.py --environment "$ENVIRONMENT" --chain-id "$CHAIN_ID" --mode hosts > "$RUNNER_TEMP/public-entry-hosts"
+          sudo sh -c 'printf "\n" >> /etc/hosts; cat "$1" >> /etc/hosts' sh "$RUNNER_TEMP/public-entry-hosts"
+      - name: Verify private DNS and HTTPS over the VPN
+        run: python3 scripts/operations/public_entry_private_probe.py --environment "$ENVIRONMENT" --chain-id "$CHAIN_ID" --mode verify
+      - name: Disconnect VPN and remove temporary credential material
+        if: always()
+        shell: bash
+        run: |
+          if sudo test -f "$RUNNER_TEMP/kit-reference.conf"; then
+            sudo wg-quick down "$RUNNER_TEMP/kit-reference.conf" >/dev/null 2>&1 || true
+          fi
+          if test -f "$RUNNER_TEMP/public-entry-hosts"; then
+            sudo sed -i '/# sandbox-kit-public-entry$/d' /etc/hosts
+          fi
+          rm -rf "$RUNNER_TEMP/kit-reference.conf" "$RUNNER_TEMP/public-entry-hosts"

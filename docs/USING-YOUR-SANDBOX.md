@@ -52,6 +52,8 @@ Open **Actions > Sandbox Kit personal VPN access > Run workflow**. Select an ope
 | `revoke-environment` | Remove every personal peer for this deployment. | None |
 | `list` | See registered devices, addresses and expiry times. | None |
 
+`add` and `replace` first make sure the gateway's peer program matches the Kit's current version (an in-place update of one shared document, which takes a minute or two when it is needed). If that cannot be done, the run stops with `shared_base_stale` and registers nothing; ask the operator to look at the **Shared VPN document** job's log. `list` and `revoke` never wait for this.
+
 The `person` field is a chosen label for the user; together with `device`, it identifies which peer to replace or revoke.
 
 The labels and connection settings appear in the run summary and logs; repository readers can see them. Do not enter a private key in any workflow field. Share the summary with a user who cannot access the repository through a suitable separate channel.

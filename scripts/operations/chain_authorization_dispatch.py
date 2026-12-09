@@ -116,7 +116,6 @@ def _profile_stages(environment, profile, capabilities=()):
             all(isinstance(app, str) for app in public_apps) and set(public_apps) == {'register-id', 'iam'}):
         result['public-entry'] = ['cleanup', 'deploy', 'plan']
     result['verify'] = ['inspect', 'journey', 'verify']
-    result['vpn-journey'] = ['journey']
     if 'esignet' in capabilities:
         for phase in ('integration', 'storage', 'copies', 'database', 'iam', 'bootstrap',
                       'partner', 'services'):

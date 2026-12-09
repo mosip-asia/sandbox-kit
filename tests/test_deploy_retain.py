@@ -31,30 +31,30 @@ class Deploy(unittest.TestCase):
 
     def run_graph(self, operation, reference, fail=()):
         outputs = {('authorize_start', 'reference'): 'true' if reference else 'false', ('authorize_start', 'esignet_enabled'): 'false'}
-        return strict.simulate(self.workflow, {'operation': operation, 'diagnostic': 'none'}, outputs, fail=fail)
+        return strict.simulate(self.workflow, {'operation': operation}, outputs, fail=fail)
 
-    def test_a_successful_deploy_verifies_runs_the_journey_keeps_and_tears_nothing_down(self):
+    def test_a_successful_deploy_verifies_keeps_and_tears_nothing_down(self):
         for reference in (False, True):
             results, order = self.run_graph('deploy', reference)
-            for job in ('start', 'capacity_apply', 'hosts_deploy', 'platform_apply', 'mosip_apply', 'mosip_final', 'verify', 'vpn_journey', 'keep_deployment'):
+            for job in ('start', 'capacity_apply', 'hosts_deploy', 'platform_apply', 'mosip_apply', 'mosip_final', 'verify', 'keep_deployment'):
                 self.assertEqual(results[job], 'success', (reference, job))
             for job in CLOSING + LIFECYCLE:
                 self.assertEqual(results[job], 'skipped', (reference, job))
             self.assertEqual(('obs_apply' in order, 'ranch_apply' in order), (reference, reference))
-            self.assertLess(order.index('vpn_journey'), order.index('keep_deployment'))
+            self.assertLess(order.index('verify'), order.index('keep_deployment'))
 
     def test_start_never_keeps_and_still_pauses_resumes_and_tears_down(self):
         for reference in (False, True):
             results, _ = self.run_graph('start', reference)
             self.assertEqual(results['keep_deployment'], 'skipped')
-            for job in CLOSING + LIFECYCLE + ('vpn_journey',):
+            for job in CLOSING + LIFECYCLE:
                 self.assertEqual(results[job], 'success', job)
 
     def test_every_failure_of_a_deploy_stage_before_it_is_kept_tears_down_inventories_and_releases(self):
         for reference in (False, True):
             base, order = self.run_graph('deploy', reference)
             for failing in order:
-                if failing in ('resolve_profile', 'authorize_start', 'tls_prepare', 'start', 'vpn_journey', 'routing_diag', 'mosip_apply', 'chain_evidence') or failing in CLOSING:
+                if failing in ('resolve_profile', 'authorize_start', 'shared_document', 'tls_prepare', 'start', 'routing_diag', 'mosip_apply', 'chain_evidence') or failing in CLOSING:
                     continue
                 results, after = self.run_graph('deploy', reference, fail=(failing,))
                 with self.subTest(reference=reference, failing=failing):
@@ -71,26 +71,28 @@ class Deploy(unittest.TestCase):
             for job in ('start', 'capacity_apply', 'keep_deployment', 'teardown_apply', 'inventory', 'abandon'):
                 self.assertEqual(results[job], 'skipped', job)
 
-    def test_a_failed_journey_still_keeps_the_verified_environment(self):
-        results, _ = self.run_graph('deploy', False, fail=('vpn_journey',))
-        self.assertEqual(results['keep_deployment'], 'success')
-        self.assertEqual([results[job] for job in CLOSING], ['skipped'] * len(CLOSING))
+    def test_a_stale_or_unverifiable_gateway_document_stops_the_deploy_before_ownership_and_capacity(self):
+        for reference in (False, True):
+            results, _ = self.run_graph('deploy', reference, fail=('shared_document',))
+            for job in ('start', 'capacity_apply', 'keep_deployment', 'teardown_apply', 'inventory', 'abandon'):
+                self.assertEqual(results[job], 'skipped', job)
+            self.assertEqual(results['tls_prepare'], 'success')                       # independent of it, and harmless on its own
 
     def test_no_re_run_of_a_deploy_can_reach_its_teardown_and_start_re_runs_as_before(self):
         """GitHub re-runs a failed job and everything after it. A deploy that was kept after a MOSIP recovery pass shows as failed; on the re-run the consumed
         attempt is refused, verification does not succeed and the keep job is skipped. Nothing of that may tear the kept environment down."""
         for reference in (False, True):
-            for failing in ('mosip_apply', 'verify', 'hosts_inspect', 'platform_apply', 'vpn_journey'):
+            for failing in ('mosip_apply', 'verify', 'hosts_inspect', 'platform_apply'):
                 outputs = {('authorize_start', 'reference'): 'true' if reference else 'false', ('authorize_start', 'esignet_enabled'): 'false'}
                 fail = ('mosip_apply', 'mosip_apply_r1', 'mosip_apply_r2', 'mosip_apply_r3', 'mosip_apply_r4') if failing == 'mosip_apply' else (failing,)
-                results, _ = strict.simulate(self.workflow, {'operation': 'deploy', 'diagnostic': 'none', 'run_attempt': '2'}, outputs, fail=fail)
+                results, _ = strict.simulate(self.workflow, {'operation': 'deploy', 'run_attempt': '2'}, outputs, fail=fail)
                 with self.subTest(reference=reference, failing=failing):
                     self.assertEqual([results[job] for job in CLOSING], ['skipped'] * len(CLOSING))
-                again, _ = strict.simulate(self.workflow, {'operation': 'start', 'diagnostic': 'none', 'run_attempt': '2'}, outputs, fail=fail)
+                again, _ = strict.simulate(self.workflow, {'operation': 'start', 'run_attempt': '2'}, outputs, fail=fail)
                 self.assertEqual((again['teardown_review'], again['inventory']), ('success', 'success'))
         # nor may a re-run say "kept and running" about an environment the first attempt may already have destroyed
         outputs = {('authorize_start', 'reference'): 'false', ('authorize_start', 'esignet_enabled'): 'false'}
-        results, _ = strict.simulate(self.workflow, {'operation': 'deploy', 'diagnostic': 'none', 'run_attempt': '2'}, outputs)
+        results, _ = strict.simulate(self.workflow, {'operation': 'deploy', 'run_attempt': '2'}, outputs)
         self.assertEqual((results['keep_deployment'], results['teardown_review'], results['inventory']), ('skipped',) * 3)
         for job in ('teardown_review', 'inventory', 'abandon'):
             self.assertIn("(inputs.operation != 'deploy' || github.run_attempt == '1')", self.jobs[job]['if'], job)
@@ -99,56 +101,52 @@ class Deploy(unittest.TestCase):
 
     def test_pause_resume_and_verify_run_only_their_own_jobs_and_can_never_tear_down(self):
         expected = {'pause': ['op_check', 'op_review', 'op_plan', 'op_apply'],
-                    'resume': ['op_check', 'op_review', 'op_plan', 'op_apply', 'op_verify', 'op_journey'], 'verify': ['op_check', 'op_verify', 'op_journey']}
+                    'resume': ['op_check', 'op_review', 'op_plan', 'op_apply', 'op_verify'], 'verify': ['op_check', 'op_verify']}
         for operation, jobs in expected.items():
             jobs = ['resolve_profile'] + jobs
-            results, order = strict.simulate(self.workflow, {'operation': operation, 'diagnostic': 'none'}, {})
+            results, order = strict.simulate(self.workflow, {'operation': operation}, {})
             self.assertEqual(order, jobs, operation)
             for failing in jobs:
-                results, order = strict.simulate(self.workflow, {'operation': operation, 'diagnostic': 'none'}, {}, fail=(failing,))
+                results, order = strict.simulate(self.workflow, {'operation': operation}, {}, fail=(failing,))
                 after = jobs[jobs.index(failing) + 1:]
                 with self.subTest(operation=operation, failing=failing):
                     self.assertEqual(order, jobs[:jobs.index(failing) + 1])
                     for job in after + list(CLOSING) + ['end_teardown_review', 'end_teardown_apply', 'end_release', 'capacity_apply', 'keep_deployment']:
                         self.assertEqual(results[job], 'skipped', job)
         for operation in ('start', 'deploy', 'destroy', 'status'):
-            results, _ = strict.simulate(self.workflow, {'operation': operation, 'diagnostic': 'none'}, {})
-            self.assertEqual({results[j] for j in ('op_check', 'op_review', 'op_plan', 'op_apply', 'op_verify', 'op_journey')}, {'skipped'}, operation)
-        for job in ('op_review', 'op_plan', 'op_apply', 'op_journey'):
+            results, _ = strict.simulate(self.workflow, {'operation': operation}, {})
+            self.assertEqual({results[j] for j in ('op_check', 'op_review', 'op_plan', 'op_apply', 'op_verify')}, {'skipped'}, operation)
+        self.assertNotIn('op_journey', self.jobs)
+        for job in ('op_review', 'op_plan', 'op_apply'):
             self.assertEqual(self.jobs[job]['with']['operation_authorization_id'], '${{ needs.op_check.outputs.authorization_id }}')
         condition = str(self.jobs['op_verify']['if'])
         results = {name: 'success' for name in self.jobs}
         self.assertFalse(strict.evaluate(condition.replace('!cancelled()', 'False'), results, {}, {'operation': 'resume'}))
-        for job in ('op_review', 'op_plan', 'op_apply', 'op_verify', 'op_journey'):
+        for job in ('op_review', 'op_plan', 'op_apply', 'op_verify'):
             called = workflow_graph.load(KIT / '.github/workflows' / Path(self.jobs[job]['uses']).name)
             declared = called.get('on', called.get('true'))['workflow_call']['inputs']
             self.assertTrue(set(self.jobs[job]['with']) <= set(declared), job)
             self.assertTrue({name for name, spec in declared.items() if spec.get('required')} <= set(self.jobs[job]['with']), job)
 
-    def keep_summary(self, journey):
+    def keep_summary(self):
         """Run the keep job's own shell step."""
         step = self.jobs['keep_deployment']['steps'][-1]
         with tempfile.TemporaryDirectory() as directory:
             summary = Path(directory, 'summary')
             done = subprocess.run(['bash', '-euo', 'pipefail', '-c', step['run']], capture_output=True, text=True, check=True,
-                                  env={'KIT_ENVIRONMENT': 'hackathon-small', 'KIT_CHAIN_ID': 'chain-1', 'KIT_JOURNEY': journey,
+                                  env={'KIT_ENVIRONMENT': 'hackathon-small', 'KIT_CHAIN_ID': 'chain-1',
                                        'GITHUB_STEP_SUMMARY': str(summary), 'PATH': os.environ['PATH']})
             return summary.read_text(), done.stdout
 
-    def test_only_a_passed_journey_is_reported_verified_and_every_report_says_how_to_destroy(self):
-        text, output = self.keep_summary('success')
+    def test_the_kept_deployment_is_reported_verified_and_says_how_to_destroy(self):
+        text, output = self.keep_summary()
         self.assertIn('Deployment kept and verified', text)
+        self.assertIn('Workload verification passed', text)
+        self.assertNotIn('journey', (text + output).lower())
         self.assertNotIn('NOT FULLY VERIFIED', text + output)
-        for journey in ('failure', 'skipped', 'cancelled', ''):
-            text, output = self.keep_summary(journey)
-            self.assertIn('RETAINED, NOT FULLY VERIFIED', text, journey)
-            self.assertIn('routing_diag', text)
-            self.assertIn('::warning title=Retained, not fully verified::', output)
-        for journey in ('success', 'failure'):
-            text, _ = self.keep_summary(journey)
-            self.assertIn('operation `destroy`', text)
-            self.assertIn('costs money', text)
-        self.assertEqual(self.jobs['keep_deployment']['env']['KIT_JOURNEY'], '${{ needs.vpn_journey.result }}')
+        self.assertIn('operation `destroy`', text)
+        self.assertIn('costs money', text)
+        self.assertNotIn('KIT_JOURNEY', self.jobs['keep_deployment']['env'])
 
     def test_deploy_with_esignet_is_refused_before_anything_is_built_and_start_is_not(self):
         script = self.jobs['authorize_start']['steps'][-2]['run'].split("python3 - <<'PY'\n", 1)[1].rsplit('PY', 1)[0]

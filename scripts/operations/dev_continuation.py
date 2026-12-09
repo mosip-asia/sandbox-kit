@@ -22,7 +22,7 @@ import chain_authorization
 SCHEMA = 1
 PRESERVED = ('capacity', 'hosts', 'observation', 'rancher')
 COMPLETE_STAGES = ('capacity', 'hosts', 'platform', 'mosip', 'pause', 'resume')   # a COMPLETE hold (selection profile): everything the chain deploys has applied; nothing is left to continue
-CONTINUABLE = ('platform', 'mosip', 'pause', 'resume', 'vpn-journey')    # stages a continuation may run; the preserved stages and the teardown are never run here
+CONTINUABLE = ('platform', 'mosip', 'pause', 'resume')    # stages a continuation may run; the preserved stages and the teardown are never run here
 SESSION_LIFETIME = dt.timedelta(hours=48)             # the default hold (2 days); a setup may ask for 2 to 7 days (hold_days)
 DEFAULT_HOLD_DAYS, MAX_HOLD_DAYS = 2, 7
 CLEANUP_MARGIN = dt.timedelta(hours=24)               # the part of the setup authorization after the session, kept for the reviewed teardown

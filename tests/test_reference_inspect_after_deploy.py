@@ -343,7 +343,7 @@ class RealSnapshot(unittest.TestCase):
 
 
 class Wiring(unittest.TestCase):
-    """The later evidence stays separate and mandatory: the snapshot never stands in for verification or the journeys."""
+    """The later evidence stays separate and mandatory: the snapshot never stands in for verification."""
     @classmethod
     def setUpClass(cls):
         import shutil
@@ -354,11 +354,10 @@ class Wiring(unittest.TestCase):
         cls.orchestrator = load('sandbox-kit-orchestrator.yml')['jobs']
         cls.apply = load('sandbox-kit-chain-cluster-apply.yml')['jobs']['apply']
 
-    def test_verification_pause_resume_and_the_journey_still_require_a_successful_verify_job(self):
+    def test_verification_and_pause_still_require_a_successful_verify_job(self):
         self.assertIn('mosip_final', self.orchestrator['verify']['needs'])
-        for job in ('pause_review', 'vpn_journey'):
-            self.assertIn("needs.verify.result == 'success'", self.orchestrator[job]['if'], job)
-        self.assertIn('verify', self.orchestrator['vpn_journey']['needs'])
+        self.assertIn("needs.verify.result == 'success'", self.orchestrator['pause_review']['if'])
+        self.assertNotIn('vpn_journey', self.orchestrator)
 
     def test_a_failed_inspection_fails_the_apply_job_it_is_not_optional_and_the_summary_step_is_the_only_optional_one(self):
         steps = {step['name']: step for step in self.apply['steps'] if step.get('name')}

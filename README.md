@@ -10,7 +10,7 @@ Sandbox Kit deploys and manages a MOSIP environment on AWS through a reviewed li
 - **Repeatable deployments:** pinned versions of MOSIP components, charts and tools reduce moving parts and make it easier to reproduce a tested configuration.
 - **Use only the footprint you need:** choose the full reference deployment or the smaller Hackathon profile for your use case.
 - **Save on idle compute:** pause overnight or for longer periods, retain disks and deployment credentials, then resume and recheck the environment. Shared infrastructure and storage continue to incur charges while paused.
-- **Operate from GitHub:** check status, verify, pause, resume and destroy through the same lifecycle workflow, with automated workload and headless-browser checks.
+- **Operate from GitHub:** check status, verify, pause, resume and destroy through the same lifecycle workflow, with automated workload checks.
 - **Connect securely:** register individual WireGuard peers and retrieve operator credentials from the protected store.
 - **Iterate without rebuilding MOSIP:** update register-id separately on a running RDI or Hackathon-small deployment.
 
@@ -47,9 +47,9 @@ Run `sandbox-kit-orchestrator.yml` from GitHub Actions with a profile and an ope
 |---|---|
 | `deploy` | Deploy and verify the selected configuration, then retain the environment for use. |
 | `status` | Report the deployment and available next actions. |
-| `verify` | Recheck a running deployment and its supported browser journey. |
+| `verify` | Recheck the workloads of a running deployment. |
 | `pause` | Stop the deployment EC2 hosts while retaining disks, data and credentials. |
-| `resume` | Start the hosts and recheck workloads and the browser journey. |
+| `resume` | Start the hosts and recheck the workloads. |
 | `destroy` | Review and remove the deployment, check the inventory and release ownership. |
 
 **While paused:** The shared WireGuard gateway stays running, so a valid VPN peer can connect, but sandbox sites and applications are unavailable until `resume`. On-Demand compute charges for the stopped deployment instances stop; retained disks, the shared gateway, NAT gateway and other retained AWS resources continue to incur charges.
@@ -58,7 +58,7 @@ Run `sandbox-kit-orchestrator.yml` from GitHub Actions with a profile and an ope
 flowchart TB
     SELECT["Choose a profile"]
     DEPLOY["Deploy<br/>Build and check the environment"]
-    VERIFY["Verify<br/>Check workloads and browser journey"]
+    VERIFY["Verify<br/>Check workloads"]
     RUNNING["Environment ready for use"]
     SELECT --> DEPLOY --> VERIFY --> RUNNING
 

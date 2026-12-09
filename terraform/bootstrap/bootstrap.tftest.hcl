@@ -191,3 +191,21 @@ run "different_fork_gets_its_own_policy" {
     error_message = "The fork's selection environment gets its own policy."
   }
 }
+
+run "shared_role_may_update_only_the_vpn_peer_document" {
+  command = plan
+  assert {
+    condition = alltrue([for s in jsondecode(aws_iam_role_policy.shared_document.policy).Statement :
+    s.Resource == "arn:aws:ssm:ap-south-1:999900001111:document/SandboxKit-VpnPeers" && s.Effect == "Allow" && s.Condition.StringEquals["aws:RequestedRegion"] == "ap-south-1"])
+    error_message = "The shared-base role's SSM rights stay on the one VPN peer document, in the registered region."
+  }
+  assert {
+    condition = alltrue([for a in flatten([for s in jsondecode(aws_iam_role_policy.shared_document.policy).Statement : s.Action]) :
+    startswith(a, "ssm:") && !contains(["ssm:DeleteDocument", "ssm:SendCommand", "ssm:StartSession", "ssm:ModifyDocumentPermission"], a)])
+    error_message = "The shared-base role can neither delete the document, nor run it, nor share it."
+  }
+  assert {
+    condition     = length(flatten([for s in jsondecode(aws_iam_role_policy.shared_document.policy).Statement : s.Action])) == 9
+    error_message = "Five read actions and four update actions, nothing more."
+  }
+}

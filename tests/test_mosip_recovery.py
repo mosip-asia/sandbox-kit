@@ -304,7 +304,6 @@ class WorkflowGraphTests(unittest.TestCase):
 
     def test_verification_and_later_stages_follow_the_selected_pass(self):
         self.assertNotRegex(self.job('verify'), r'needs\.mosip_review\.')
-        self.assertNotRegex(self.job('vpn_journey'), r'needs\.mosip_review\.')
         for name in ('teardown_review', 'inventory'):
             for job in ['mosip_final'] + ['mosip_apply_r%d' % k for k in range(1, 5)]:
                 self.assertIn(job, self.job(name))
@@ -314,7 +313,7 @@ class WorkflowGraphTests(unittest.TestCase):
         after it would be skipped. Each such job
         needs its own status function and must still not run on a cancelled run or when its direct need did not succeed."""
         names = (['mosip_final', 'verify', 'pause_review', 'pause_plan', 'pause_apply', 'resume_review', 'resume_plan',
-                  'resume_apply', 'vpn_journey'] +
+                  'resume_apply'] +
                  ['mosip_%s_r%d' % (kind, k) for k in range(1, 5) for kind in ('review', 'plan', 'apply')])
         for name in names:
             with self.subTest(job=name):
@@ -327,7 +326,6 @@ class WorkflowGraphTests(unittest.TestCase):
             self.assertIn("needs.mosip_review_r%d.result == 'success'" % k, self.job('mosip_plan_r%d' % k))
             self.assertIn("needs.mosip_plan_r%d.result == 'success'" % k, self.job('mosip_apply_r%d' % k))
         self.assertIn("needs.verify.result == 'success'", self.job('pause_review'))
-        self.assertIn("needs.resume_apply.result == 'success'", self.job('vpn_journey'))
 
     def test_recovery_runs_the_stop_rule_and_the_postgres_check_on_every_mosip_apply(self):
         plan = (KIT / '.github/workflows/sandbox-kit-chain-cluster-plan.yml').read_text()

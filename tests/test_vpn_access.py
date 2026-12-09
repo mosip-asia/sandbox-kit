@@ -131,11 +131,14 @@ class Gateway:
         return False
 
 
+PIN = {'version': '2', 'hash': 'ab' * 32}                # what the document reconcile verified and passed on
+
+
 class Cloud:
     """EC2 as the Kit's machine tables would create it, and SSM delivering the document's one parameter to the gateway program."""
     def __init__(self, gateway, environments=(RDI, HACKATHON)):
-        self.gateway, self.rows, self.sent, self.results = gateway, [], [], {}
-        self.pending, self.missing_first, self.send_fails, self.never = 0, 0, False, False
+        self.gateway, self.rows, self.sent, self.results, self.pins = gateway, [], [], {}, []
+        self.pending, self.missing_first, self.send_fails, self.never, self.send_fails_pinned = 0, 0, False, False, False
         number = 10
         for environment in environments:
             env = ke.environment(environment, CONFIG)
@@ -167,6 +170,11 @@ class Cloud:
         if arguments[:2] == ('ssm', 'send-command'):
             if self.send_fails:
                 raise RuntimeError('AccessDenied')
+            if self.send_fails_pinned and '--document-hash' in arguments:
+                error = RuntimeError('rejected')
+                error.detail = 'An error occurred (InvalidDocument): the document hash does not match'
+                raise error
+            self.pins.append({name: arguments[arguments.index('--document-' + name) + 1] for name in ('version', 'hash', 'hash-type') if '--document-' + name in arguments})
             parameters = json.loads(arguments[arguments.index('--parameters') + 1])
             encoded = parameters['Request'][0]
             self.sent.append((arguments[arguments.index('--document-name') + 1], arguments[arguments.index('--instance-ids') + 1], encoded))
@@ -197,6 +205,8 @@ class Case(unittest.TestCase):
 
     def request(self, operation='add', environment=HACKATHON, person='asha', device='laptop', public_key=None, hours='24', **extra):
         public_key = key(100) if public_key is None and operation in ('add', 'replace') else public_key or ''
+        if operation in ('add', 'replace'):
+            extra.setdefault('document', PIN)
         return vpn_access.run(operation, environment, person=person, device=device, public_key=public_key, hours=hours, requested_by='operator',
                               config=CONFIG, aws=self.cloud, actions=ACTIONS, sleep=lambda seconds: None, **extra)
 
@@ -436,13 +446,13 @@ class Failures(Case):
         configured = copy.deepcopy(CONFIG)
         configured['access']['personal_vpn_expiry_hours'] = 37
         answer, _ = vpn_access.run('add', HACKATHON, person='asha', device='laptop', public_key=key(100), hours='',
-                                   requested_by='operator', config=configured, aws=self.cloud, actions=ACTIONS, sleep=lambda _: None)
+                                   requested_by='operator', config=configured, aws=self.cloud, actions=ACTIONS, sleep=lambda _: None, document=PIN)
         self.assertEqual(answer['expires_at'], '2026-12-03T01:00:00Z')
         missing = copy.deepcopy(CONFIG)
         missing['access'].pop('personal_vpn_expiry_hours', None)
         with self.assertRaises(vpn_access.AccessRefused):
             vpn_access.run('add', HACKATHON, person='binh', device='laptop', public_key=key(101), hours='',
-                           requested_by='operator', config=missing, aws=self.cloud, actions=ACTIONS, sleep=lambda _: None)
+                           requested_by='operator', config=missing, aws=self.cloud, actions=ACTIONS, sleep=lambda _: None, document=PIN)
 
     def test_invalid_inputs_are_refused_before_anything_reaches_the_gateway(self):
         cases = [('invalid_public_key', {'public_key': value}) for value in ('', 'abc', key(5)[:-1], key(5) + '=', 'A' * 44, key(5) + '\nExtra', "'; rm -rf / #")]
@@ -454,8 +464,28 @@ class Failures(Case):
             self.refused(code, **kwargs)
         for actions in ({'repository': 'other/repo', 'ref': 'refs/heads/main'}, {'repository': REPOSITORY, 'ref': 'refs/heads/dev'}):
             with self.assertRaises(vpn_access.AccessRefused):
-                vpn_access.run('add', HACKATHON, person='a', device='b', public_key=key(9), hours='1', config=CONFIG, aws=self.cloud, actions=actions)
+                vpn_access.run('add', HACKATHON, person='a', device='b', public_key=key(9), hours='1', config=CONFIG, aws=self.cloud, actions=actions, document=PIN)
         self.assertEqual(self.cloud.sent, [])
+
+    def test_a_registration_without_the_verified_document_is_refused_before_anything_is_sent(self):
+        for operation in ('add', 'replace'):
+            for pin in (None, {}, {'version': '', 'hash': PIN['hash']}, {'version': '2', 'hash': 'xyz'}, {'version': 'latest', 'hash': PIN['hash']}, {'version': '2', 'hash': 'AB' * 32}):
+                self.refused('shared_base_stale', operation=operation, document=pin)
+        self.assertEqual(self.cloud.sent, [])
+
+    def test_add_and_replace_name_the_verified_version_and_hash_and_list_and_revoke_do_not(self):
+        self.request()
+        self.request(operation='replace', public_key=key(101))
+        self.assertEqual(self.cloud.pins, [{'version': '2', 'hash': PIN['hash'], 'hash-type': 'Sha256'}] * 2)
+        self.request(operation='list', person='', device='')
+        self.request(operation='revoke', person='asha', device='laptop')
+        self.assertEqual(self.cloud.pins[2:], [{}, {}])                                  # peers can always be listed and revoked, whatever the document
+
+    def test_a_document_that_moved_after_the_check_is_reported_as_stale_not_as_an_unreachable_gateway(self):
+        self.cloud.send_fails_pinned = True
+        self.refused('shared_base_stale')
+        self.assertIn('SandboxKit-VpnPeers', vpn_access.MESSAGES['shared_base_stale'])
+        self.assertNotIn('shared_base_stale', str(self.gateway.registry()))
 
     def test_the_gateway_validates_every_request_again(self):
         good = {'action': 'add', 'environment': HACKATHON, 'person': 'a', 'device': 'b', 'public_key': key(9), 'hours': 1, 'vpn_cidr': '10.200.0.0/24',
@@ -500,12 +530,12 @@ class Failures(Case):
         self.assertEqual(caught.exception.code, 'gateway_unreachable')
 
     def test_the_command_writes_the_summary_and_cleanup_after_a_destroy_never_fails_the_run(self):
-        env = {'KIT_PERSON': 'asha', 'KIT_DEVICE': 'laptop', 'KIT_PUBLIC_KEY': key(100), 'KIT_HOURS': '8', 'GITHUB_ACTOR': 'operator',
+        env = {'KIT_PERSON': 'asha', 'KIT_DEVICE': 'laptop', 'KIT_PUBLIC_KEY': key(100), 'KIT_HOURS': '8', 'GITHUB_ACTOR': 'operator', 'KIT_DOCUMENT_VERSION': PIN['version'], 'KIT_DOCUMENT_HASH': PIN['hash'],
                'GITHUB_REPOSITORY': REPOSITORY, 'GITHUB_REF': 'refs/heads/main', 'GITHUB_STEP_SUMMARY': str(Path(self.directory, 'summary'))}
         real_sleep = vpn_access.ask_gateway
 
         def ask(instance, request, aws, **kwargs):
-            return real_sleep(instance, request, aws, sleep=lambda seconds: None)
+            return real_sleep(instance, request, aws, sleep=lambda seconds: None, document=kwargs.get('document'))
         with mock.patch.dict(os.environ, env), mock.patch.object(vpn_access, 'aws_cli', return_value=self.cloud), mock.patch.object(vpn_access, 'ask_gateway', ask), \
                 mock.patch('sys.stdout', io.StringIO()) as output, mock.patch('sys.stderr', io.StringIO()) as errors:
             self.assertEqual(vpn_access.main(['--operation', 'add', '--environment', HACKATHON]), 0)

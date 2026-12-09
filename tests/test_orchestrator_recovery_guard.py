@@ -167,7 +167,7 @@ class Base(unittest.TestCase):
             return result, outputs, text
 
     def graph(self, checkpoint, mosip_state='', operation=None):
-        return workflow_graph.simulate(self.workflow, {'operation': operation or self.operation, 'diagnostic': 'none'},
+        return workflow_graph.simulate(self.workflow, {'operation': operation or self.operation},
                                        {'resume_checkpoint': {'mosip_state': mosip_state},
                                         'destroy_check': {'teardown': 'true', 'public_entry_enabled': 'false'}},
                                        {'resume_checkpoint': checkpoint})
@@ -224,7 +224,7 @@ class Held(Base):
         with self.assertRaises(chain_ownership.OwnershipConflict):
             scenario.owner().acquire(chain_id='chain-45000000002', deployment_generation='gen-fedcba9876543210', revision=SHA,
                                      authorization_id='chain-45000000002')
-        results = workflow_graph.simulate(self.workflow, {'operation': 'start', 'diagnostic': 'none'}, {}, {'start': 'failure'})
+        results = workflow_graph.simulate(self.workflow, {'operation': 'start'}, {}, {'start': 'failure'})
         for job in ('capacity_apply', 'teardown_review', 'teardown_plan', 'teardown_apply', 'inventory', 'abandon') + TEARDOWN:
             self.assertEqual(results[job], 'skipped', job)
 
@@ -233,7 +233,7 @@ class InterruptedChain(Base):
     def test_failed_public_entry_removal_blocks_interrupted_teardown(self):
         outputs = {'resume_checkpoint': {'mosip_state': 'verified'},
                    'destroy_check': {'teardown': 'true', 'public_entry_enabled': 'true'}}
-        results = workflow_graph.simulate(self.workflow, {'operation': self.operation, 'diagnostic': 'none'}, outputs,
+        results = workflow_graph.simulate(self.workflow, {'operation': self.operation}, outputs,
                                           {'end_public_entry_remove': 'failure'})
         self.assertEqual(results['end_public_entry_remove'], 'failure')
         self.assertEqual(results['end_teardown_review'], 'skipped')
@@ -243,14 +243,14 @@ class InterruptedChain(Base):
         outputs = {'op_check': {'public_entry_enabled': 'true'}}
         for operation, job in (('resume', 'op_public_entry_publish'), ('pause', 'op_public_entry_remove')):
             with self.subTest(operation=operation):
-                results = workflow_graph.simulate(self.workflow, {'operation': operation, 'diagnostic': 'none'}, outputs, {job: 'failure'})
+                results = workflow_graph.simulate(self.workflow, {'operation': operation}, outputs, {job: 'failure'})
                 self.assertEqual(results[job], 'failure')
                 for teardown in ('teardown_review', 'teardown_apply', 'end_teardown_review', 'end_teardown_apply'):
                     self.assertEqual(results[teardown], 'skipped')
 
     def test_failed_external_probe_triggers_public_cleanup_without_environment_teardown(self):
         outputs = {'op_check': {'public_entry_enabled': 'true'}}
-        results = workflow_graph.simulate(self.workflow, {'operation': 'resume', 'diagnostic': 'none'}, outputs,
+        results = workflow_graph.simulate(self.workflow, {'operation': 'resume'}, outputs,
                                           {'op_public_entry_public_probe': 'failure'})
         self.assertEqual(results['op_public_entry_publish'], 'success')
         self.assertEqual(results['op_public_entry_public_probe'], 'failure')
@@ -260,7 +260,7 @@ class InterruptedChain(Base):
 
     def test_failed_private_probe_triggers_public_cleanup_without_environment_teardown(self):
         outputs = {'op_check': {'public_entry_enabled': 'true'}}
-        results = workflow_graph.simulate(self.workflow, {'operation': 'resume', 'diagnostic': 'none'}, outputs,
+        results = workflow_graph.simulate(self.workflow, {'operation': 'resume'}, outputs,
                                           {'op_public_entry_private_probe': 'failure'})
         self.assertEqual(results['op_public_entry_public_probe'], 'success')
         self.assertEqual(results['op_public_entry_private_probe'], 'failure')
@@ -272,7 +272,7 @@ class InterruptedChain(Base):
         outputs = {'op_check': {'public_entry_enabled': 'true'}}
         for job in ('op_public_entry_public_probe', 'op_public_entry_private_probe'):
             with self.subTest(job=job):
-                results = workflow_graph.simulate(self.workflow, {'operation': 'resume', 'diagnostic': 'none'},
+                results = workflow_graph.simulate(self.workflow, {'operation': 'resume'},
                                                   outputs, {job: 'cancelled'})
                 self.assertEqual(results['op_public_entry_probe_cleanup'], 'success')
                 self.assertEqual(results['end_teardown_review'], 'skipped')

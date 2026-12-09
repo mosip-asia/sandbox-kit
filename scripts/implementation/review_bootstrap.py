@@ -163,12 +163,30 @@ def vpn_access_policy_problems(policy, region, account_id, shared_base_id):
     return ['VPN access policy is not exactly the peer document on the registered gateway plus the result read']
 
 
+def shared_document_statements(region, account_id):
+    """The only SSM access the shared-base role has: read and update the one VPN peer document. terraform/bootstrap/shared-document-policy.tf must produce exactly this."""
+    arn, pinned = 'arn:aws:ssm:%s:%s:document/%s' % (region, account_id, VPN_DOCUMENT), {'StringEquals': {'aws:RequestedRegion': region}}
+    return [
+        {'Sid': 'ReadVpnPeerDocument', 'Effect': 'Allow', 'Resource': arn, 'Condition': pinned,
+         'Action': ['ssm:DescribeDocument', 'ssm:DescribeDocumentPermission', 'ssm:GetDocument', 'ssm:ListDocumentVersions', 'ssm:ListTagsForResource']},
+        {'Sid': 'UpdateVpnPeerDocument', 'Effect': 'Allow', 'Resource': arn, 'Condition': pinned,
+         'Action': ['ssm:UpdateDocument', 'ssm:UpdateDocumentDefaultVersion', 'ssm:AddTagsToResource', 'ssm:RemoveTagsFromResource']},
+    ]
+
+
+def shared_document_policy_problems(policy, region, account_id):
+    """Empty when the policy is exactly the read and update statements for the one document."""
+    if policy.get('Statement') == shared_document_statements(region, account_id):
+        return []
+    return ['shared-base document policy is not exactly read and update of the VPN peer document']
+
+
 def expected_resource_count(inputs, registered):
     """Resources the bootstrap plan must hold: six state-bucket and OIDC resources, a role and a state policy for
-    each environment and the shared base, a VPN access policy for each environment, and (only with foundation_permissions) one foundation policy for the
+    each environment and the shared base, a VPN access policy for each environment, the shared base's document policy, and (only with foundation_permissions) one foundation policy for the
     reference environment plus one selection policy for every other environment."""
     ids = inputs["environment_ids"]
-    count = 6 + 2 * (len(ids) + 1) + len(ids)     # + one VPN access policy for each environment role
+    count = 6 + 2 * (len(ids) + 1) + len(ids) + 1     # + one VPN access policy for each environment role, + the shared base's document policy
     if inputs.get("foundation_permissions") is not None:
         reference = [i for i in ids if registered[i]["profile"] == "rdi-reference"]
         count += len(reference) + len([i for i in ids if i not in reference])
@@ -255,6 +273,10 @@ def main():
             problems = vpn_access_policy_problems(json.loads(after["policy"]), config["region"], config["account_id"], config["shared_base_id"])
             if problems:
                 raise ValueError("VPN access policy exceeds its scope: " + "; ".join(problems))
+        elif r["type"] == "aws_iam_role_policy" and r["address"] == "aws_iam_role_policy.shared_document":
+            problems = shared_document_policy_problems(json.loads(after["policy"]), config["region"], config["account_id"])
+            if problems:
+                raise ValueError("Shared-base document policy exceeds its scope: " + "; ".join(problems))
         elif r["type"] == "aws_iam_role_policy" and r["address"].startswith("aws_iam_role_policy.foundation"):
             registered = load()["environments"]
             reference = next((i for i in config["environment_ids"] if registered[i]["profile"] == "rdi-reference"), None)

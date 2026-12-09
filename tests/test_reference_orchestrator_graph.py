@@ -97,8 +97,8 @@ class GraphTests(unittest.TestCase):
         cls.workflow = load()
         cls.jobs = cls.workflow['jobs']
 
-    def run_graph(self, reference, diagnostic='none', fail=(), esignet='false'):
-        inputs = {'operation': 'start', 'diagnostic': diagnostic}
+    def run_graph(self, reference, fail=(), esignet='false'):
+        inputs = {'operation': 'start'}
         outputs = {('authorize_start', 'reference'): 'true' if reference else 'false',
                    ('authorize_start', 'esignet_enabled'): esignet}
         return simulate(self.workflow, inputs, outputs, fail)
@@ -114,10 +114,10 @@ class GraphTests(unittest.TestCase):
 
     def test_the_selection_chain_is_unchanged_by_the_reference_jobs(self):
         results, order = self.run_graph(reference=False)
-        for skipped in ('net_diag_hosts', 'net_diag_platform', 'obs_review', 'obs_plan', 'obs_apply', 'ranch_review', 'ranch_plan', 'ranch_apply'):
+        for skipped in ('obs_review', 'obs_plan', 'obs_apply', 'ranch_review', 'ranch_plan', 'ranch_apply'):
             self.assertEqual(results[skipped], 'skipped', skipped)
         for ran in ('capacity_apply', 'hosts_inspect', 'platform_review', 'platform_apply', 'mosip_review', 'mosip_apply', 'mosip_final', 'verify',
-                    'pause_review', 'resume_apply', 'vpn_journey', 'teardown_apply', 'inventory', 'abandon'):
+                    'pause_review', 'resume_apply', 'teardown_apply', 'inventory', 'abandon'):
             self.assertEqual(results[ran], 'success', ran)
         self.assertLess(order.index('hosts_inspect'), order.index('platform_review'))
 
@@ -127,12 +127,10 @@ class GraphTests(unittest.TestCase):
                     'platform_review', 'platform_plan', 'platform_apply', 'mosip_review', 'mosip_plan', 'mosip_apply', 'mosip_final', 'verify']
         self.assertEqual([results[n] for n in sequence], ['success'] * len(sequence))
         self.assertEqual([n for n in order if n in sequence], sequence)
-        self.assertEqual(results['net_diag_hosts'], 'skipped')
-        # Pause, resume and the journey run for the reference profile exactly as for selection, after verify.
-        for ran in ('pause_review', 'pause_plan', 'pause_apply', 'resume_review', 'resume_plan', 'resume_apply', 'vpn_journey'):
+        # Pause and resume run for the reference profile exactly as for selection, after verify.
+        for ran in ('pause_review', 'pause_plan', 'pause_apply', 'resume_review', 'resume_plan', 'resume_apply'):
             self.assertEqual(results[ran], 'success', ran)
         self.assertLess(order.index('verify'), order.index('pause_review'))
-        self.assertLess(order.index('resume_apply'), order.index('vpn_journey'))
         for closing in ('teardown_review', 'teardown_plan', 'teardown_apply', 'inventory', 'abandon'):
             self.assertEqual(results[closing], 'success', closing)
 
@@ -165,59 +163,11 @@ class GraphTests(unittest.TestCase):
             self.assertIn('ranch_review.outputs.attempt', review['with']['rancher_attempt'])
         self.assertNotIn('recovery', self.jobs['mosip_review']['with'])
 
-    @unittest.skipUnless('diagnostic' in load()['on']['workflow_dispatch']['inputs'], 'diagnostic dispatch is not part of the public surface')
-    def test_the_diagnostic_runs_both_checkpoints_skips_mosip_and_tears_down_with_inventory_and_release(self):
-        for reference in (False,):
-            results, order = self.run_graph(reference=reference, diagnostic='network')
-            self.assertEqual((results['net_diag_hosts'], results['net_diag_platform']), ('success', 'success'))
-            self.assertLess(order.index('hosts_inspect'), order.index('net_diag_hosts'))
-            self.assertLess(order.index('net_diag_hosts'), order.index('platform_review'))     # sequential on the VPN, never racing
-            self.assertLess(order.index('platform_apply'), order.index('net_diag_platform'))
-            self.assertLess(order.index('net_diag_platform'), order.index('teardown_review'))   # teardown waits for the series
-            for skipped in ('mosip_review', 'mosip_plan', 'mosip_apply', 'mosip_final', 'verify', 'pause_review', 'vpn_journey'):
-                self.assertEqual(results[skipped], 'skipped', skipped)
-            for closing in ('teardown_review', 'teardown_plan', 'teardown_apply', 'inventory', 'abandon'):
-                self.assertEqual(results[closing], 'success', closing)
-
-    @unittest.skipUnless('diagnostic' in load()['on']['workflow_dispatch']['inputs'], 'diagnostic dispatch is not part of the public surface')
-    def test_mosip_failure_mode_reaches_mosip_and_takes_the_diagnostic_only_after_a_failed_first_apply(self):
-        for reference in (False, True):
-            clean, _ = self.run_graph(reference=reference, diagnostic='mosip-failure')
-            self.assertEqual(clean['net_diag_mosip'], 'skipped')                 # nothing failed, so nothing is probed
-            self.assertEqual((clean['mosip_apply'], clean['verify'], clean['inventory']), ('success',) * 3)
-            self.assertEqual((clean['net_diag_hosts'], clean['net_diag_platform']), ('skipped', 'skipped'))
-            results, order = self.run_graph(reference=reference, diagnostic='mosip-failure', fail=('mosip_apply',))
-            self.assertEqual(results['net_diag_mosip'], 'success')
-            self.assertLess(order.index('mosip_apply'), order.index('net_diag_mosip'))
-            self.assertLess(order.index('net_diag_mosip'), order.index('mosip_review_r1'))   # before the recovery pass, never racing it on the VPN
-            self.assertEqual((results['mosip_apply_r1'], results['mosip_final'], results['verify']), ('success',) * 3)
-            for closing in ('teardown_review', 'teardown_plan', 'teardown_apply', 'inventory', 'abandon'):
-                self.assertEqual(results[closing], 'success', closing)
-
-    @unittest.skipUnless('diagnostic' in load()['on']['workflow_dispatch']['inputs'], 'diagnostic dispatch is not part of the public surface')
-    def test_the_mosip_diagnostic_never_changes_recovery_the_stop_rule_or_teardown(self):
-        # It is not a gate: failing, and every recovery pass failing too, still ends in reviewed teardown, inventory and release.
-        results, _ = self.run_graph(reference=False, diagnostic='mosip-failure', fail=('mosip_apply', 'net_diag_mosip'))
-        self.assertEqual(results['net_diag_mosip'], 'failure')
-        self.assertEqual((results['mosip_review_r1'], results['mosip_apply_r1']), ('success', 'success'))
-        self.assertEqual((results['teardown_apply'], results['inventory'], results['abandon']), ('success',) * 3)
-        every = ('mosip_apply', 'mosip_apply_r1', 'mosip_apply_r2', 'mosip_apply_r3', 'mosip_apply_r4', 'net_diag_mosip')
-        results, order = self.run_graph(reference=False, diagnostic='mosip-failure', fail=every)
-        self.assertEqual(results['mosip_final'], 'skipped')
-        self.assertEqual(order.count('net_diag_mosip'), 1)                         # once, after the first failure only
-        self.assertEqual((results['teardown_apply'], results['inventory'], results['abandon']), ('success',) * 3)
-        # The readiness gate is still the apply: the diagnostic does not supply, replace or skip it.
-        self.assertIn('net_diag_mosip', needs_of(self.jobs['mosip_review_r1']))      # recovery waits for the evidence, never races it
-        self.assertNotIn('net_diag_mosip', needs_of(self.jobs['mosip_apply']))
-        self.assertNotIn('net_diag_mosip', needs_of(self.jobs['mosip_final']))
-        self.assertIn('net_diag_mosip', needs_of(self.jobs['teardown_review']))
-        self.assertIn('net_diag_mosip', needs_of(self.jobs['inventory']))
-
-    def test_the_routing_diagnostic_runs_only_after_a_journey_or_verify_failure_before_teardown_and_never_gates_it(self):
+    def test_the_routing_diagnostic_runs_only_after_a_verify_failure_before_teardown_and_never_gates_it(self):
         for reference in (False, True):
             clean, _ = self.run_graph(reference=reference)
             self.assertEqual(clean['routing_diag'], 'skipped')                   # nothing failed, so nothing is read
-            for failing in ('vpn_journey', 'verify'):
+            for failing in ('verify',):
                 with self.subTest(reference=reference, failing=failing):
                     results, order = self.run_graph(reference=reference, fail=(failing,))
                     self.assertEqual(results['routing_diag'], 'success')
@@ -226,17 +176,17 @@ class GraphTests(unittest.TestCase):
                     for closing in ('teardown_review', 'teardown_plan', 'teardown_apply', 'inventory', 'abandon'):
                         self.assertEqual(results[closing], 'success', closing)
         # Even a failing diagnostic changes nothing: teardown, inventory and release still run.
-        results, _ = self.run_graph(reference=True, fail=('vpn_journey', 'routing_diag'))
+        results, _ = self.run_graph(reference=True, fail=('verify', 'routing_diag'))
         self.assertEqual(results['routing_diag'], 'failure')
         self.assertEqual((results['teardown_apply'], results['inventory'], results['abandon']), ('success',) * 3)
         for gated in ('teardown_review', 'inventory', 'chain_evidence'):
             self.assertIn('routing_diag', needs_of(self.jobs[gated]))
-        for upstream in ('vpn_journey', 'verify', 'mosip_final', 'resume_apply', 'pause_apply'):
+        for upstream in ('verify', 'mosip_final', 'resume_apply', 'pause_apply'):
             self.assertNotIn('routing_diag', needs_of(self.jobs[upstream]))
         self.assertEqual(self.jobs['routing_diag']['with']['checkpoint'], 'routing')
 
     def drill(self, fail=()):
-        return simulate(self.workflow, {'operation': 'lock-drill', 'diagnostic': 'none'}, {}, fail)
+        return simulate(self.workflow, {'operation': 'lock-drill'}, {}, fail)
 
     def test_the_lock_drill_runs_its_phases_in_order_and_nothing_else_and_start_never_runs_it(self):
         results, order = self.drill()
@@ -262,7 +212,7 @@ class GraphTests(unittest.TestCase):
     def test_the_chain_evidence_job_runs_after_everything_and_its_failure_changes_nothing(self):
         for fail in ((), ('chain_evidence',), ('mosip_apply', 'chain_evidence')):
             for reference in (False, True):
-                results, order = self.run_graph(reference=reference, diagnostic='mosip-failure', fail=fail)
+                results, order = self.run_graph(reference=reference, fail=fail)
                 with self.subTest(fail=fail, reference=reference):
                     self.assertEqual(order[-1], 'chain_evidence')                       # last: after teardown, inventory and release
                     for closing in ('teardown_review', 'teardown_plan', 'teardown_apply', 'inventory', 'abandon'):
@@ -270,28 +220,19 @@ class GraphTests(unittest.TestCase):
                         self.assertLess(order.index(closing), order.index('chain_evidence'))
         start_only, _ = self.run_graph(reference=False)
         self.assertEqual(start_only['chain_evidence'], 'success')
-        status = simulate(self.workflow, {'operation': 'status', 'diagnostic': 'none'}, {}, ())[0]
+        status = simulate(self.workflow, {'operation': 'status'}, {}, ())[0]
         self.assertEqual(status['chain_evidence'], 'skipped')                          # not part of status, cancel or resume
 
-    def test_the_mosip_diagnostic_runs_in_no_other_mode(self):
-        for mode in ('none', 'network'):
-            results, _ = self.run_graph(reference=False, diagnostic=mode, fail=('mosip_apply',))
-            self.assertEqual(results['net_diag_mosip'], 'skipped', mode)
-
-    def test_a_failing_diagnostic_never_stops_the_chain_or_its_teardown(self):
-        for failing in ('net_diag_hosts', 'net_diag_platform'):
-            results, _ = self.run_graph(reference=False, diagnostic='network', fail=(failing,))
-            with self.subTest(failing=failing):
-                self.assertEqual(results['platform_apply'], 'success')
-                self.assertEqual((results['teardown_apply'], results['inventory'], results['abandon']), ('success',) * 3)
-
-    def test_the_diagnostic_is_off_by_default_and_changes_nothing_when_off(self):
+    def test_the_unreachable_diagnostic_and_the_browser_journey_jobs_are_gone(self):
         self.assertNotIn('diagnostic', self.workflow['on']['workflow_dispatch']['inputs'])
-        results, _ = self.run_graph(reference=False, diagnostic='none')
-        self.assertEqual((results['net_diag_hosts'], results['net_diag_platform']), ('skipped', 'skipped'))
+        gone = [n for n in self.jobs if n.startswith('net_diag_') or n in ('vpn_journey', 'op_journey')]
+        self.assertEqual(gone, [])
+        for name, job in self.jobs.items():
+            self.assertNotIn('small-vpn-journey', job.get('uses', ''), name)
+            self.assertFalse({'net_diag_hosts', 'net_diag_platform', 'net_diag_mosip', 'vpn_journey', 'op_journey'} & set(needs_of(job)), name)
 
     def test_teardown_and_inventory_wait_for_every_job_that_can_touch_the_environment(self):
-        touching = [n for n in self.jobs if re.match(r'(capacity|hosts|obs|ranch|platform|mosip|net_diag)_', n) and not n.startswith('capacity_review')]
+        touching = [n for n in self.jobs if re.match(r'(capacity|hosts|obs|ranch|platform|mosip)_', n) and not n.startswith('capacity_review')]
         for closing in ('teardown_review', 'inventory'):
             missing = [n for n in touching if n not in needs_of(self.jobs[closing]) and n not in ('hosts_inspect_x',)]
             self.assertEqual([m for m in missing if m not in ('capacity_review',)], [], closing)
@@ -309,7 +250,7 @@ class GraphTests(unittest.TestCase):
         source = (KIT / 'scripts/operations/chain_authorization_dispatch.py').read_text()
         self.assertIn('profile_not_supported_by_browser_flow', source)                  # the guard itself is kept
         for job in ('hosts_review', 'obs_review', 'ranch_review', 'platform_review', 'mosip_review', 'verify', 'pause_review',
-                    'resume_review', 'vpn_journey', 'teardown_review', 'inventory', 'abandon'):
+                    'resume_review', 'teardown_review', 'inventory', 'abandon'):
             self.assertIn(job, self.jobs)
 
 

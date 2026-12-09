@@ -50,10 +50,21 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # Registering or replacing a peer runs the gateway program held in the SandboxKit-VpnPeers document. Before it does, that document is brought to what this commit expects
+  # (one document only, nothing else of the shared base) and its verified version and hash are passed on, so the command can run no other content. list, revoke and the
+  # best-effort cleanup after a destroy do not reconcile and are not held up by it.
+  document:
+    if: ${{ inputs.operation == 'add' || inputs.operation == 'replace' }}
+    uses: ./.github/workflows/sandbox-kit-shared-document.yml
+
   vpn_access:
+    needs: [document]
+    if: ${{ !cancelled() && (needs.document.result == 'success' || needs.document.result == 'skipped') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     env:
+      KIT_DOCUMENT_VERSION: ${{ needs.document.outputs.version }}
+      KIT_DOCUMENT_HASH: ${{ needs.document.outputs.hash }}
       KIT_OPERATION: ${{ inputs.operation }}
       KIT_ENVIRONMENT: ${{ inputs.environment }}
       KIT_PERSON: ${{ inputs.person }}
@@ -66,6 +77,13 @@ jobs:
           ref: ${{ github.sha }}
           persist-credentials: false
       - uses: ./.github/actions/verify-authorized-actor
+      # The version and hash from the reconcile job are only as current as the commit this run was dispatched at. Re-running just this job later, after the branch moved on,
+      # would send that older pin and run the older program, so a registration is refused unless this run is still at the head of the branch.
+      - name: Refuse a registration from a run that is not at the head of the branch
+        if: inputs.operation == 'add' || inputs.operation == 'replace'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/operations/branch_head.py
       - name: Refuse peer changes during lifecycle activity
         if: inputs.operation == 'add' || inputs.operation == 'replace'
         env:

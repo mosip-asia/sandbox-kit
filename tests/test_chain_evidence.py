@@ -28,17 +28,17 @@ def node(result, **outputs):
 
 
 def selection_needs(mosip='clean'):
-    """A hackathon-small chain: capacity, hosts, platform, MOSIP (clean or failing once), verify, journey, teardown."""
+    """A hackathon-small chain: capacity, hosts, platform, MOSIP (clean or failing once), verify, teardown."""
     n = {'start': node('success', chain_id=CHAIN),
          'capacity_review': node('success', attempt='1', review_sha256=D('1'), bundle_sha256=D('2')),
          'capacity_plan': node('success', review_sha256=D('1'), plan_sha256=D('3')), 'capacity_apply': node('success'),
          'hosts_review': node('success', attempt='1', review_sha256=D('4'), bundle_sha256=D('5')), 'hosts_deploy': node('success'),
-         'hosts_inspect': node('success'), 'net_diag_hosts': node('skipped'),
+         'hosts_inspect': node('success'),
          'platform_review': node('success', attempt='1', review_sha256=D('6'), bundle_sha256=D('7')),
-         'platform_plan': node('success', plan_sha256=D('8')), 'platform_apply': node('success'), 'net_diag_platform': node('skipped'),
+         'platform_plan': node('success', plan_sha256=D('8')), 'platform_apply': node('success'),
          'mosip_review': node('success', attempt='1', review_sha256=D('a'), bundle_sha256=D('b')), 'mosip_plan': node('success', plan_sha256=D('c')),
-         'mosip_apply': node('success'), 'net_diag_mosip': node('skipped'), 'mosip_final': node('success', recovery_passes='0'),
-         'verify': node('success'), 'vpn_journey': node('success'),
+         'mosip_apply': node('success'), 'mosip_final': node('success', recovery_passes='0'),
+         'verify': node('success'),
          'teardown_review': node('success', attempt='1', review_sha256=D('d'), bundle_sha256=D('e')), 'teardown_plan': node('success', plan_sha256=D('f')),
          'teardown_apply': node('success'), 'inventory': node('success'), 'abandon': node('success')}
     for suffix in ('_r1', '_r2', '_r3', '_r4'):
@@ -46,7 +46,6 @@ def selection_needs(mosip='clean'):
             n[stem + suffix] = node('skipped')
     if mosip == 'fails_once':
         n['mosip_apply'] = node('failure')
-        n['net_diag_mosip'] = node('success')
         n['mosip_review_r1'] = node('success', attempt='2', review_sha256=D('9'), bundle_sha256=D('7'))
         n['mosip_plan_r1'] = node('success', plan_sha256=D('0'))
         n['mosip_apply_r1'] = node('success')
@@ -172,15 +171,15 @@ class Record(unittest.TestCase):
         self.assertEqual(ce.failure_phase([], 'failure'), 'unlocated')
         self.assertEqual(ce.failure_phase([{'name': 'Plan', 'conclusion': 'cancelled'}]), 'plan')
 
-    def test_skipped_diagnostics_and_passes_say_why(self):
+    def test_skipped_passes_say_why_and_the_removed_diagnostics_are_not_known(self):
         needs = selection_needs()
         doc = ce.build(CONTEXT, needs, Src(needs))
         rows = {r['job']: r for r in doc['stages']}
-        self.assertEqual(rows['net_diag_hosts']['skipped_because'], 'diagnostic_mode_not_network')
-        self.assertEqual(rows['net_diag_mosip']['skipped_because'], 'diagnostic_mode_not_mosip_failure_or_apply_did_not_fail')
         self.assertEqual(rows['mosip_apply_r1']['skipped_because'], 'earlier_pass_succeeded')
-        none = {r['job']: r for r in ce.build(dict(CONTEXT, diagnostic='none'), needs, Src(needs))['stages']}
-        self.assertEqual(none['net_diag_mosip']['skipped_because'], 'diagnostic_mode_not_mosip_failure')
+        for removed in ('net_diag_hosts', 'net_diag_platform', 'net_diag_mosip', 'vpn_journey'):
+            self.assertNotIn(removed, ce.JOBS)
+            self.assertNotIn(removed, rows)
+        self.assertEqual(ce.DIAGNOSTIC_JOBS, frozenset({'routing_diag'}))
 
     def test_recovery_records_each_pass_its_signature_and_why_the_next_ran(self):
         needs = selection_needs('fails_once')
@@ -398,22 +397,22 @@ class Ordering(unittest.TestCase):
 
     def test_a_successful_job_that_overlaps_the_failure_is_concurrent_and_makes_the_order_ambiguous(self):
         got = ce.first_failure([self.row('platform_apply', 'failure', '2026-11-21T09:50:00Z', '2026-11-21T10:30:00Z'),
-                                self.row('net_diag_platform', 'success', '2026-11-21T10:00:00Z', '2026-11-21T10:20:00Z'),
+                                self.row('routing_diag', 'success', '2026-11-21T10:00:00Z', '2026-11-21T10:20:00Z'),
                                 self.row('hosts_deploy', 'success', '2026-11-21T09:00:00Z', '2026-11-21T09:40:00Z')])
         self.assertEqual(got['ordering'], 'ambiguous')
-        self.assertEqual(got['concurrent_with_first_failure'], ['net_diag_platform'])
+        self.assertEqual(got['concurrent_with_first_failure'], ['routing_diag'])
         self.assertEqual(got['last_healthy_before']['job'], 'hosts_deploy')           # still named, with the ambiguity stated beside it
 
     def test_a_failed_read_only_diagnostic_is_never_named_the_first_failure_while_a_stage_failed(self):
-        got = ce.first_failure([self.row('vpn_journey', 'failure', '2026-11-21T09:50:00Z', '2026-11-21T10:00:00Z'),
+        got = ce.first_failure([self.row('verify', 'failure', '2026-11-21T09:50:00Z', '2026-11-21T10:00:00Z'),
                                 self.row('routing_diag', 'failure', '2026-11-21T10:00:30Z', '2026-11-21T10:05:00Z')])
-        self.assertEqual(got['first_failure']['job'], 'vpn_journey')
+        self.assertEqual(got['first_failure']['job'], 'verify')
         only = ce.first_failure([self.row('routing_diag', 'failure', '2026-11-21T10:00:30Z', '2026-11-21T10:05:00Z')])
         self.assertEqual(only['first_failure']['job'], 'routing_diag')                # nothing else failed, so it is still reported
 
-    def test_the_routing_job_maps_to_the_journey_stage_with_its_own_skip_reason(self):
-        self.assertEqual(ce.JOBS['routing_diag'], ('vpn-journey', 'net-diagnostics'))
-        self.assertEqual(ce.skip_reason('routing_diag', {}, {}), 'journey_and_verify_did_not_fail')
+    def test_the_routing_job_keeps_its_retained_stage_label_and_its_own_skip_reason(self):
+        self.assertEqual(ce.JOBS['routing_diag'], ('vpn-journey', 'net-diagnostics'))        # the retained evidence path is unchanged
+        self.assertEqual(ce.skip_reason('routing_diag', {}, {}), 'verify_did_not_fail')
 
     def test_missing_or_incomplete_timestamps_are_ambiguous_never_guessed(self):
         for name, rows in {
@@ -732,13 +731,6 @@ class Output(unittest.TestCase):
                 self.assertIn('Recovery, teardown, inventory and release are unaffected', out.getvalue())
 
 
-JOURNEY_RECORD = {'sites': [
-    {'site': 'admin', 'deployed_by_profile': True, 'candidates': [
-        {'path': '/', 'status': 404, 'layer': 'nginx_answered_no_envoy_header', 'envoy_header_present': False, 'body_bytes': 0,
-         'server': 'nginx', 'set-cookie': 'S=' + SECRET}]},
-    {'site': 'keycloak_admin_console', 'deployed_by_profile': True, 'sign_in': 'not_attempted', 'sign_in_form_presented': False, 'candidates': [
-        {'path': '/auth/admin/master/console/', 'status': 200, 'layer': 'istio_envoy_handled', 'envoy_header_present': True, 'body_bytes': 4096,
-         'form_wait': 'absent_after_wait', 'sign_in_form_present': False}]}]}
 ROUTING_FINDINGS = {'table_status': {'gateways': 'ok', 'virtualservices': 'ok', 'services': 'ok', 'endpoints': 'failed', 'ingress-pods': 'ok', 'nginx-front': 'ok'},
                     'hosts': {'admin.d.example': {'first_hop_not_seen': 'front_nginx_server_name'}, 'iam.d.example': {'first_hop_not_seen': None}},
                     'pod_to_service_tcp': {'istio-ingressgateway-80': {'ran': True, 'tcp_connect': True, 'note': SECRET}},
@@ -746,13 +738,9 @@ ROUTING_FINDINGS = {'table_status': {'gateways': 'ok', 'virtualservices': 'ok', 
 
 
 class WindowSrc(Src):
-    journey, routing = JOURNEY_RECORD, ROUTING_FINDINGS
+    routing = ROUTING_FINDINGS
 
     def read_json(self, key):
-        if key.endswith('vpn-journey/diagnostics/1/journey-record.json'):
-            if self.journey is None:
-                raise RuntimeError('missing password=' + SECRET)
-            return self.journey
         if key.endswith('vpn-journey/net-diagnostics/1/routing-findings.json'):
             if self.routing is None:
                 raise RuntimeError('missing')
@@ -761,18 +749,17 @@ class WindowSrc(Src):
 
 
 class FailureWindow(unittest.TestCase):
-    def needs(self, journey='failure', routing='success'):
+    def needs(self, verify='failure', routing='success'):
         n = selection_needs()
-        n.update({'vpn_journey': node(journey), 'routing_diag': node(routing)})
+        n.update({'verify': node(verify), 'routing_diag': node(routing)})
         return n
 
-    def test_a_failed_journey_records_the_layer_form_state_and_the_per_host_first_missing_hop(self):
+    def test_a_failed_verification_records_the_per_host_first_missing_hop(self):
         needs = self.needs()
         doc = ce.build(CONTEXT, needs, WindowSrc(needs))
         window = doc['failure_window']
         self.assertEqual(window['unavailable'], [])
-        admin = window['journey'][0]['candidates'][0]
-        self.assertEqual((admin['status'], admin['layer'], admin['envoy_header_present']), (404, 'nginx_answered_no_envoy_header', False))
+        self.assertNotIn('journey', window)
         self.assertEqual(window['routing']['first_hop_not_seen'], {'admin': 'front_nginx_server_name', 'iam': None})
         self.assertEqual(window['routing']['table_status']['endpoints'], 'failed')
         self.assertFalse(window['routing']['pod_dns_resolution_tested'])
@@ -782,8 +769,8 @@ class FailureWindow(unittest.TestCase):
     def test_the_public_summary_prints_only_labels_numbers_and_booleans(self):
         needs = self.needs()
         text = '\n'.join(ce.summary_lines(ce.build(CONTEXT, needs, WindowSrc(needs))))
-        self.assertIn('journey admin / status 404 layer nginx_answered_no_envoy_header envoy=False body_bytes=0', text)
-        self.assertIn('form_wait absent_after_wait', text)
+        self.assertNotIn('envoy=', text)                                # no per-site browser lines, only the routing evidence
+        self.assertNotIn('form_wait', text)
         self.assertIn('routing first hop not seen: admin=front_nginx_server_name iam=-', text)
         self.assertIn('routing tables:', text)
         self.assertIn('endpoints=failed', text)
@@ -791,17 +778,17 @@ class FailureWindow(unittest.TestCase):
 
     def test_unreadable_source_records_are_reported_as_unavailable_never_as_a_clean_window(self):
         class Missing(WindowSrc):
-            journey, routing = None, None
+            routing = None
         needs = self.needs()
         doc = ce.build(CONTEXT, needs, Missing(needs))
-        self.assertEqual(sorted(doc['failure_window']['unavailable']), ['journey_record', 'routing_findings'])
+        self.assertEqual(sorted(doc['failure_window']['unavailable']), ['routing_findings'])
         self.assertFalse(doc['diagnostics']['collection_complete'])
         text = '\n'.join(ce.summary_lines(doc))
-        self.assertIn('failure window unavailable: journey_record routing_findings', text)
+        self.assertIn('failure window unavailable: routing_findings', text)
         self.assertNotIn(SECRET, json.dumps(doc))
 
     def test_a_clean_chain_has_no_window_and_a_hostile_label_prints_as_unknown(self):
-        needs = self.needs(journey='success', routing='skipped')
+        needs = self.needs(verify='success', routing='skipped')
         self.assertIsNone(ce.build(CONTEXT, needs, WindowSrc(needs))['failure_window'])
         class Hostile(WindowSrc):
             routing = {'table_status': {'gateways': 'ok'}, 'hosts': {'admin.d.example': {'first_hop_not_seen': 'password=' + SECRET}},
@@ -823,7 +810,7 @@ class Wiring(unittest.TestCase):
         job = jobs['chain_evidence']
         self.assertTrue(job['continue-on-error'])
         self.assertIn('always()', job['if'])
-        self.assertTrue({'inventory', 'abandon', 'teardown_apply', 'mosip_apply_r4', 'net_diag_mosip', 'routing_diag',
+        self.assertTrue({'inventory', 'abandon', 'teardown_apply', 'mosip_apply_r4', 'routing_diag',
                          'public_entry_publish', 'public_entry_public_probe', 'public_entry_private_probe', 'public_entry_probe_cleanup'} <= set(job['needs']))
         for name, other in jobs.items():
             needs = other.get('needs', [])
@@ -834,7 +821,7 @@ class Wiring(unittest.TestCase):
 
     def test_every_job_the_orchestrator_runs_is_known_to_the_collector_or_is_not_a_stage_job(self):
         jobs = self.workflow()
-        unknown = [n for n in jobs if ce.parse_job(n) is None and not re.match(r'^(resolve_profile|status|cancel|drill_|authorize_start|tls_prepare|start|resume_|destroy_|end_|op_|keep_deployment|register_app|chain_evidence|esignet_)', n)]
+        unknown = [n for n in jobs if ce.parse_job(n) is None and not re.match(r'^(resolve_profile|status|cancel|drill_|authorize_start|shared_document|tls_prepare|start|resume_|destroy_|end_|op_|keep_deployment|register_app|chain_evidence|esignet_)', n)]
         self.assertEqual(unknown, [])
 
 

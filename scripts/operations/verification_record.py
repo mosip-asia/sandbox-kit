@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """What was last checked on a deployment, and in which operational state.
 
-A deployment is checked (workload verification, browser journey) many times: at deploy, after every resume, on `verify`. Chain state records that the deploy reached
+A deployment is checked (workload verification) many times: at deploy, after every resume, on `verify`. Chain state records that the deploy reached
 `verified`; it cannot say whether that still describes the environment. Each check therefore leaves one write-once record naming the deployment and the operational
 state it saw: how many pause or resume attempts had started applying, and when each host last started (which also changes when someone stops and starts a host
 outside the Kit; a reboot does not change it and is not detected). `status` reports a result as current only while both still match.
@@ -28,7 +28,7 @@ import chain_state_store
 import chain_store_aws_cli
 import kit_environments as ke
 
-KINDS = ('workloads', 'browser-journey')
+KINDS = ('workloads',)
 OUTCOMES = ('passed', 'failed')
 STARTED = 'incomplete'
 MARK_PAUSES = (5, 20)                    # `mark` is required, so a passing store or EC2 failure is retried before it fails the job

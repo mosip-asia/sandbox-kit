@@ -1,0 +1,226 @@
+name: Sandbox Kit shared VPN document
+run-name: Shared VPN document
+
+# Keeps the SandboxKit-VpnPeers SSM document (the program the gateway runs to register personal VPN peers) in step with this commit, and nothing else.
+# Called by Deploy and by the personal VPN access workflow (add and replace); it has no dispatch of its own and no inputs.
+#
+# It plans only that one resource of the shared base (`-target`), from the dispatch's frozen commit and the shared base's own state, and refuses unless the saved plan changes
+# nothing else and only updates it in place: a create, a delete or a replace of the document, or a change to any other address, stops the run before anything is applied. The plan
+# is reviewed by the same code the shared-base review uses (shared_base_workflow.py): the review binds the commit, the inputs and the state identity, is stored in the protected
+# state bucket under its digest, and the apply re-plans and applies only the plan with that digest, under the shared guard, after reading the state again. The shared-base
+# role has the state access and the rights to this one document only (terraform/bootstrap/shared-document-policy.tf). A drifted gateway, NAT or network is not touched and
+# does not stop a peer from being registered; those changes stay with the administrator.
+#
+# Afterwards the live default version must equal the content this commit expects. A matching version that is not the default (a partly applied update) is made the
+# default; otherwise the run fails with shared_base_stale. The verified numeric version and its hash are the outputs: a command must name them.
+'on':
+  workflow_call:
+    outputs:
+      version:
+        description: The verified default version of the document.
+        value: ${{ jobs.check.outputs.version || jobs.document.outputs.version }}
+      hash:
+        description: The hash AWS reports for that version.
+        value: ${{ jobs.check.outputs.hash || jobs.document.outputs.hash }}
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  # A read-only look first, outside the queue: when the live default already equals this commit nothing is planned, applied or serialized, and a deploy or a peer registration
+  # never waits behind another run for a document that needs no change. Anything else (stale, missing, unreadable) goes on to the job below, which fails loudly if it cannot fix it.
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      current: ${{ steps.check.outputs.current }}
+      version: ${{ steps.check.outputs.version }}
+      hash: ${{ steps.check.outputs.hash }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: ./.github/actions/verify-authorized-actor
+      - name: Resolve the registered shared-base scope
+        id: scope
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import os, sys
+          sys.path.insert(0, 'scripts/implementation')
+          import kit_environments as ke
+          config = ke.load()
+          if (ke.check(config) or os.environ.get('GITHUB_REPOSITORY') != config['github']['repository'] or
+              os.environ.get('GITHUB_REF') != 'refs/heads/' + config['github']['branch']):
+              raise ValueError('Invalid registered scope')
+          shared = ke.shared_identifiers(config)
+          with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as output:
+              output.write('role=arn:aws:iam::%s:role/%s\n' % (config['aws']['account_id'], shared['role_name']))
+              output.write('region=' + config['aws']['region'] + '\n')
+          PY
+      - name: Refuse a run that is not at the head of the branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/operations/branch_head.py
+      - uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd
+        with:
+          role-to-assume: ${{ steps.scope.outputs.role }}
+          aws-region: ${{ steps.scope.outputs.region }}
+          role-session-name: shared-document-check
+      - name: Is the live default already this commit's document
+        id: check
+        shell: bash
+        env:
+          REGION: ${{ steps.scope.outputs.region }}
+        run: python3 scripts/operations/vpn_document.py check --region "$REGION"
+
+  document:
+    needs: [check]
+    if: ${{ needs.check.outputs.current != 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    # One shared-base change at a time.
+    concurrency:
+      group: sandbox-kit-shared-base-${{ github.repository }}
+      cancel-in-progress: false
+    outputs:
+      version: ${{ steps.document.outputs.version }}
+      hash: ${{ steps.document.outputs.hash }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: ./.github/actions/verify-authorized-actor
+      - name: Resolve the registered shared-base scope
+        id: scope
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import os, sys
+          sys.path.insert(0, 'scripts/implementation')
+          import kit_environments as ke
+          config = ke.load()
+          if (ke.check(config) or os.environ.get('GITHUB_REPOSITORY') != config['github']['repository'] or
+              os.environ.get('GITHUB_REF') != 'refs/heads/' + config['github']['branch']):
+              raise ValueError('Invalid registered scope')
+          shared = ke.shared_identifiers(config)
+          with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as output:
+              output.write('role=arn:aws:iam::%s:role/%s\n' % (config['aws']['account_id'], shared['role_name']))
+              output.write('region=' + config['aws']['region'] + '\n')
+              output.write('account=' + config['aws']['account_id'] + '\n')
+              output.write('bucket=' + config['aws']['state_bucket'] + '\n')
+              output.write('base=' + shared['id'] + '\n')
+              output.write('profile=' + ke.aws_profile(config) + '\n')
+          PY
+      - name: Refuse a run that is not at the head of the branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/operations/branch_head.py
+      - uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd
+        with:
+          role-to-assume: ${{ steps.scope.outputs.role }}
+          aws-region: ${{ steps.scope.outputs.region }}
+          role-session-name: shared-document
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e
+        with:
+          terraform_version: 1.16.0
+          terraform_wrapper: false
+      - name: Plan the document only
+        id: plan
+        shell: bash
+        env:
+          ACCOUNT: ${{ steps.scope.outputs.account }}
+          REGION: ${{ steps.scope.outputs.region }}
+          BUCKET: ${{ steps.scope.outputs.bucket }}
+          BASE: ${{ steps.scope.outputs.base }}
+          PROFILE: ${{ steps.scope.outputs.profile }}
+          TARGET: module.access.aws_ssm_document.vpn_peers
+        run: |
+          set -euo pipefail
+          umask 077
+          export AWS_SHARED_CREDENTIALS_FILE="$RUNNER_TEMP/shared-credentials"
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+          Path(os.environ['AWS_SHARED_CREDENTIALS_FILE']).write_text('[' + os.environ['PROFILE'] + ']\n' + ''.join(n + '=' + os.environ[k] + '\n' for n, k in [
+              ('aws_access_key_id', 'AWS_ACCESS_KEY_ID'), ('aws_secret_access_key', 'AWS_SECRET_ACCESS_KEY'), ('aws_session_token', 'AWS_SESSION_TOKEN')]))
+          PY
+          echo "AWS_SHARED_CREDENTIALS_FILE=$AWS_SHARED_CREDENTIALS_FILE" >> "$GITHUB_ENV"
+          python3 scripts/implementation/generate_private_inputs.py --output "$RUNNER_TEMP/shared-inputs.json" shared-base > /dev/null
+          python3 scripts/operations/backend_config.py --bucket "$BUCKET" --account "$ACCOUNT" --region "$REGION" --profile "$PROFILE" --identity "$BASE" --layer shared-base --output "$RUNNER_TEMP/shared-backend.hcl"
+          terraform -chdir=terraform/layers/shared-base init -input=false -lockfile=readonly -backend-config="$RUNNER_TEMP/shared-backend.hcl" > /dev/null
+          STATE_KEY="shared/$BASE/base/terraform.tfstate"
+          INPUTS_SHA="$(sha256sum "$RUNNER_TEMP/shared-inputs.json" | cut -d' ' -f1)"
+          identity() {
+            python3 scripts/operations/shared_base_workflow.py identity --bucket "$BUCKET" --key "$STATE_KEY" --account "$ACCOUNT" \
+              --chdir terraform/layers/shared-base --commit "$GITHUB_SHA" --inputs-sha256 "$INPUTS_SHA" --out "$1" > /dev/null
+          }
+          # The state this plan is made against is read before and after, and a write in between refuses. Only a confirmed "not found" counts as absent.
+          identity "$RUNNER_TEMP/shared-identity-before.json"
+          code=0
+          terraform -chdir=terraform/layers/shared-base plan -input=false -no-color -detailed-exitcode -target="$TARGET" -var-file="$RUNNER_TEMP/shared-inputs.json" -out="$RUNNER_TEMP/shared.tfplan" > "$RUNNER_TEMP/shared-plan.log" 2>&1 || code=$?
+          [[ "$code" == 0 || "$code" == 2 ]] || { python3 scripts/operations/redact_log.py --lines 40 "$RUNNER_TEMP/shared-plan.log"; exit 1; }
+          terraform -chdir=terraform/layers/shared-base show -json "$RUNNER_TEMP/shared.tfplan" > "$RUNNER_TEMP/shared-plan.json"
+          identity "$RUNNER_TEMP/shared-identity-after.json"
+          # Only the document may change, and only by an in-place update of what already exists (--strict: no create, no delete or replace, and a missing state refuses); anything else refuses here.
+          python3 scripts/operations/shared_base_workflow.py plan --plan-json "$RUNNER_TEMP/shared-plan.json" --only "$TARGET" --strict \
+            --identity-before "$RUNNER_TEMP/shared-identity-before.json" --identity-after "$RUNNER_TEMP/shared-identity-after.json" \
+            --review-out "$RUNNER_TEMP/shared-review.json" | tee "$RUNNER_TEMP/shared-summary.txt"
+          DIGEST="$(head -1 "$RUNNER_TEMP/shared-summary.txt" | jq -r .sha256)"
+          CHANGES="$(head -1 "$RUNNER_TEMP/shared-summary.txt" | jq -r .changes)"
+          [[ "$DIGEST" =~ ^[0-9a-f]{64}$ && "$CHANGES" =~ ^[0-9]+$ && "$(sha256sum "$RUNNER_TEMP/shared-review.json" | cut -d' ' -f1)" == "$DIGEST" ]]
+          echo "digest=$DIGEST" >> "$GITHUB_OUTPUT"
+          echo "changes=$CHANGES" >> "$GITHUB_OUTPUT"
+          # The review, with its real before and after values, is kept in the protected state bucket under the digest it hashes to; the log holds only the digest and paths.
+          REVIEW_KEY="shared/$BASE/base/reviews/$DIGEST.json"
+          put=0
+          aws s3api put-object --bucket "$BUCKET" --key "$REVIEW_KEY" --body "$RUNNER_TEMP/shared-review.json" --if-none-match '*' \
+            --expected-bucket-owner "$ACCOUNT" --server-side-encryption AES256 > /dev/null 2> "$RUNNER_TEMP/shared-put.err" || put=$?
+          [[ "$put" == 0 ]] || grep -q PreconditionFailed "$RUNNER_TEMP/shared-put.err"
+          { echo '## Shared VPN document'; echo; echo '```'; cat "$RUNNER_TEMP/shared-summary.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - name: Apply the reviewed plan under the shared guard
+        if: steps.plan.outputs.changes != '0'
+        shell: bash
+        env:
+          ACCOUNT: ${{ steps.scope.outputs.account }}
+          REGION: ${{ steps.scope.outputs.region }}
+          BUCKET: ${{ steps.scope.outputs.bucket }}
+          BASE: ${{ steps.scope.outputs.base }}
+          ROLE: ${{ steps.scope.outputs.role }}
+          APPROVED: ${{ steps.plan.outputs.digest }}
+          TARGET: module.access.aws_ssm_document.vpn_peers
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$APPROVED" =~ ^[0-9a-f]{64}$ ]]
+          python3 scripts/operations/shared_base_workflow.py apply --plan-json "$RUNNER_TEMP/shared-plan.json" --only "$TARGET" --strict --approved-sha256 "$APPROVED" \
+            --identity-before "$RUNNER_TEMP/shared-identity-before.json" --identity-after "$RUNNER_TEMP/shared-identity-after.json" \
+            --review-out "$RUNNER_TEMP/shared-review-apply.json" > /dev/null
+          # The branch head is read again inside the guard, immediately before the change: a run that waited while the branch moved on must not put its older document back.
+          python3 scripts/operations/with_guard.py --oidc-role-arn "$ROLE" --account "$ACCOUNT" --region "$REGION" --bucket "$BUCKET" --scope shared --identity "$BASE" -- \
+            python3 scripts/operations/branch_head.py -- python3 scripts/operations/shared_base_workflow.py guarded-apply --bucket "$BUCKET" --key "shared/$BASE/base/terraform.tfstate" --account "$ACCOUNT" \
+              --chdir terraform/layers/shared-base --identity "$RUNNER_TEMP/shared-identity-before.json" --planfile "$RUNNER_TEMP/shared.tfplan"
+      - name: Verify the live default version, and make a matching version the default
+        id: document
+        shell: bash
+        env:
+          ACCOUNT: ${{ steps.scope.outputs.account }}
+          REGION: ${{ steps.scope.outputs.region }}
+          BUCKET: ${{ steps.scope.outputs.bucket }}
+          BASE: ${{ steps.scope.outputs.base }}
+          ROLE: ${{ steps.scope.outputs.role }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          # Promoting a version changes what the gateway runs, so it happens under the same shared guard as the apply, after the same branch-head check.
+          python3 scripts/operations/with_guard.py --oidc-role-arn "$ROLE" --account "$ACCOUNT" --region "$REGION" --bucket "$BUCKET" --scope shared --identity "$BASE" -- \
+            python3 scripts/operations/branch_head.py -- python3 scripts/operations/vpn_document.py ensure --region "$REGION"
+      - name: Remove temporary files
+        if: always()
+        shell: bash
+        run: rm -rf "$RUNNER_TEMP"/shared-*

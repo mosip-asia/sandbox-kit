@@ -43,12 +43,12 @@ class StatusExtras(unittest.TestCase):
     def test_summary_labels_recorded_and_optional_information(self):
         result = {'environment': 'env', 'deployment': 'held', 'chain_id': 'chain-1', 'power': 'running', 'guard_present': False,
                   'state_locks': [], 'deployed_revision': 'commit', 'deployment_generation': 'gen', 'stages': {}, 'chain_state_present': True,
-                  'deployment_complete': True, 'deployment_verified': True, 'verification': 'current: workloads and browser journey passed',
-                  'checks': {'workloads': {'state': 'passed'}, 'browser-journey': {'state': 'passed'}}, 'deploy_run_live': False,
+                  'deployment_complete': True, 'deployment_verified': True, 'verification': 'current: workload verification passed',
+                  'checks': {'workloads': {'state': 'passed'}}, 'deploy_run_live': False,
                   'teardown_verified': False, 'other_runs': [], 'deploy_authorization_expires_at': '2027-01-01', 'next': ['verify'],
                   'stored_certificates': {'main': '2027-02-01T00:00:00Z', 'observ': None}}
         summary = lifecycle.status_summary(result)
-        for phrase in ('recorded checks, not live health', 'headless browser journey', 'not checked on live endpoints',
+        for phrase in ('recorded checks, not live health', 'workloads: passed', 'not checked on live endpoints',
                        'main: 2027-02-01T00:00:00Z', 'observ: unavailable', 'personal VPN access', 'application update'):
             self.assertIn(phrase, summary)
 

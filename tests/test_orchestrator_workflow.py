@@ -43,7 +43,7 @@ class OrchestratorWorkflowTests(unittest.TestCase):
     def test_start_and_interrupted_chain_teardown_use_authorized_live_workflows_and_cleanup(self):
         text = normalize(WORKFLOW.read_text())
         start = text.split('  start:\n', 1)[1].split('  capacity_review:\n', 1)[0]
-        self.assertIn('needs: [authorize_start, tls_prepare]', start)
+        self.assertIn('needs: [authorize_start, shared_document, tls_prepare]', start)
         self.assertIn('uses: ./.github/workflows/sandbox-kit-unattended-chain.yml', start)
         self.assertIn('authorization_id: ${{ needs.authorize_start.outputs.authorization_id }}', start)
         self.assertIn('  resume_checkpoint:', text)

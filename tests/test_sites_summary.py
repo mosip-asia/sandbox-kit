@@ -194,14 +194,6 @@ class Summary(unittest.TestCase):
             self.assertIn('Sites and sign-ins', summary.read_text())
             self.assertIn('produced no result', summary.read_text())
 
-    def test_the_journey_workflow_builds_the_summary_without_letting_it_decide_the_journey(self):
-        text = (KIT / '.github/workflows/sandbox-kit-chain-small-vpn-journey.yml').read_text()
-        block = text.split('- name: Sites and sign-ins summary', 1)[1].split('- name:', 1)[0]
-        self.assertIn('if: always()', block)
-        self.assertIn('continue-on-error: true', block)
-        self.assertIn('JOURNEY: ${{ steps.journey.outcome }}', block)
-        self.assertIn('--journey-outcome "$JOURNEY"', block)
-
 
 if __name__ == '__main__':
     unittest.main()

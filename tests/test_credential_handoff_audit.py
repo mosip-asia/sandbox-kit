@@ -41,7 +41,7 @@ class HandoffAuditTests(unittest.TestCase):
     def test_no_workflow_in_the_browser_flow_needs_a_locally_prepared_file(self):
         flow = browser_flow()
         self.assertIn('sandbox-kit-chain-cluster-apply.yml', flow)
-        self.assertIn('sandbox-kit-chain-small-vpn-journey.yml', flow)
+        self.assertIn('sandbox-kit-chain-private-probe.yml', flow)
         self.assertNotIn('sandbox-kit-foundation.yml', flow)
         for name in flow:
             with self.subTest(workflow=name):

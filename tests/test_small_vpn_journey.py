@@ -321,14 +321,8 @@ class SmallVpnJourneyTests(unittest.TestCase):
         self.assertNotIn('produced no result', summary.getvalue())
         self.assertIn('| yes |', summary.getvalue())
 
-    def test_the_job_budget_covers_installs_the_wait_the_journey_and_retention(self):
-        import re
-        text = (Path(__file__).resolve().parents[1] / '.github/workflows/sandbox-kit-chain-small-vpn-journey.yml').read_text()
-        minutes = int(re.search(r'(?m)^    timeout-minutes: (\d+)', text)[1])
-        setup, retention = 600, 300                                         # apt, pip, Chromium with its dependencies and the tunnel; the journey record and the marks
-        needed = setup + journey.READINESS_SECONDS + journey.worst_case_journey_seconds() + retention
+    def test_the_worst_case_journey_time_is_the_sum_of_its_bounded_parts(self):
         self.assertEqual(journey.worst_case_journey_seconds(), 8 * 90 + 4 * 15 + 2 * 90)
-        self.assertLess(needed, minutes * 60)
 
     def test_run_waits_before_the_journey_and_returns_what_it_saw(self):
         order = []

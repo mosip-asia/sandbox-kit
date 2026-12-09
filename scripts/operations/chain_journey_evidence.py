@@ -18,7 +18,7 @@ import kit_environments as ke
 
 
 def retain(environment, chain_id, review_sha256, stage, attempt, *, store, state_factory=None, now=None):
-    # The browser journey is repeated after every resume and on `verify`: `attempt=None` takes the next one. The eSignet journey is done once.
+    # The browser journey is no longer run by any workflow; these readers stay for old records and for the credential reader. `attempt=None` takes the next one. The eSignet journey is done once.
     if (stage not in ('esignet-journey', 'vpn-journey') or
             (attempt != 1 if stage == 'esignet-journey' else attempt is not None and (type(attempt) is not int or attempt < 1))):
         raise ValueError('Invalid journey execution coordinates')

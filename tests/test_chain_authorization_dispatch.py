@@ -110,15 +110,16 @@ class ChainAuthorizationDispatchTests(unittest.TestCase):
         self.assertEqual(recorded['authorization']['commit'], 'c' * 40)
         self.assertEqual(recorded['authorization']['completion_mode'], 'retain')
 
-    def test_retain_scope_matches_profile_sequence_and_has_journey(self):
+    def test_retain_scope_matches_profile_sequence_and_has_no_browser_journey(self):
         auth = build(RDI, 'deploy-and-verify')
         self.assertEqual(auth['completion_mode'], 'retain')
         self.assertEqual(set(auth['environments']), {RDI})
         self.assertEqual(set(auth['stages']),
-                         {'capacity', 'public-entry', 'hosts', 'observation', 'rancher', 'platform', 'mosip', 'verify', 'vpn-journey'})
+                         {'capacity', 'public-entry', 'hosts', 'observation', 'rancher', 'platform', 'mosip', 'verify'})
         self.assertEqual(auth['stages']['public-entry'], ['cleanup', 'deploy', 'plan'])
         self.assertEqual(auth['environments'][RDI]['profile'], 'rdi-reference')
-        self.assertIn('journey', auth['stages']['verify'])
+        self.assertIn('journey', auth['stages']['verify'])      # the eSignet journey, not a browser sign-in
+        self.assertNotIn('vpn-journey', auth['stages'])
         self.assertNotIn('teardown', auth['stages'])
         request = {key: value for key, value in auth.items()
                    if key not in ('recovery_limit', 'issued_at', 'expires_at')}
@@ -139,12 +140,12 @@ class ChainAuthorizationDispatchTests(unittest.TestCase):
         auth = build('hackathon-small', 'rehearsal-and-teardown')
         self.assertEqual(auth['completion_mode'], 'rehearsal')
         self.assertEqual(set(auth['stages']),
-                         {'capacity', 'hosts', 'platform', 'mosip', 'verify', 'vpn-journey', 'pause', 'resume', 'teardown', 'audit'})
+                         {'capacity', 'hosts', 'platform', 'mosip', 'verify', 'pause', 'resume', 'teardown', 'audit'})
         self.assertEqual(set(auth['stages']['teardown']), {'teardown', 'delete-data', 'plan'})
         self.assertIn('interrupted-resume-test', auth['stages']['pause'])
         self.assertNotIn('esignet', auth['environments']['hackathon-small']['capabilities'])
         self.assertIn('journey', auth['stages']['verify'])
-        self.assertEqual(auth['stages']['vpn-journey'], ['journey'])
+        self.assertNotIn('vpn-journey', auth['stages'])
 
     def test_esignet_is_added_only_when_the_environment_opts_in(self):
         config = ke.load()

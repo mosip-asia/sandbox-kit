@@ -11,7 +11,7 @@ WORKFLOWS = {
     '.github/workflows/sandbox-kit-chain-net-diagnostic.yml': ('diagnose', 'wg-quick up'),
     '.github/workflows/sandbox-kit-chain-cluster-apply.yml': ('apply', 'wg-quick up'),
     '.github/workflows/sandbox-kit-chain-cluster-verify.yml': ('verify', 'wg-quick up'),
-    '.github/workflows/sandbox-kit-chain-small-vpn-journey.yml': ('journey', 'wg-quick up'),
+    '.github/workflows/sandbox-kit-chain-private-probe.yml': ('probe', 'wg-quick up'),
     '.github/workflows/sandbox-kit-chain-cluster-plan.yml': ('plan', 'wg-quick up'),
 }
 

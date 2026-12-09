@@ -300,6 +300,13 @@ jobs:
       - name: Mark the run summary when sensitive debug logging is enabled
         run: python3 scripts/operations/debug_logging_notice.py
 
+  shared_document:
+    # Before the chain takes ownership or any environment capacity exists (TLS preparation runs alongside it), the shared base's gateway document is brought to what this commit expects (the document only; see the workflow). A stale or unverifiable
+    # document stops the deploy here, so a change such as the personal VPN limit reaches the gateway with the next deployment and never waits for a manual shared-base apply.
+    if: (inputs.operation == 'start' || inputs.operation == 'deploy') && needs.resolve_profile.result == 'success'
+    needs: [authorize_start, resolve_profile]
+    uses: ./.github/workflows/sandbox-kit-shared-document.yml
+
   tls_prepare:
     if: (inputs.operation == 'start' || inputs.operation == 'deploy') && needs.resolve_profile.result == 'success'
     needs: [authorize_start, resolve_profile]
@@ -312,7 +319,7 @@ jobs:
 
   start:
     if: (inputs.operation == 'start' || inputs.operation == 'deploy') && needs.resolve_profile.result == 'success'
-    needs: [authorize_start, tls_prepare, resolve_profile]
+    needs: [authorize_start, shared_document, tls_prepare, resolve_profile]
     uses: ./.github/workflows/sandbox-kit-unattended-chain.yml
     with:
       environment: ${{ needs.resolve_profile.outputs.environment }}
@@ -400,21 +407,9 @@ jobs:
       mode: inspect
     secrets: inherit
 
-  net_diag_hosts:
-    if: ${{ (!cancelled() && 'none' == 'network' && needs.hosts_inspect.result == 'success') && needs.resolve_profile.result == 'success' }}
-    needs: [start, capacity_review, hosts_review, hosts_inspect, resolve_profile]
-    uses: ./.github/workflows/sandbox-kit-chain-net-diagnostic.yml
-    with:
-      environment: ${{ needs.resolve_profile.outputs.environment }}
-      chain_id: ${{ needs.start.outputs.chain_id }}
-      checkpoint: hosts
-      hosts_attempt: ${{ needs.hosts_review.outputs.attempt }}
-      capacity_attempt: ${{ needs.capacity_review.outputs.attempt }}
-    secrets: inherit
-
   obs_review:
     if: ${{ (!cancelled() && needs.authorize_start.outputs.reference == 'true' && needs.hosts_inspect.result == 'success') && needs.resolve_profile.result == 'success' }}
-    needs: [authorize_start, start, capacity_review, hosts_review, hosts_inspect, net_diag_hosts, resolve_profile]
+    needs: [authorize_start, start, capacity_review, hosts_review, hosts_inspect, resolve_profile]
     uses: ./.github/workflows/sandbox-kit-chain-cluster-review.yml
     with:
       environment: ${{ needs.resolve_profile.outputs.environment }}
@@ -494,7 +489,7 @@ jobs:
 
   platform_review:
     if: ${{ (!cancelled() && needs.hosts_inspect.result == 'success' && (needs.authorize_start.outputs.reference != 'true' || needs.ranch_apply.result == 'success')) && needs.resolve_profile.result == 'success' }}
-    needs: [authorize_start, start, capacity_review, hosts_review, hosts_inspect, net_diag_hosts, obs_apply, ranch_review, ranch_apply, resolve_profile]
+    needs: [authorize_start, start, capacity_review, hosts_review, hosts_inspect, obs_apply, ranch_review, ranch_apply, resolve_profile]
     uses: ./.github/workflows/sandbox-kit-chain-cluster-review.yml
     with:
       environment: ${{ needs.resolve_profile.outputs.environment }}
@@ -535,21 +530,8 @@ jobs:
       review_issued_at: ${{ needs.platform_review.outputs.review_issued_at }}
     secrets: inherit
 
-  net_diag_platform:
-    if: ${{ (!cancelled() && 'none' == 'network' && needs.platform_apply.result == 'success') && needs.resolve_profile.result == 'success' }}
-    needs: [start, capacity_review, hosts_review, platform_review, platform_apply, resolve_profile]
-    uses: ./.github/workflows/sandbox-kit-chain-net-diagnostic.yml
-    with:
-      environment: ${{ needs.resolve_profile.outputs.environment }}
-      chain_id: ${{ needs.start.outputs.chain_id }}
-      checkpoint: platform
-      hosts_attempt: ${{ needs.hosts_review.outputs.attempt }}
-      capacity_attempt: ${{ needs.capacity_review.outputs.attempt }}
-      platform_attempt: ${{ needs.platform_review.outputs.attempt }}
-    secrets: inherit
-
   mosip_review:
-    if: ${{ (!cancelled() && needs.platform_apply.result == 'success' && 'none' != 'network') && needs.resolve_profile.result == 'success' }}
+    if: ${{ (!cancelled() && needs.platform_apply.result == 'success') && needs.resolve_profile.result == 'success' }}
     needs: [start, platform_review, platform_apply, hosts_review, capacity_review, ranch_review, resolve_profile]
     uses: ./.github/workflows/sandbox-kit-chain-cluster-review.yml
     with:
@@ -592,25 +574,9 @@ jobs:
       review_issued_at: ${{ needs.mosip_review.outputs.review_issued_at }}
     secrets: inherit
 
-  net_diag_mosip:
-    # Read-only evidence taken after the first MOSIP apply fails and before the recovery pass. It is not a gate: recovery
-    # and teardown test their own conditions on the apply result, so this job failing or being skipped changes nothing.
-    if: ${{ (!cancelled() && 'none' == 'mosip-failure' && needs.mosip_apply.result == 'failure') && needs.resolve_profile.result == 'success' }}
-    needs: [start, capacity_review, hosts_review, platform_review, mosip_review, mosip_apply, resolve_profile]
-    uses: ./.github/workflows/sandbox-kit-chain-net-diagnostic.yml
-    with:
-      environment: ${{ needs.resolve_profile.outputs.environment }}
-      chain_id: ${{ needs.start.outputs.chain_id }}
-      checkpoint: mosip
-      hosts_attempt: ${{ needs.hosts_review.outputs.attempt }}
-      capacity_attempt: ${{ needs.capacity_review.outputs.attempt }}
-      platform_attempt: ${{ needs.platform_review.outputs.attempt }}
-      mosip_attempt: ${{ needs.mosip_review.outputs.attempt }}
-    secrets: inherit
-
   mosip_review_r1:
     if: ${{ (!cancelled() && needs.mosip_apply.result == 'failure') && needs.resolve_profile.result == 'success' }}
-    needs: [start, platform_review, platform_apply, hosts_review, capacity_review, ranch_review, mosip_plan, mosip_apply, net_diag_mosip, resolve_profile]
+    needs: [start, platform_review, platform_apply, hosts_review, capacity_review, ranch_review, mosip_plan, mosip_apply, resolve_profile]
     uses: ./.github/workflows/sandbox-kit-chain-cluster-review.yml
     with:
       environment: ${{ needs.resolve_profile.outputs.environment }}
@@ -947,22 +913,12 @@ jobs:
       review_issued_at: ${{ needs.resume_review.outputs.review_issued_at }}
       mode: resume
 
-  vpn_journey:
-    if: ${{ (!cancelled() && needs.verify.result == 'success' && (needs.resume_apply.result == 'success' || inputs.operation == 'deploy')) && needs.resolve_profile.result == 'success' }}
-    needs: [start, mosip_final, verify, resume_apply, resolve_profile]
-    uses: ./.github/workflows/sandbox-kit-chain-small-vpn-journey.yml
-    with:
-      environment: ${{ needs.resolve_profile.outputs.environment }}
-      chain_id: ${{ needs.start.outputs.chain_id }}
-      review_sha256: ${{ needs.mosip_final.outputs.review_sha256 }}
-    secrets: inherit
-
   routing_diag:
     # Read-only routing evidence (front NGINX, Gateway, VirtualService, Service, Endpoints, pod-to-service TCP) taken while the
-    # cluster is still up after the verification or the browser journey failed. It is not a gate: teardown, inventory and
+    # cluster is still up after the verification failed. It is not a gate: teardown, inventory and
     # release test their own conditions, so this job failing or being skipped changes nothing.
-    if: ${{ (!cancelled() && (needs.vpn_journey.result == 'failure' || needs.verify.result == 'failure')) && needs.resolve_profile.result == 'success' }}
-    needs: [start, capacity_review, hosts_review, verify, vpn_journey, resolve_profile]
+    if: ${{ (!cancelled() && needs.verify.result == 'failure') && needs.resolve_profile.result == 'success' }}
+    needs: [start, capacity_review, hosts_review, verify, resolve_profile]
     uses: ./.github/workflows/sandbox-kit-chain-net-diagnostic.yml
     with:
       environment: ${{ needs.resolve_profile.outputs.environment }}
@@ -973,16 +929,15 @@ jobs:
     secrets: inherit
 
   keep_deployment:
-    # `deploy` only: success of this job, and nothing else, keeps the environment. It runs after verification; the browser journey and its diagnostic have ended but need not
+    # `deploy` only: success of this job, and nothing else, keeps the environment. It runs after verification; the routing diagnostic has ended but need not
     # have passed. If anything before it fails, or the run is cancelled, it does not succeed and this run's teardown, inventory and release follow exactly as for `start`.
     if: ${{ (!cancelled() && inputs.operation == 'deploy' && needs.verify.result == 'success' && github.run_attempt == '1') && needs.resolve_profile.result == 'success' }}
-    needs: [start, verify, vpn_journey, routing_diag, resolve_profile]
+    needs: [start, verify, routing_diag, resolve_profile]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     env:
       KIT_ENVIRONMENT: ${{ needs.resolve_profile.outputs.environment }}
       KIT_CHAIN_ID: ${{ needs.start.outputs.chain_id }}
-      KIT_JOURNEY: ${{ needs.vpn_journey.result }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -992,20 +947,12 @@ jobs:
       - name: Keep the verified deployment and say how it ends
         run: |
           {
-            if [[ "$KIT_JOURNEY" == success ]]; then
-              echo "## Deployment kept and verified: $KIT_ENVIRONMENT ($KIT_CHAIN_ID)"
-              echo ''
-              echo '- Workload verification and the browser journey passed.'
-            else
-              echo "## Deployment RETAINED, NOT FULLY VERIFIED: $KIT_ENVIRONMENT ($KIT_CHAIN_ID)"
-              echo ''
-              echo "- Workload verification passed. The browser journey did **not** pass (result: **$KIT_JOURNEY**), so do not rely on the sites until it is understood."
-              echo '- Diagnostics in this run: the `vpn_journey` job log and its "Sites and sign-ins" summary, and the `routing_diag` job. The journey record is kept in the protected store.'
-            fi
+            echo "## Deployment kept and verified: $KIT_ENVIRONMENT ($KIT_CHAIN_ID)"
+            echo ''
+            echo '- Workload verification passed.'
             echo '- **Everything is RUNNING and costs money until it is destroyed.** Nothing stops or destroys it automatically.'
             echo '- To check it: orchestrator operation `status`. To remove it permanently: operation `destroy`, with the environment ID typed again as confirmation.'
           } >> "$GITHUB_STEP_SUMMARY"
-          if [[ "$KIT_JOURNEY" != success ]]; then echo "::warning title=Retained, not fully verified::The browser journey did not pass; the environment is still running."; fi
 
   register_app:
     # RDI, or any environment that selected public access: installs the pinned register-id when it is absent, so no follow-up run is needed and a chosen image is never replaced.
@@ -1060,13 +1007,11 @@ jobs:
 
   public_entry_private_probe:
     if: ${{ !cancelled() && needs.public_entry_public_probe.result == 'success' && needs.resolve_profile.result == 'success' }}
-    needs: [start, mosip_final, public_entry_public_probe, resolve_profile]
-    uses: ./.github/workflows/sandbox-kit-chain-small-vpn-journey.yml
+    needs: [start, public_entry_public_probe, resolve_profile]
+    uses: ./.github/workflows/sandbox-kit-chain-private-probe.yml
     with:
       environment: ${{ needs.resolve_profile.outputs.environment }}
       chain_id: ${{ needs.start.outputs.chain_id }}
-      review_sha256: ${{ needs.mosip_final.outputs.review_sha256 }}
-      public_entry_probe: true
     secrets: inherit
 
   public_entry_probe_cleanup:
@@ -1088,7 +1033,7 @@ jobs:
 
   teardown_review:
     if: (always() && needs.capacity_plan.result == 'success' && needs.start.result == 'success' && needs.keep_deployment.result != 'success' && (inputs.operation != 'deploy' || github.run_attempt == '1')) && needs.resolve_profile.result == 'success'
-    needs: [start, capacity_review, capacity_plan, capacity_apply, hosts_review, hosts_deploy, hosts_inspect, net_diag_hosts, obs_review, obs_plan, obs_apply, ranch_review, ranch_plan, ranch_apply, net_diag_platform, net_diag_mosip, routing_diag, platform_review, platform_plan, platform_apply, mosip_review, mosip_plan, mosip_apply, mosip_review_r1, mosip_plan_r1, mosip_apply_r1, mosip_review_r2, mosip_plan_r2, mosip_apply_r2, mosip_review_r3, mosip_plan_r3, mosip_apply_r3, mosip_review_r4, mosip_plan_r4, mosip_apply_r4, mosip_final, verify, pause_review, pause_plan, pause_apply, resume_review, resume_plan, resume_apply, vpn_journey, keep_deployment, resolve_profile]
+    needs: [start, capacity_review, capacity_plan, capacity_apply, hosts_review, hosts_deploy, hosts_inspect, obs_review, obs_plan, obs_apply, ranch_review, ranch_plan, ranch_apply, routing_diag, platform_review, platform_plan, platform_apply, mosip_review, mosip_plan, mosip_apply, mosip_review_r1, mosip_plan_r1, mosip_apply_r1, mosip_review_r2, mosip_plan_r2, mosip_apply_r2, mosip_review_r3, mosip_plan_r3, mosip_apply_r3, mosip_review_r4, mosip_plan_r4, mosip_apply_r4, mosip_final, verify, pause_review, pause_plan, pause_apply, resume_review, resume_plan, resume_apply, keep_deployment, resolve_profile]
     uses: ./.github/workflows/sandbox-kit-chain-teardown-review.yml
     with:
       environment: ${{ needs.resolve_profile.outputs.environment }}
@@ -1120,7 +1065,7 @@ jobs:
 
   inventory:
     if: (always() && needs.start.result == 'success' && needs.keep_deployment.result != 'success' && (inputs.operation != 'deploy' || github.run_attempt == '1')) && needs.resolve_profile.result == 'success'
-    needs: [start, capacity_review, capacity_plan, capacity_apply, hosts_review, hosts_deploy, hosts_inspect, net_diag_hosts, obs_review, obs_plan, obs_apply, ranch_review, ranch_plan, ranch_apply, net_diag_platform, net_diag_mosip, routing_diag, platform_review, platform_plan, platform_apply, mosip_review, mosip_plan, mosip_apply, mosip_review_r1, mosip_plan_r1, mosip_apply_r1, mosip_review_r2, mosip_plan_r2, mosip_apply_r2, mosip_review_r3, mosip_plan_r3, mosip_apply_r3, mosip_review_r4, mosip_plan_r4, mosip_apply_r4, mosip_final, verify, pause_review, pause_plan, pause_apply, resume_review, resume_plan, resume_apply, vpn_journey, teardown_review, teardown_plan, teardown_apply, keep_deployment, resolve_profile]
+    needs: [start, capacity_review, capacity_plan, capacity_apply, hosts_review, hosts_deploy, hosts_inspect, obs_review, obs_plan, obs_apply, ranch_review, ranch_plan, ranch_apply, routing_diag, platform_review, platform_plan, platform_apply, mosip_review, mosip_plan, mosip_apply, mosip_review_r1, mosip_plan_r1, mosip_apply_r1, mosip_review_r2, mosip_plan_r2, mosip_apply_r2, mosip_review_r3, mosip_plan_r3, mosip_apply_r3, mosip_review_r4, mosip_plan_r4, mosip_apply_r4, mosip_final, verify, pause_review, pause_plan, pause_apply, resume_review, resume_plan, resume_apply, teardown_review, teardown_plan, teardown_apply, keep_deployment, resolve_profile]
     uses: ./.github/workflows/sandbox-kit-inventory.yml
     with:
       environment: ${{ needs.resolve_profile.outputs.environment }}
@@ -1149,7 +1094,7 @@ jobs:
     # recorded in its summary. It builds the sanitized chain evidence record from the needs context, the jobs API and the
     # protected store (scripts/operations/chain_evidence.py): the detail goes to the protected store, only a bounded summary here.
     if: (always() && needs.start.result == 'success') && needs.resolve_profile.result == 'success'
-    needs: [start, artifact_prepare, tls_prepare, capacity_review, capacity_plan, capacity_apply, hosts_review, hosts_deploy, hosts_inspect, net_diag_hosts, obs_review, obs_plan, obs_apply, ranch_review, ranch_plan, ranch_apply, net_diag_platform, net_diag_mosip, routing_diag, platform_review, platform_plan, platform_apply, mosip_review, mosip_plan, mosip_apply, mosip_review_r1, mosip_plan_r1, mosip_apply_r1, mosip_review_r2, mosip_plan_r2, mosip_apply_r2, mosip_review_r3, mosip_plan_r3, mosip_apply_r3, mosip_review_r4, mosip_plan_r4, mosip_apply_r4, mosip_final, verify, pause_review, pause_plan, pause_apply, resume_review, resume_plan, resume_apply, vpn_journey, register_app, public_entry_publish, public_entry_public_probe, public_entry_private_probe, public_entry_probe_cleanup, teardown_review, teardown_plan, teardown_apply, inventory, abandon, resolve_profile]
+    needs: [start, artifact_prepare, tls_prepare, capacity_review, capacity_plan, capacity_apply, hosts_review, hosts_deploy, hosts_inspect, obs_review, obs_plan, obs_apply, ranch_review, ranch_plan, ranch_apply, routing_diag, platform_review, platform_plan, platform_apply, mosip_review, mosip_plan, mosip_apply, mosip_review_r1, mosip_plan_r1, mosip_apply_r1, mosip_review_r2, mosip_plan_r2, mosip_apply_r2, mosip_review_r3, mosip_plan_r3, mosip_apply_r3, mosip_review_r4, mosip_plan_r4, mosip_apply_r4, mosip_final, verify, pause_review, pause_plan, pause_apply, resume_review, resume_plan, resume_apply, register_app, public_entry_publish, public_entry_public_probe, public_entry_private_probe, public_entry_probe_cleanup, teardown_review, teardown_plan, teardown_apply, inventory, abandon, resolve_profile]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     continue-on-error: true
@@ -1554,18 +1499,6 @@ jobs:
       bundle_sha256: ${{ needs.op_check.outputs.mosip_bundle_sha256 }}
     secrets: inherit
 
-  # `resume` and `verify` end with the browser journey on the deployment as it is now, so its recorded result never describes an earlier power state.
-  op_journey:
-    if: ${{ (!cancelled() && needs.op_check.result == 'success' && needs.op_verify.result == 'success') && needs.resolve_profile.result == 'success' }}
-    needs: [op_check, op_verify, resolve_profile]
-    uses: ./.github/workflows/sandbox-kit-chain-small-vpn-journey.yml
-    with:
-      environment: ${{ needs.resolve_profile.outputs.environment }}
-      chain_id: ${{ needs.op_check.outputs.chain_id }}
-      review_sha256: ${{ needs.op_check.outputs.mosip_review_sha256 }}
-      operation_authorization_id: ${{ needs.op_check.outputs.authorization_id }}
-    secrets: inherit
-
   op_public_entry_publish:
     if: ${{ always() && !cancelled() && needs.op_check.result == 'success' && (inputs.operation == 'resume' && needs.op_verify.result == 'success') && needs.op_check.outputs.public_entry_enabled == 'true' && needs.resolve_profile.result == 'success' }}
     needs: [op_check, op_verify, resolve_profile]
@@ -1605,14 +1538,11 @@ jobs:
 
   op_public_entry_private_probe:
     if: ${{ always() && !cancelled() && needs.op_public_entry_public_probe.result == 'success' && needs.resolve_profile.result == 'success' }}
-    needs: [op_check, op_journey, op_public_entry_public_probe, resolve_profile]
-    uses: ./.github/workflows/sandbox-kit-chain-small-vpn-journey.yml
+    needs: [op_check, op_public_entry_public_probe, resolve_profile]
+    uses: ./.github/workflows/sandbox-kit-chain-private-probe.yml
     with:
       environment: ${{ needs.resolve_profile.outputs.environment }}
       chain_id: ${{ needs.op_check.outputs.chain_id }}
-      review_sha256: ${{ needs.op_check.outputs.mosip_review_sha256 }}
-      operation_authorization_id: ${{ needs.op_check.outputs.authorization_id }}
-      public_entry_probe: true
     secrets: inherit
 
   op_public_entry_probe_cleanup:

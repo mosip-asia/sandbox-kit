@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The "Sites and sign-ins" summary of a journey run: what a person can open, whether it stays up, and what was verified.
+"""(No workflow runs the browser journey any more; kept for old records.) The "Sites and sign-ins" summary of a journey run: what a person can open, whether it stays up, and what was verified.
 
 It is built only from the journey's own result (`small_vpn_journey.exercise`): the pages that loaded and the sign-ins that
 succeeded. It never reads a credential store, prints no password, header or query string, and reports a sign-in as

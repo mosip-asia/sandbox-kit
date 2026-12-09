@@ -14,7 +14,7 @@ from test_reference_orchestrator_graph import load, needs_of, simulate, ancestor
 
 CACHE_WORKFLOW = KIT / '.github/workflows/sandbox-kit-artifact-cache.yml'
 CAPACITY_AND_AFTER = ('capacity_review', 'capacity_plan', 'capacity_apply', 'hosts_review', 'hosts_deploy', 'hosts_inspect', 'platform_review',
-                      'mosip_review', 'verify', 'vpn_journey')
+                      'mosip_review', 'verify')
 
 
 class PrepareGraph(unittest.TestCase):
@@ -26,7 +26,7 @@ class PrepareGraph(unittest.TestCase):
         cls.jobs = cls.workflow['jobs']
 
     def run_graph(self, reference, fail=()):
-        inputs = {'operation': 'start', 'diagnostic': 'none'}
+        inputs = {'operation': 'start'}
         outputs = {('authorize_start', 'reference'): 'true' if reference else 'false', ('authorize_start', 'esignet_enabled'): 'false'}
         return simulate(self.workflow, inputs, outputs, fail)
 
@@ -65,7 +65,7 @@ class PrepareGraph(unittest.TestCase):
             results, order = self.run_graph(reference, fail=('artifact_prepare',))
             self.assertEqual(results['artifact_prepare'], 'failure')
             for name in ('capacity_review', 'capacity_plan', 'capacity_apply', 'hosts_review', 'hosts_deploy', 'teardown_review',
-                         'teardown_apply', 'platform_review', 'mosip_review', 'verify', 'vpn_journey'):
+                         'teardown_apply', 'platform_review', 'mosip_review', 'verify'):
                 self.assertEqual(results[name], 'skipped', name)
             self.assertEqual((results['inventory'], results['abandon'], results['chain_evidence']), ('success',) * 3)
             self.assertLess(order.index('inventory'), order.index('abandon'))
@@ -88,7 +88,7 @@ class PrepareGraph(unittest.TestCase):
         self.assertEqual(results['start'], 'skipped')
 
     def test_the_prepare_job_does_not_run_for_the_other_operations(self):
-        inputs = {'operation': 'status', 'diagnostic': 'none'}
+        inputs = {'operation': 'status'}
         results, _ = simulate(self.workflow, inputs, {}, ())
         self.assertEqual(results['artifact_prepare'], 'skipped')
 

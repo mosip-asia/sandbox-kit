@@ -43,7 +43,7 @@ When the run finishes, check:
 
 If it fails part way, do not delete anything by hand: run `status`, fix the cause and run `destroy` again.
 
-**Billing does not stop completely.** The shared VPN gateway, NAT gateway, Elastic IP, storage and keys stay so that the next deploy can start straight away. To stop those too, continue with Part 2.
+**Billing does not stop completely.** The shared VPN gateway, NAT gateway, Elastic IP, storage and keys stay so that the next deploy can start straight away. To stop those too, continue with Part 2. They are also not refreshed by a deploy, except the gateway's `SandboxKit-VpnPeers` document, which Deploy and VPN `add`/`replace` keep in step with the Kit (see "What a deploy refreshes" in the setup guide, step 3.2).
 
 ## Part 2: Remove the setup
 

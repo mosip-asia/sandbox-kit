@@ -191,8 +191,7 @@ def bind_operation(dev, chain, ownership_store, authorization, *, chain_id, now,
         platform_bundle = entry['sha256']
     return {'binding_sha256': digest, 'authorization_id': binding['authorization_id'], 'session_expires_at': binding['session_expires_at'],
             'settled': settled, 'settled_reviews': reviews, 'mode': mode, 'mosip_mode': mosip, 'platform_attempt': platform_attempt, 'platform_bundle_sha256': platform_bundle,
-            # The journey records one fixed attempt (`vpn-journey` attempt 1, evidence written once): a continuation can run it only if none was recorded.
-            'journey_available': 'false' if 'vpn-journey' in after['stages'] else 'true', **found}
+            **found}
 
 
 def bind_inspect_operation(dev, chain, ownership_store, authorization, *, chain_id, now, actions, run_id, liveness, read_json, review_retained=None):
@@ -255,10 +254,9 @@ def hold_summary(held, state, size):
 def hold_summary_complete(held, state, size):
     """The run summary of a COMPLETE hold (selection profile): what applied, that it is still RUNNING, and how to finish. Nothing can be continued."""
     done = ', '.join('%s (attempt %d, %s)' % (stage, len(state['stages'][stage]), state['stages'][stage][-1][-1]) for stage in dc.COMPLETE_STAGES)
-    journey = state['stages'].get('vpn-journey')
     return '\n'.join([
         '### Selection-profile hold: %s' % held['chain_id'],
-        '- Applied and retained: %s. Browser journey: %s.' % (done, ('attempt %d, %s' % (len(journey), journey[-1][-1])) if journey else 'not run'),
+        '- Applied and retained: %s.' % done,
         '- Generation `%s`, setup commit `%s`, size `%s`. Ownership is held by this chain.' % (held['deployment_generation'], held['setup_revision'], size),
         '- **Everything is still RUNNING and costing money** until it is finished. There is nothing to continue: this hold is final.',
         '- Hold: %d day(s). Finish no later than `%s`. That is a MANUAL deadline: nothing stops the environment or its cost when it passes.' % (held.get('hold_days', 2), held['session_expires_at']),
@@ -425,7 +423,7 @@ def main(argv=None):
                            rancher_attempt=result['attempts']['rancher'], bundle_sha256=result['bundle_sha256'], platform_class=result['mode']['class'],
                            review_flag=result['mode']['review_flag'] or '', mosip_review_flag=result['mosip_mode']['review_flag'] or '', apply_action=result['mode']['apply_action'] or '',
                            session_expires_at=result['session_expires_at'], platform_attempt=result['platform_attempt'],
-                           platform_bundle_sha256=result['platform_bundle_sha256'], journey_available=result['journey_available'])
+                           platform_bundle_sha256=result['platform_bundle_sha256'])
             print(json.dumps(result, sort_keys=True))
     except (DevPathError, dc.ContinuationRefused) as refusal:
         parser.error('Development path refused: ' + refusal.code)

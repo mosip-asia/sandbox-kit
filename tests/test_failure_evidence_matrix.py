@@ -56,7 +56,6 @@ MATRIX = (
     ('verification', ('verify', 'resume_verify'), 'sandbox-kit-chain-cluster-verify.yml', r'Print masked verification failure tail', r'Print masked verification failure tail', 'both'),
     ('pause and resume apply', ('pause_apply', 'resume_apply'), 'sandbox-kit-chain-capacity-apply.yml', r'Print masked failure tail and retain', r'Print masked failure tail and retain', 'both'),
     ('teardown apply', ('teardown_apply', 'end_teardown_apply'), 'sandbox-kit-chain-capacity-apply.yml', r'Print masked failure tail and retain', r'Print masked failure tail and retain', 'both'),
-    ('journeys (admin page, pre-registration page, Keycloak admin sign-in)', ('vpn_journey',), 'sandbox-kit-chain-small-vpn-journey.yml', r'Sites and sign-ins summary', None, 'both'),
 )
 
 
@@ -92,13 +91,13 @@ class CleanupIsNeverBlocked(unittest.TestCase):
     OUTPUTS = {'authorize_start': {'reference': 'true', 'esignet_enabled': 'false'}}
 
     def test_for_every_stage_job_that_fails_after_capacity_the_teardown_inventory_and_release_still_run(self):
-        stage_jobs = [j for j in ORCHESTRATOR['jobs'] if re.match(r'(hosts_|obs_|ranch_|platform_|mosip_|verify|pause_|resume_|vpn_journey|routing_diag|net_diag|esignet_)', j)]
-        base = graph.simulate(ORCHESTRATOR, {'operation': 'start', 'diagnostic': 'none', 'hold_before_platform': False}, self.OUTPUTS)
+        stage_jobs = [j for j in ORCHESTRATOR['jobs'] if re.match(r'(hosts_|obs_|ranch_|platform_|mosip_|verify|pause_|resume_|routing_diag|esignet_)', j)]
+        base = graph.simulate(ORCHESTRATOR, {'operation': 'start', 'hold_before_platform': False}, self.OUTPUTS)
         self.assertEqual(base['abandon'], 'success')
         for job in stage_jobs:
             if base.get(job) != 'success':
                 continue
-            result = graph.simulate(ORCHESTRATOR, {'operation': 'start', 'diagnostic': 'none', 'hold_before_platform': False}, self.OUTPUTS, {job: 'failure'})
+            result = graph.simulate(ORCHESTRATOR, {'operation': 'start', 'hold_before_platform': False}, self.OUTPUTS, {job: 'failure'})
             with self.subTest(failing=job):
                 self.assertEqual((result['teardown_review'], result['teardown_plan'], result['teardown_apply'], result['inventory'], result['abandon']), ('success',) * 5)
 

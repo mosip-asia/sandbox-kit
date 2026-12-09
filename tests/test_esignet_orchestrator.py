@@ -39,12 +39,7 @@ class EsignetOrchestratorTests(unittest.TestCase):
         for job in (pause, teardown, inventory):
             for group in ('esignet_core', 'esignet_bootstrap', 'esignet_services', 'esignet_final'):
                 self.assertNotIn(group, job)
-        vpn = re.search(r'(?ms)^  vpn_journey:\n(.*?)(?=^  [a-z_]+:|\Z)', text).group(1)
-        self.assertIn('resume_apply', vpn)
-        for group in ('esignet_core', 'esignet_bootstrap', 'esignet_services', 'esignet_final'):
-            self.assertNotIn(group, vpn)
-        self.assertIn('vpn_journey', teardown)
-        self.assertIn('vpn_journey', inventory)
+        self.assertNotIn('vpn_journey', text)
 
     def test_optional_esignet_failure_cannot_skip_pause_resume_or_teardown(self):
         text = (KIT / '.github/workflows/sandbox-kit-orchestrator.yml').read_text()
@@ -56,9 +51,6 @@ class EsignetOrchestratorTests(unittest.TestCase):
         inventory = re.search(r'(?ms)^  inventory:\n(.*?)(?=^  [a-z_]+:|\Z)', text).group(1)
         self.assertIn('always()', teardown)
         self.assertIn('always()', inventory)
-        journey = (KIT / '.github/workflows/sandbox-kit-chain-small-vpn-journey.yml').read_text()
-        self.assertIn("--stage vpn-journey --action journey", journey)
-        self.assertIn('small_vpn_journey.py', journey)
 
 
 if __name__ == '__main__':

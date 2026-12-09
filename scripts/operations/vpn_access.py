@@ -21,6 +21,7 @@ sys.path.insert(0, str(KIT / 'scripts/implementation'))
 
 import kit_environments as ke
 import kit_machines
+import vpn_document
 import vpn_gateway_peers as gateway
 
 DOCUMENT = 'SandboxKit-VpnPeers'
@@ -49,6 +50,7 @@ MESSAGES = {
     'revoked_but_not_yet_applied': 'The removal is recorded; the gateway could not apply it at once and repeats it within a minute. List the peers.',
     'registry_unreadable': 'The gateway\'s peer registry is unreadable; it was left unchanged.',
     'gateway_error': 'The gateway could not complete the request.',
+    'shared_base_stale': vpn_document.stale_message(),
 }
 
 
@@ -109,13 +111,25 @@ def gateway_host(config, aws):
     return rows[0]['InstanceId'], rows[0]['PublicIpAddress']
 
 
-def ask_gateway(instance, request, aws, *, sleep=time.sleep):
-    """Send one request through the SSM document and return the gateway's one-line JSON answer."""
+def document_pin(version, digest):
+    """`{'version', 'hash'}` from the reconcile job, or None when it is missing or malformed (a request that changes a peer then refuses)."""
+    version, digest = str(version or ''), str(digest or '')
+    if version.isdigit() and len(digest) == 64 and all(c in '0123456789abcdef' for c in digest):
+        return {'version': version, 'hash': digest}
+    return None
+
+
+def ask_gateway(instance, request, aws, *, sleep=time.sleep, document=None):
+    """Send one request through the SSM document and return the gateway's one-line JSON answer.
+    With `document` the command names that exact version and hash, so AWS refuses to run any other content."""
     encoded = base64.b64encode(json.dumps(request, sort_keys=True, separators=(',', ':')).encode()).decode()
+    pin = ['--document-version', document['version'], '--document-hash', document['hash'], '--document-hash-type', 'Sha256'] if document else []
     try:
-        command = aws('ssm', 'send-command', '--document-name', DOCUMENT, '--instance-ids', instance, '--parameters', json.dumps({'Request': [encoded]}),
+        command = aws('ssm', 'send-command', '--document-name', DOCUMENT, *pin, '--instance-ids', instance, '--parameters', json.dumps({'Request': [encoded]}),
                       '--comment', 'Sandbox Kit VPN %s %s' % (request['action'], request['environment']))['Command']['CommandId']
-    except Exception:
+    except Exception as error:
+        if document and any(word in str(getattr(error, 'detail', '')).lower() for word in ('hash', 'document version', 'invaliddocumentversion')):
+            raise AccessRefused('shared_base_stale') from None                      # the verified version is no longer the one AWS holds
         raise AccessRefused('gateway_unreachable') from None
     for _ in range(WAIT_SECONDS // POLL_SECONDS):
         sleep(POLL_SECONDS)
@@ -181,8 +195,9 @@ def summary(answer, environment, config, endpoint=None):
     return '\n'.join(lines) + '\n'
 
 
-def run(operation, environment, *, person='', device='', public_key='', hours='', requested_by='', config=None, aws=None, actions=None, sleep=time.sleep):
-    """(answer, gateway public address). Every refusal happens before anything is sent to the gateway unless the gateway itself refuses."""
+def run(operation, environment, *, person='', device='', public_key='', hours='', requested_by='', config=None, aws=None, actions=None, sleep=time.sleep, document=None):
+    """(answer, gateway public address). Every refusal happens before anything is sent to the gateway unless the gateway itself refuses.
+    `document` is the verified version and hash of SandboxKit-VpnPeers: a request that registers or replaces a peer is refused without it."""
     config = config or ke.load()
     if (environment not in config.get('environments', {}) or ke.check(config, only_environment=environment) or
             (actions is not None and (actions.get('repository') != config['github']['repository'] or
@@ -205,10 +220,14 @@ def run(operation, environment, *, person='', device='', public_key='', hours=''
             raise AccessRefused('invalid_hours')
         request.update(public_key=public_key.strip(), hours=int(hours), vpn_cidr=config['network']['vpn_cidr'], ports=list(gateway.PORTS), requested_by=requested_by)
     aws = aws or aws_cli(config['aws']['region'])
+    pin = None
     if operation in ('add', 'replace'):
+        pin = document_pin((document or {}).get('version'), (document or {}).get('hash'))
+        if pin is None:
+            raise AccessRefused('shared_base_stale')                              # the document was not reconciled and verified for this request
         request['destinations'] = destinations(environment, config, aws)
     instance, endpoint = gateway_host(config, aws)
-    answer = ask_gateway(instance, request, aws, sleep=sleep)
+    answer = ask_gateway(instance, request, aws, sleep=sleep, document=pin)
     selection = config['environments'][environment].get('public_access', {}).get('applications', [])
     if operation in ('add', 'replace') and set(selection) == ke.PUBLIC_APPLICATIONS:
         names = web_host_names(environment, config)
@@ -233,7 +252,8 @@ def main(argv=None):
         config = ke.load()
         answer, endpoint = run(args.operation, args.environment, person=env.get('KIT_PERSON', ''), device=env.get('KIT_DEVICE', ''),
                                public_key=env.get('KIT_PUBLIC_KEY', ''), hours=env.get('KIT_HOURS', ''), requested_by=env.get('GITHUB_ACTOR', ''), config=config,
-                               actions={'repository': env.get('GITHUB_REPOSITORY'), 'ref': env.get('GITHUB_REF')})
+                               actions={'repository': env.get('GITHUB_REPOSITORY'), 'ref': env.get('GITHUB_REF')},
+                               document={'version': env.get('KIT_DOCUMENT_VERSION', ''), 'hash': env.get('KIT_DOCUMENT_HASH', '')})
         text = summary(answer, args.environment, config, endpoint)
     except Exception as failure:
         code = getattr(failure, 'code', 'gateway_error')

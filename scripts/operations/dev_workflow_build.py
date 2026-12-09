@@ -2,8 +2,8 @@
 """Build the opt-in RDI development workflows FROM the normal orchestrator, so they cannot silently diverge from it.
 
   sandbox-kit-orchestrator-dev-0-to-n.yml      setup: the orchestrator's own jobs up to the fixed checkpoint (after the Rancher apply), then a hold
-  sandbox-kit-orchestrator-dev-n1-to-end.yml   continuation: the orchestrator's own platform, MOSIP (with its recovery passes), verification, pause, resume and
-                                                journey jobs, on the held chain, at a new commit, under a fresh bound authorization
+  sandbox-kit-orchestrator-dev-n1-to-end.yml   continuation: the orchestrator's own platform, MOSIP (with its recovery passes), verification, pause and resume
+                                                jobs, on the held chain, at a new commit, under a fresh bound authorization
   sandbox-kit-orchestrator-dev-finish.yml      finish: the orchestrator's own teardown, inventory and release jobs on the held chain
   sandbox-kit-orchestrator-dev-cleanup.yml     cleanup after the setup authorization expired: the same teardown, inventory and release jobs, under a fresh authorization
                                                 bound to the held chain for the teardown only
@@ -34,7 +34,7 @@ CLEANUP_JOBS = ['teardown_review', 'teardown_plan', 'teardown_apply', 'inventory
 MOSIP_PASSES = [''] + ['_r%d' % i for i in range(1, 5)]
 CONTINUE_JOBS = (['platform_review', 'platform_plan', 'platform_apply'] +
                  ['mosip_%s%s' % (kind, suffix) for suffix in MOSIP_PASSES for kind in ('review', 'plan', 'apply')] +
-                 ['mosip_final', 'verify', 'pause_review', 'pause_plan', 'pause_apply', 'resume_review', 'resume_plan', 'resume_apply', 'vpn_journey', 'routing_diag'])
+                 ['mosip_final', 'verify', 'pause_review', 'pause_plan', 'pause_apply', 'resume_review', 'resume_plan', 'resume_apply', 'routing_diag'])
 SETUP = 'sandbox-kit-orchestrator-dev-0-to-n.yml'
 CONTINUE = 'sandbox-kit-orchestrator-dev-n1-to-end.yml'
 FINISH = 'sandbox-kit-orchestrator-dev-finish.yml'
@@ -200,13 +200,11 @@ def continue_workflow(orchestrator_text=None):
         names = []
         for n in needs_of(block):
             mapped = n if n in CONTINUE_JOBS else 'authorize'
-            if n in ('net_diag_platform', 'net_diag_mosip'):
-                continue
             if mapped not in names:
                 names.append(mapped)
         block = set_needs(block, names)
         block = block.replace("needs.start.result == 'success'", "needs.authorize.result == 'success'").replace(" && inputs.diagnostic != 'network'", '')
-        if (name.startswith(('platform_', 'mosip_', 'verify', 'pause_', 'resume_', 'vpn_')) or name == 'routing_diag') and 'uses:' in block:   # the read-only diagnostic has a chain gate too
+        if (name.startswith(('platform_', 'mosip_', 'verify', 'pause_', 'resume_')) or name == 'routing_diag') and 'uses:' in block:   # the read-only diagnostic has a chain gate too
             block = re.sub(r'(?m)^(      chain_id: .*\n)', lambda m: m.group(1) + '      continuation_authorization_id: ${{ needs.authorize.outputs.authorization_id }}\n', block, count=1)
         if name == 'platform_review':
             block = set_if(block, "!cancelled() && needs.authorize.result == 'success' && inputs.start_at == 'platform'")
@@ -221,8 +219,6 @@ def continue_workflow(orchestrator_text=None):
             block = add_to_if(block, "inputs.run_through != 'platform' && inputs.run_through != 'mosip'")
         elif name == 'pause_review':
             block = add_to_if(block, "inputs.run_through == 'full'")
-        elif name == 'vpn_journey':
-            block = add_to_if(block, "needs.authorize.outputs.journey_available == 'true'")
         check_references(name, block, kept - {name})
         blocks.append(block)
     blocks.append(RETAINED_JOB)
@@ -283,7 +279,7 @@ def cleanup_workflow(orchestrator_text=None):
     return CLEANUP_HEADER + '\n'.join(blocks)
 
 
-# The Selection-profile hold: the orchestrator's OWN jobs, all of them through the journey (obs and ranch skip themselves for a selection profile, exactly as in the normal chain),
+# The Selection-profile hold: the orchestrator's OWN jobs, all of them through the resume (obs and ranch skip themselves for a selection profile, exactly as in the normal chain),
 # then a COMPLETE hold instead of the teardown. The status, cancel, lock-drill and resume operations, the eSignet jobs (a hackathon-small hold does not enable eSignet) and the chain
 # evidence job are not part of it.
 HACKATHON_DROP = ('status', 'cancel', 'resume_checkpoint', 'resume_verify', 'chain_evidence', 'tls_prepare')
@@ -441,7 +437,6 @@ AUTHORIZE_JOB = '''  authorize:
       bundle_sha256: ${{ steps.bind.outputs.bundle_sha256 }}
       platform_attempt: ${{ steps.bind.outputs.platform_attempt }}
       platform_bundle_sha256: ${{ steps.bind.outputs.platform_bundle_sha256 }}
-      journey_available: ${{ steps.bind.outputs.journey_available }}
       review_flag: ${{ steps.bind.outputs.review_flag }}
       apply_action: ${{ steps.bind.outputs.apply_action }}
       mosip_review_flag: ${{ steps.bind.outputs.mosip_review_flag }}
@@ -465,7 +460,7 @@ AUTHORIZE_JOB = '''  authorize:
 RETAINED_JOB = '''  retained:
     # Never tears anything down. States what is still running and how to end it, whatever happened above.
     if: always()
-    needs: [authorize, platform_apply, mosip_final, verify, resume_apply, vpn_journey]
+    needs: [authorize, platform_apply, mosip_final, verify, resume_apply]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -478,7 +473,7 @@ RETAINED_JOB = '''  retained:
         run: |
           {
             echo "### Development continuation: ${{ inputs.chain_id }}"
-            echo "- authorize and bind: ${{ needs.authorize.result }}; platform apply: ${{ needs.platform_apply.result }}; MOSIP: ${{ needs.mosip_final.result }}; verification: ${{ needs.verify.result }}; resume: ${{ needs.resume_apply.result }}; journey: ${{ needs.vpn_journey.result }}"
+            echo "- authorize and bind: ${{ needs.authorize.result }}; platform apply: ${{ needs.platform_apply.result }}; MOSIP: ${{ needs.mosip_final.result }}; verification: ${{ needs.verify.result }}; resume: ${{ needs.resume_apply.result }}"
             echo "- The environment is STILL RUNNING. Nothing in this workflow tears it down."
             echo "- Manual deadline: continuations are refused after ${{ needs.authorize.outputs.session_expires_at || 'the session end recorded at the hold' }}; nothing stops the cost automatically."
             echo "- Continue again at a new commit, or dispatch **Sandbox Kit orchestrator DEV finish** with chain_id \\`${{ inputs.chain_id }}\\`."
@@ -491,7 +486,7 @@ run-name: Dev continue | ${{ inputs.environment }} | ${{ inputs.chain_id }} | ${
 
 # GENERATED by scripts/operations/dev_workflow_build.py from sandbox-kit-orchestrator.yml; do not edit by hand. OPT-IN development path, never part of the acceptance run.
 # Continues the chain held by sandbox-kit-orchestrator-dev-0-to-n.yml at the FIXED checkpoint, at THIS commit, with a fresh authorization bound to the held chain, and
-# the orchestrator's own review, plan, apply, recovery, verification, pause, resume and journey jobs. It never builds capacity, hosts, Observation or Rancher, never takes
+# the orchestrator's own review, plan, apply, recovery, verification, pause and resume jobs. It never builds capacity, hosts, Observation or Rancher, never takes
 # ownership, and never tears down: finish with sandbox-kit-orchestrator-dev-finish.yml.
 
 'on':
@@ -514,7 +509,7 @@ run-name: Dev continue | ${{ inputs.environment }} | ${{ inputs.chain_id }} | ${
           - platform
           - mosip
       run_through:
-        description: How far to go. platform stops after the platform apply; mosip after MOSIP; verify after the workload verification; full also runs pause, resume and the journey
+        description: How far to go. platform stops after the platform apply; mosip after MOSIP; verify after the workload verification; full also runs pause and resume
         required: true
         type: choice
         default: full
@@ -865,7 +860,7 @@ run-name: Dev cleanup | ${{ inputs.environment }} | ${{ inputs.chain_id }}
 
 # GENERATED by scripts/operations/dev_workflow_build.py from sandbox-kit-orchestrator.yml; do not edit by hand. OPT-IN development path, never part of the acceptance run.
 # For a held chain whose 72 hour (or longer, see hold_days) setup authorization has EXPIRED, so the finish workflow is refused. It makes this run's own fresh authorization,
-# binds it to the held chain for the TELDOWN ONLY (never a deploy, platform, MOSIP, pause, resume or journey), and then runs the orchestrator's own reviewed teardown, the
+# binds it to the held chain for the TELDOWN ONLY (never a deploy, platform, MOSIP, pause or resume), and then runs the orchestrator's own reviewed teardown, the
 # independent inventory and the ownership release. Same actor, the current head of the registered branch, nothing else live. Nothing here is automatic: someone must
 # dispatch it, and it cannot be used while the setup authorization is still valid (use the finish workflow then).
 
@@ -1006,11 +1001,10 @@ REFUSE_REFERENCE = '''      - name: Refuse the Selection-profile hold for the re
 '''
 
 HACKATHON_HOLD_JOB = '''  hackathon_hold:
-    # The whole deployment applied: capacity, hosts, platform, MOSIP, verification, pause and resume. The browser journey is NOT a condition (a journey that fails is still
-    # something to look at while the environment is up; its result is in the summary and the retained record). Success suspends this run's teardown, inventory and release;
+    # The whole deployment applied: capacity, hosts, platform, MOSIP, verification, pause and resume. Success suspends this run's teardown, inventory and release;
     # if the hold does not run or fails, the normal automatic teardown proceeds.
     if: ${{ !cancelled() && needs.verify.result == 'success' && needs.resume_apply.result == 'success' }}
-    needs: [authorize_start, start, verify, resume_apply, vpn_journey, routing_diag]
+    needs: [authorize_start, start, verify, resume_apply, routing_diag]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
@@ -1023,7 +1017,7 @@ HACKATHON_HOLD_JOB = '''  hackathon_hold:
     steps:
 ''' + (IDENTITY_STEPS % 'hackathon-hold') + '''      - name: Record the complete hold
         run: python3 scripts/operations/dev_path.py hold-complete --environment "$KIT_ENVIRONMENT" --chain-id "$KIT_CHAIN_ID"
-      - name: State what is running, the journey result, the manual deadline and how to finish
+      - name: State what is running, the manual deadline and how to finish
         run: python3 scripts/operations/dev_path.py hold-summary --environment "$KIT_ENVIRONMENT" --chain-id "$KIT_CHAIN_ID" >> "$GITHUB_STEP_SUMMARY"
 '''
 
@@ -1031,7 +1025,7 @@ HACKATHON_HEADER = '''name: Sandbox Kit orchestrator Selection-profile hold (dep
 run-name: Selection-profile hold | ${{ inputs.environment }}
 
 # GENERATED by scripts/operations/dev_workflow_build.py from sandbox-kit-orchestrator.yml; do not edit by hand. OPT-IN, never part of the acceptance run.
-# It runs the orchestrator's own jobs for a selection (selection profile) profile through verification, pause, resume and the browser journey, then records a COMPLETE hold and leaves
+# It runs the orchestrator's own jobs for a selection (selection profile) profile through verification, pause and resume, then records a COMPLETE hold and leaves
 # everything RUNNING (cost accruing). End with sandbox-kit-orchestrator-dev-finish.yml (or the DEV cleanup workflow after the setup authorization expires). If anything fails
 # before the hold is recorded, the normal automatic teardown, inventory and release run exactly as in the normal orchestrator.
 
