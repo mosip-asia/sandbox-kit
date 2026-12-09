@@ -65,6 +65,45 @@ class OnlyTheDocument(unittest.TestCase):
                 sbw.build_review(self.plan(base_tests.change(DOCUMENT_ADDRESS, actions)), IDENT, only={TARGET})
             self.assertEqual(str(caught.exception), 'destructive_change:' + TARGET)
 
+    def test_allow_names_the_one_action_a_strict_run_may_take_and_a_delete_needs_the_resource_named(self):
+        created = base_tests.change(DOCUMENT_ADDRESS, ['create'], after={'name': vpn_document.NAME})
+        deleted = base_tests.change(DOCUMENT_ADDRESS, ['delete'], before={'name': vpn_document.NAME})
+        update = base_tests.change(DOCUMENT_ADDRESS, ['update'], before={'content': 'old'}, after={'content': 'new'})
+        self.assertEqual(len(sbw.build_review(self.plan(created), IDENT, only={TARGET}, strict=True, allow=['create'])['document']['changes']), 1)
+        self.assertEqual(len(sbw.build_review(self.plan(deleted), IDENT, only={TARGET}, strict=True, allow=['delete'])['document']['changes']), 1)
+        for plan, allow, reason in ((created, ['delete'], 'action_not_allowed:'), (deleted, ['create'], 'destructive_change:'), (update, ['create'], 'action_not_allowed:'), (update, ['delete'], 'action_not_allowed:')):
+            with self.assertRaises(sbw.Refused) as caught:
+                sbw.build_review(self.plan(plan), IDENT, only={TARGET}, strict=True, allow=allow)
+            self.assertEqual(str(caught.exception), reason + TARGET)
+
+    def test_a_delete_is_never_accepted_without_strict_without_the_allowlist_or_for_another_resource(self):
+        deleted = base_tests.change(DOCUMENT_ADDRESS, ['delete'], before={'name': vpn_document.NAME})
+        for kwargs in (dict(strict=True, allow=['delete']), dict(only={TARGET}, allow=['delete']), dict(only={TARGET}, strict=True, allow=['replace'])):
+            with self.assertRaises(sbw.Refused):
+                sbw.build_review(self.plan(deleted), IDENT, **kwargs)
+        other = base_tests.change('module.access.aws_instance.wireguard', ['delete'], before={'id': 'i-1'})
+        for allow in (['delete'], ['update', 'delete']):
+            with self.assertRaises(sbw.Refused) as caught:
+                sbw.build_review(self.plan(deleted, other), IDENT, only={TARGET}, strict=True, allow=allow)
+            self.assertEqual(str(caught.exception), 'destructive_change:module.access.aws_instance.wireguard')     # a delete of anything else is refused before the allowlist is even consulted
+        for actions in (['delete', 'create'], ['create', 'delete']):                    # a replacement is not a delete
+            with self.assertRaises(sbw.Refused):
+                sbw.build_review(self.plan(base_tests.change(DOCUMENT_ADDRESS, actions)), IDENT, only={TARGET}, strict=True, allow=['delete', 'create'])
+
+    def test_create_also_needs_the_resource_named_and_strict(self):
+        created = base_tests.change(DOCUMENT_ADDRESS, ['create'], after={'name': vpn_document.NAME})
+        for kwargs in (dict(strict=True, allow=['create']), dict(only={TARGET}, allow=['create'])):
+            with self.assertRaises(sbw.Refused) as caught:
+                sbw.build_review(self.plan(created), IDENT, **kwargs)
+            self.assertEqual(str(caught.exception), 'allow_not_permitted')
+
+    def test_the_apply_gate_honours_allow_and_the_digest(self):
+        deleted = base_tests.change(DOCUMENT_ADDRESS, ['delete'], before={'name': vpn_document.NAME})
+        digest = sbw.build_review(self.plan(deleted), IDENT, only={TARGET}, strict=True, allow=['delete'])['sha256']
+        self.assertEqual(sbw.gate_apply(self.plan(deleted), digest, IDENT, only={TARGET}, strict=True, allow=['delete'])['sha256'], digest)
+        with self.assertRaises(sbw.Refused):
+            sbw.gate_apply(self.plan(deleted), digest, IDENT, only={TARGET}, strict=True)
+
     def test_a_plan_that_changes_nothing_is_an_empty_review_and_a_missing_document_may_be_created(self):
         self.assertEqual(sbw.build_review(self.plan(), IDENT, only={TARGET})['document']['changes'], [])
         created = base_tests.change(DOCUMENT_ADDRESS, ['create'], after={'name': vpn_document.NAME})
@@ -215,7 +254,8 @@ class Callers(unittest.TestCase):
         names = re.findall(r'(?m)^  ([a-z_0-9]+):$', self.orchestrator)
         sections = {name: self.orchestrator.split('\n  %s:\n' % name, 1)[1].split('\n  ' + (names[i + 1] if i + 1 < len(names) else '\0') + ':\n', 1)[0]
                     for i, name in enumerate(names) if ('\n  %s:\n' % name) in self.orchestrator}
-        self.assertEqual(sorted(name for name, body in sections.items() if 'shared_document' in body), ['start'])
+        # the start chain waits for it, and so does the gateway start (both take the shared guard, so one runs after the other)
+        self.assertEqual(sorted(name for name, body in sections.items() if 'shared_document' in body), ['shared_gateway_start', 'start'])
 
 
 class RunningEnvironmentWithAStaleDocument(vpn_tests.Case):
@@ -285,6 +325,39 @@ class BootstrapPolicy(unittest.TestCase):
         self.assertFalse(actions & {'ssm:DeleteDocument', 'ssm:SendCommand', 'ssm:ModifyDocumentPermission', 'ssm:StartSession'})
         env = review_bootstrap.vpn_access_statements('R', 'A', 'base')
         self.assertEqual([s['Action'] for s in env], ['ssm:SendCommand', 'ssm:SendCommand', 'ssm:GetCommandInvocation'])
+
+
+class GatewayPolicy(unittest.TestCase):
+    terraform = (KIT / 'terraform/bootstrap/shared-gateway-policy.tf').read_text()
+
+    def tf_actions(self):
+        return [re.findall(r'"((?:ec2|ssm):[A-Za-z]+)"', actions) for actions in re.findall(r'Action\s*=\s*\[([^\]]+)\]', self.terraform)]
+
+    def test_terraform_and_the_reviewer_agree_on_the_statements(self):
+        statements = review_bootstrap.shared_gateway_statements('R', 'A', 'base')
+        self.assertEqual(self.tf_actions(), [s['Action'] for s in statements])
+        self.assertIn('instance/*', self.terraform)
+        self.assertIn('ec2:ResourceTag/KitSharedBase', self.terraform)
+        self.assertNotIn('local.shared_document_arn', self.terraform)                       # no document right here: the document policy owns those
+        self.assertIn('aws_iam_role.actions["shared-${var.shared_base_id}"]', self.terraform)
+
+    def test_only_the_exact_statements_are_accepted(self):
+        good = {'Statement': review_bootstrap.shared_gateway_statements('R', 'A', 'base')}
+        self.assertEqual(review_bootstrap.shared_gateway_policy_problems(good, 'R', 'A', 'base'), [])
+        for mutate in (lambda s: s[1]['Action'].append('ec2:TerminateInstances'), lambda s: s[1]['Condition']['StringEquals'].pop('ec2:ResourceTag/KitRole'),
+                       lambda s: s[1]['Condition']['StringEquals'].update({'ec2:ResourceTag/KitSharedBase': 'other'}),
+                       lambda s: s[0]['Action'].append('ssm:DeleteDocument'), lambda s: s[0]['Action'].append('ec2:DeleteNatGateway'),
+                       lambda s: s.append({'Sid': 'X', 'Effect': 'Allow', 'Action': 'ec2:ReleaseAddress', 'Resource': '*'}), lambda s: s[1].update(Resource='*'),
+                       lambda s: s[1].pop('Condition')):
+            statements = json.loads(json.dumps(good['Statement']))
+            mutate(statements)
+            self.assertTrue(review_bootstrap.shared_gateway_policy_problems({'Statement': statements}, 'R', 'A', 'base'))
+
+    def test_the_gateway_cannot_be_terminated_and_no_network_nat_route_address_or_iam_right_is_granted(self):
+        actions = {a for group in self.tf_actions() for a in group}
+        self.assertFalse(actions & {'ec2:TerminateInstances', 'ec2:RunInstances', 'ec2:DeleteVpc', 'ec2:DeleteNatGateway', 'ec2:ReleaseAddress', 'ec2:DeleteRoute',
+                                    'ec2:AllocateAddress', 'ec2:AssociateAddress', 'ec2:ModifyInstanceAttribute', 'ssm:SendCommand', 'ssm:CreateDocument', 'ssm:DeleteDocument'})
+        self.assertFalse([a for a in actions if a.startswith('iam:') or a.endswith('*')])
 
 
 if __name__ == '__main__':

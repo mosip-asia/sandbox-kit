@@ -202,9 +202,17 @@ jobs:
             --identity-before "$RUNNER_TEMP/shared-identity-before.json" --identity-after "$RUNNER_TEMP/shared-identity-after.json" \
             --review-out "$RUNNER_TEMP/shared-review-apply.json" > /dev/null
           # The branch head is read again inside the guard, immediately before the change: a run that waited while the branch moved on must not put its older document back.
-          python3 scripts/operations/with_guard.py --oidc-role-arn "$ROLE" --account "$ACCOUNT" --region "$REGION" --bucket "$BUCKET" --scope shared --identity "$BASE" -- \
-            python3 scripts/operations/branch_head.py -- python3 scripts/operations/shared_base_workflow.py guarded-apply --bucket "$BUCKET" --key "shared/$BASE/base/terraform.tfstate" --account "$ACCOUNT" \
-              --chdir terraform/layers/shared-base --identity "$RUNNER_TEMP/shared-identity-before.json" --planfile "$RUNNER_TEMP/shared.tfplan"
+          # Exit 75 means another shared-base run (a gateway start or stop, a peer registration) holds the shared guard: wait and try again for up to about ten minutes. The re-read of the state inside the apply still refuses a plan that went stale while waiting.
+          for attempt in $(seq 1 20); do
+            code=0
+            python3 scripts/operations/with_guard.py --oidc-role-arn "$ROLE" --account "$ACCOUNT" --region "$REGION" --bucket "$BUCKET" --scope shared --identity "$BASE" -- \
+              python3 scripts/operations/branch_head.py -- python3 scripts/operations/shared_base_workflow.py guarded-apply --bucket "$BUCKET" --key "shared/$BASE/base/terraform.tfstate" --account "$ACCOUNT" \
+                --chdir terraform/layers/shared-base --identity "$RUNNER_TEMP/shared-identity-before.json" --planfile "$RUNNER_TEMP/shared.tfplan" || code=$?
+            if [ "$code" -ne 75 ]; then break; fi
+            if [ "$attempt" -lt 20 ]; then sleep 30; fi
+          done
+          if [ "$code" -eq 75 ]; then echo "::error title=shared_guard_busy::The shared guard stayed held for ten minutes: another shared-base run is still working, or a lost run left it behind. Nothing was changed; run the deploy again."; fi
+          exit "$code"
       - name: Verify the live default version, and make a matching version the default
         id: document
         shell: bash
@@ -218,8 +226,15 @@ jobs:
         run: |
           set -euo pipefail
           # Promoting a version changes what the gateway runs, so it happens under the same shared guard as the apply, after the same branch-head check.
-          python3 scripts/operations/with_guard.py --oidc-role-arn "$ROLE" --account "$ACCOUNT" --region "$REGION" --bucket "$BUCKET" --scope shared --identity "$BASE" -- \
-            python3 scripts/operations/branch_head.py -- python3 scripts/operations/vpn_document.py ensure --region "$REGION"
+          for attempt in $(seq 1 20); do
+            code=0
+            python3 scripts/operations/with_guard.py --oidc-role-arn "$ROLE" --account "$ACCOUNT" --region "$REGION" --bucket "$BUCKET" --scope shared --identity "$BASE" -- \
+              python3 scripts/operations/branch_head.py -- python3 scripts/operations/vpn_document.py ensure --region "$REGION" || code=$?
+            if [ "$code" -ne 75 ]; then break; fi
+            if [ "$attempt" -lt 20 ]; then sleep 30; fi          # the shared guard is held by another shared-base run
+          done
+          if [ "$code" -eq 75 ]; then echo "::error title=shared_guard_busy::The shared guard stayed held for ten minutes: another shared-base run is still working, or a lost run left it behind. Nothing was changed; run the deploy again."; fi
+          exit "$code"
       - name: Remove temporary files
         if: always()
         shell: bash

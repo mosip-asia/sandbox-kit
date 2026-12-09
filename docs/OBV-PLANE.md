@@ -173,11 +173,20 @@ The same questions, answered for each profile. Where a cell says "same", use the
 | --- | --- | --- |
 | Boot log of a machine | AWS console > EC2 > the instance > **Monitor and troubleshoot > Get system log** | Same |
 | CPU, network and disk graphs of a machine | Grafana **Rancher / Cluster (Nodes)** dashboard, or AWS console > EC2 > **Monitoring** | AWS console > EC2 > the instance > **Monitoring** |
-| System journal of a machine (RKE2, nginx, PostgreSQL, NFS, out-of-memory messages) | The network diagnostic option of a deploy run: fixed read-only reads, masked in the run log and kept in the chain's evidence in the AWS store | Same |
+| System journal of a machine (RKE2, nginx, PostgreSQL, NFS, out-of-memory messages) | The routing diagnostic that a deploy runs by itself when its verification fails (there is no option to ask for it): fixed read-only reads, masked in the run log and kept in the chain's evidence in the AWS store. A standalone `verify` (and the verification that follows a `resume`) runs the same diagnostic when it fails, and keeps it under its own run in the evidence. A failed `pause` or `resume` apply does not, so a cluster that goes bad in between leaves no journal behind unless a verification runs | Same: see below |
 | Logs of an application pod | Kibana Dev Tools, or Rancher > pod > **View Logs** | When a register app install, update or rollback fails or leaves the app unhealthy, the run saves a set of files to the chain's evidence (`app/repair/<n>` in the AWS S3 store): app log (last 500 lines), previous container log, Redis log, pod description, events and a workload dump. An AWS administrator can read and share this evidence with the developer |
 | Sign-in problems | Keycloak admin console **Events** | Same |
 
 **Not part of `hackathon-small`:** Kibana (log search), Rancher (cluster view, pod logs and shell), Grafana, Prometheus and Alertmanager (dashboards, metrics, alerts), the Observation Keycloak, and Kafka UI. Logs of its pods are not collected centrally, and there is no cluster-wide search.
+
+**When the environment was healthy and later stops answering** (for example `register` and `iam` return `502 Bad Gateway`, and the orchestrator `verify` fails with `Workloads did not converge`): the run log of a public repository shows facts only, so it names workloads that are Running but not Ready without saying why, and the line is cut. What an administrator can read from outside, without touching the hosts:
+
+- `status` shows the deployment and its power state. It does not check application health.
+- The EC2 system log and EC2 monitoring (CPU, network) of the two hosts, and their status checks. A cluster that is wrong but whose hosts are healthy looks like steady CPU on the control node with passing status checks.
+- A personal VPN peer reaches only the support host on TCP 443. A request through it to `https://<name>.<domain>/` tells the two failures apart: an nginx `502 Bad Gateway` means the proxy on the support host cannot reach the cluster ingress behind it. The environment hosts are not managed by SSM and a personal peer cannot reach the control node, so pod events, container states and kubelet or RKE2 logs are not readable this way.
+- A failed verification keeps its logs and findings in the chain's evidence in the AWS store, under `mosip/verify-diagnostics/<attempt>/<run id>-<run attempt>/`: its own location for every run, so a repeated `verify` cannot collide with the first verification's evidence (`mosip/verify/<attempt>/`) or with an earlier failure. A failed standalone `verify` also runs the routing diagnostic, kept under `vpn-journey/net-diagnostics/1/<run id>-<run attempt>/`. If a retention itself fails, the run log shows only `OutputFailure`.
+
+The VPN-based steps above need a running shared gateway: it is stopped while no environment is deployed (see Teardown and Destroy), and the control workflow starts it again.
 
 For `hackathon-small`, an AWS administrator reads the evidence from the AWS store and shares what the developer needs. A small read-only workflow that prints a machine's journal, or the app's `diagnose` collection, on request would make this self-service; both reuse code the Kit already has.
 

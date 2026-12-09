@@ -135,10 +135,14 @@ def _changed(before, after, unknown):
     return rows
 
 
-def build_review(plan, identity, only=None, strict=False):
+def build_review(plan, identity, only=None, strict=False, allow=None):
     """`only` is an exact allowlist of resource addresses: a change to any other resource refuses (a run that is meant to touch one resource).
-    `strict` is for a run that may only update what already exists: it refuses an absent state (nothing here may start a shared-base state) and any change that is not an in-place update."""
+    `strict` is for a run that may only change what it names, one action at a time: it refuses an absent state (nothing here may start a shared-base state) and any change whose single action is not in `allow`
+    (default: an in-place update). `allow` may add 'create' or 'delete', and only together with `only`: a delete is never accepted for a resource the run was not told to remove."""
     identity = _valid_identity(identity)
+    allow = set(allow or ['update'])
+    if not allow <= {'update', 'create', 'delete'} or (allow & {'create', 'delete'} and not (strict and only)):
+        raise Refused('allow_not_permitted')
     if strict and identity['s3'] == {'absent': True}:
         raise Refused('state_absent')
     changes = []
@@ -147,12 +151,14 @@ def build_review(plan, identity, only=None, strict=False):
         actions = list(body['actions'])
         if actions in (['no-op'], ['read']):
             continue
-        if any(action not in CHANGES for action in actions):
+        if actions == ['delete'] and 'delete' in allow and strict and only is not None and change['address'] in only:
+            pass                                                              # the one resource this run was told to remove
+        elif any(action not in CHANGES for action in actions):
             raise Refused('destructive_change:' + change['address'])          # delete, or replace (delete and create)
         if only is not None and change['address'] not in only:
             raise Refused('unexpected_change:' + change['address'])           # outside what this run may change
-        if strict and actions != ['update']:
-            raise Refused('not_an_update:' + change['address'])
+        if strict and (len(actions) != 1 or actions[0] not in allow):
+            raise Refused(('not_an_update:' if allow == {'update'} else 'action_not_allowed:') + change['address'])
         before = _mask(body.get('before'), body.get('before_sensitive'))
         after = _mask(body.get('after'), body.get('after_sensitive'))
         changes.append({'address': change['address'], 'actions': actions, 'changed': _changed(before, after, body.get('after_unknown')),
@@ -192,8 +198,8 @@ def readable(review, values=False):
     return lines
 
 
-def gate_apply(plan, approved_sha256, identity, only=None, strict=False):
-    review = build_review(plan, identity, only, strict)
+def gate_apply(plan, approved_sha256, identity, only=None, strict=False, allow=None):
+    review = build_review(plan, identity, only, strict, allow)
     if not approved_sha256 or approved_sha256 != review['sha256']:
         raise Refused('not_the_approved_plan')
     return review
@@ -222,7 +228,8 @@ def main(argv=None):
         one.add_argument('--identity-after', required=True)
         one.add_argument('--review-out', required=True)
         one.add_argument('--only', action='append', default=None, help='allow a change to this resource address only (repeat for several)')
-        one.add_argument('--strict', action='store_true', help='only in-place updates, and only against a state that already exists')
+        one.add_argument('--strict', action='store_true', help='only in-place updates (unless --allow says otherwise), and only against a state that already exists')
+        one.add_argument('--allow', action='append', choices=('update', 'create', 'delete'), default=None, help='with --strict: the single action a change may have (repeat for several); delete needs --only')
         if name == 'apply':
             one.add_argument('--approved-sha256', default='')
     show = sub.add_parser('show', help='verify a review read from the protected store against the digest you will approve, then print it whole')
@@ -263,7 +270,7 @@ def main(argv=None):
         before, after = _load(args.identity_before), _load(args.identity_after)
         _same(before, after)
         plan = _load(args.plan_json)
-        review = build_review(plan, before, args.only, args.strict) if args.mode == 'plan' else gate_apply(plan, args.approved_sha256, before, args.only, args.strict)
+        review = build_review(plan, before, args.only, args.strict, args.allow) if args.mode == 'plan' else gate_apply(plan, args.approved_sha256, before, args.only, args.strict, args.allow)
         with open(args.review_out, 'wb') as stream:
             stream.write(review['raw'])
     except Refused as error:

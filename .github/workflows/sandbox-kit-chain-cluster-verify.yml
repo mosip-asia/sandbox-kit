@@ -138,8 +138,8 @@ jobs:
           python3 scripts/operations/verification_record.py record --environment "$ENVIRONMENT" --chain-id "$CHAIN_ID" --mark "$RUNNER_TEMP/verification-state.json" --kind workloads --outcome "$OUTCOME" \
             || { echo "::warning title=Verification result not recorded::status keeps this verification as incomplete; run verify again."; exit 1; }
       - name: Print masked verification failure tail and retain full output (non-gating)
-        # Evidence only: the verification's own output and failed command receipts, retained under SSE-KMS as mosip/verify/<attempt>. A failure of this step does not
-        # change the result and nothing downstream depends on it.
+        # Evidence only: the verification's own output and failed command receipts, retained under SSE-KMS as mosip/verify-diagnostics/<attempt>/<run id>-<run attempt>/ (its own key:
+        # mosip/verify/<attempt> already holds the first verification's evidence, and a repeat verify reuses its attempt). A failure of this step does not change the result and nothing downstream depends on it.
         if: failure()
         timeout-minutes: 15
         continue-on-error: true

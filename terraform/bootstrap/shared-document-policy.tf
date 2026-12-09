@@ -1,5 +1,5 @@
 # The shared-base role may keep the one VPN peer document in step with the repository, and nothing else beyond its own state and guard: read it, update it
-# (a new version), make a version the default, and manage its tags. It cannot create the document: a missing document, like any other change of the shared base, is the administrator's. There is no delete, no other SSM document, no EC2 and no IAM here; replacing the gateway, changing the network
+# (a new version), make a version the default, and manage its tags. The gateway policy (shared-gateway-policy.tf) adds nothing for the document. There is no create here, no delete, no other SSM document, no EC2 and no IAM here; replacing the gateway, changing the network
 # or any other shared-base resource stays with the administrator. The workflow that uses this role plans with `-target` on the document and refuses a plan that touches anything else
 # (.github/workflows/sandbox-kit-shared-document.yml). scripts/implementation/review_bootstrap.py accepts exactly these two statements and nothing wider.
 locals {

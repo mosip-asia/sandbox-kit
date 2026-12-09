@@ -151,9 +151,9 @@ class Wiring(unittest.TestCase):
                             self.assertIn('live credentials masked', output)
                             self.assertNotIn('NOT MASKED', output)
 
-    def test_the_verify_action_retains_under_mosip_verify_and_not_under_the_apply_diagnostics_key(self):
+    def test_a_failed_verify_retains_under_its_own_key_not_the_verification_evidence_and_not_the_apply_diagnostics(self):
         _, retained, _ = self.run_main('mosip', True, action='verify')
-        self.assertEqual(retained['_call'], (REFERENCE, 'chain-1', 'mosip', 2, 'verify'))
+        self.assertEqual(retained['_call'], (REFERENCE, 'chain-1', 'mosip', 2, 'verify-diagnostics'))
 
     def test_the_teardown_failure_beyond_the_old_forty_line_tail_is_now_shown_and_retained(self):
         """The workflow printed the last 40 lines of stage.log; a Terraform error earlier in a long destroy log was lost from the display."""

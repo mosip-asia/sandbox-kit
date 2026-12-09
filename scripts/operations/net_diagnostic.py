@@ -651,6 +651,7 @@ def main(argv=None):
     import chain_authorization_dispatch as dispatch
     import chain_gate
     import chain_secret_store
+    import chain_stage_interface
     import chain_stage_output
     import kit_environments as ke
     env = os.environ
@@ -703,8 +704,12 @@ def main(argv=None):
         if stage == 'routing':
             (args.work / 'routing-tables.txt').write_text(render(result))
             (args.work / 'routing-findings.json').write_bytes(diag_safety.cap_json(result['binding']))
+            # The deploy chain writes this once (its own chain id). A diagnostic after a standalone verify runs on a chain that may already hold one, and retained objects are create-only, so
+            # it asks (KIT_EVIDENCE_PER_RUN) for its own run's part of the key.
+            per_run = os.environ.get('KIT_EVIDENCE_PER_RUN') == 'true'
+            extra = {'run': chain_stage_interface.run_label()} if per_run else {}
             chain_stage_output.retain(args.environment, args.chain_id, 'vpn-journey', 'net-diagnostics', 1, args.work,
-                                      ['routing-tables.txt', 'routing-findings.json'], store=store)
+                                      ['routing-tables.txt', 'routing-findings.json'], store=store, **extra)
             print(json.dumps({'checkpoint': 'routing', 'collected': len(result['binding']['collected']),
                               'not_collected': len(result['binding']['not_collected'])}))
             return

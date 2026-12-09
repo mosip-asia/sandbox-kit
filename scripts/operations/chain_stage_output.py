@@ -48,7 +48,7 @@ class _Input(Exception):
         self.detail = detail
 
 
-def retain(environment, chain_id, stage, action, attempt, work, names, *, store):
+def retain(environment, chain_id, stage, action, attempt, work, names, *, store, run=None):
     phase = 'inputs'
     try:
         if not names or len(set(names)) != len(names) or any(not _safe(n) for n in names):
@@ -65,9 +65,11 @@ def retain(environment, chain_id, stage, action, attempt, work, names, *, store)
             if len(data) > MAX_BYTES:
                 raise _Input('file_too_large:%s:%d_bytes_over_the_%d_limit' % (_label(name), len(data), MAX_BYTES))
             raw[name] = data
-        prefix = chain_stage_interface.evidence_prefix(environment, chain_id, stage, action, attempt)
+        prefix = chain_stage_interface.evidence_prefix(environment, chain_id, stage, action, attempt, run)
         manifest = {'schema': 1, 'chain_id': chain_id, 'stage': stage, 'action': action, 'attempt': attempt,
                     'files': {n: {'sha256': hashlib.sha256(d).hexdigest(), 'bytes': len(d)} for n, d in sorted(raw.items())}}
+        if run is not None:
+            manifest['run'] = run
         phase = 'upload'
         args = {'Bucket': store.bucket, 'ExpectedBucketOwner': store.account_id}
         body = (json.dumps(manifest, sort_keys=True) + '\n').encode()
@@ -91,9 +93,9 @@ def retain(environment, chain_id, stage, action, attempt, work, names, *, store)
         raise failure from None
 
 
-def read(environment, chain_id, stage, action, attempt, name, *, store):
+def read(environment, chain_id, stage, action, attempt, name, *, store, run=None):
     """Fetch one retained output and verify it against the manifest before returning its bytes."""
-    prefix = chain_stage_interface.evidence_prefix(environment, chain_id, stage, action, attempt)
+    prefix = chain_stage_interface.evidence_prefix(environment, chain_id, stage, action, attempt, run)
     args = {'Bucket': store.bucket, 'ExpectedBucketOwner': store.account_id}
 
     def get(key):

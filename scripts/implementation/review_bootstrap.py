@@ -181,12 +181,32 @@ def shared_document_policy_problems(policy, region, account_id):
     return ['shared-base document policy is not exactly read and update of the VPN peer document']
 
 
+def shared_gateway_statements(region, account_id, shared_base_id):
+    """What the shared-base role may do to the gateway for Deploy and Destroy: look, and start and stop that one instance.
+    terraform/bootstrap/shared-gateway-policy.tf must produce exactly this. No termination, network, route, NAT, address, SSM document or IAM action."""
+    region_only = {'StringEquals': {'aws:RequestedRegion': region}}
+    return [
+        {'Sid': 'ReadGatewayState', 'Effect': 'Allow', 'Resource': '*', 'Condition': region_only,
+         'Action': ['ec2:DescribeInstances', 'ec2:DescribeInstanceStatus', 'ec2:DescribeAddresses', 'ssm:DescribeInstanceInformation']},
+        {'Sid': 'StartAndStopTheGateway', 'Effect': 'Allow', 'Resource': 'arn:aws:ec2:%s:%s:instance/*' % (region, account_id),
+         'Condition': {'StringEquals': {'aws:RequestedRegion': region, 'ec2:ResourceTag/KitSharedBase': shared_base_id, 'ec2:ResourceTag/KitRole': 'wireguard'}},
+         'Action': ['ec2:StartInstances', 'ec2:StopInstances']},
+    ]
+
+
+def shared_gateway_policy_problems(policy, region, account_id, shared_base_id):
+    """Empty when the policy is exactly the gateway and document statements."""
+    if policy.get('Statement') == shared_gateway_statements(region, account_id, shared_base_id):
+        return []
+    return ['shared-base gateway policy is not exactly look, start and stop of the gateway']
+
+
 def expected_resource_count(inputs, registered):
     """Resources the bootstrap plan must hold: six state-bucket and OIDC resources, a role and a state policy for
-    each environment and the shared base, a VPN access policy for each environment, the shared base's document policy, and (only with foundation_permissions) one foundation policy for the
+    each environment and the shared base, a VPN access policy for each environment, the shared base's document and gateway policies, and (only with foundation_permissions) one foundation policy for the
     reference environment plus one selection policy for every other environment."""
     ids = inputs["environment_ids"]
-    count = 6 + 2 * (len(ids) + 1) + len(ids) + 1     # + one VPN access policy for each environment role, + the shared base's document policy
+    count = 6 + 2 * (len(ids) + 1) + len(ids) + 2     # + one VPN access policy for each environment role, + the shared base's document policy, + its gateway policy
     if inputs.get("foundation_permissions") is not None:
         reference = [i for i in ids if registered[i]["profile"] == "rdi-reference"]
         count += len(reference) + len([i for i in ids if i not in reference])
@@ -277,6 +297,10 @@ def main():
             problems = shared_document_policy_problems(json.loads(after["policy"]), config["region"], config["account_id"])
             if problems:
                 raise ValueError("Shared-base document policy exceeds its scope: " + "; ".join(problems))
+        elif r["type"] == "aws_iam_role_policy" and r["address"] == "aws_iam_role_policy.shared_gateway":
+            problems = shared_gateway_policy_problems(json.loads(after["policy"]), config["region"], config["account_id"], config["shared_base_id"])
+            if problems:
+                raise ValueError("Shared-base gateway policy exceeds its scope: " + "; ".join(problems))
         elif r["type"] == "aws_iam_role_policy" and r["address"].startswith("aws_iam_role_policy.foundation"):
             registered = load()["environments"]
             reference = next((i for i in config["environment_ids"] if registered[i]["profile"] == "rdi-reference"), None)

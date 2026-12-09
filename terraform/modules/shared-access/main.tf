@@ -219,6 +219,17 @@ resource "aws_instance" "wireguard" {
   }
 }
 
+# The gateway keeps one address of its own, so stopping and starting it never changes the endpoint written into the runner secret or into issued VPN configs.
+# Terraform owns the address and its association; Destroy never releases it while the gateway exists.
+resource "aws_eip" "gateway" {
+  domain = "vpc"
+  tags   = { Name = "${local.name}-wireguard", KitSharedBase = var.shared_base_id, KitRole = "wireguard" }
+}
+resource "aws_eip_association" "gateway" {
+  allocation_id = aws_eip.gateway.id
+  instance_id   = aws_instance.wireguard.id
+}
+
 output "handoff" {
   value = {
     shared_base_id         = var.shared_base_id
@@ -229,7 +240,7 @@ output "handoff" {
     private_route_table_id = aws_route_table.private.id
     wireguard_host = {
       instance_id       = aws_instance.wireguard.id
-      public_ip         = aws_instance.wireguard.public_ip
+      public_ip         = aws_eip.gateway.public_ip
       private_ip        = aws_instance.wireguard.private_ip
       security_group_id = aws_security_group.wireguard.id
       root_volume_id    = aws_instance.wireguard.root_block_device[0].volume_id
@@ -237,7 +248,7 @@ output "handoff" {
     }
     vm_counts               = { shared = 1, per_environment = 0, total_created_by_this_root = 1 }
     nat_gateways            = 0
-    elastic_ips             = 0
+    elastic_ips             = 1
     private_internet_egress = "not provisioned; must be reviewed before foundation nodes are deployed"
   }
 }

@@ -29,6 +29,11 @@ run-name: Network diagnostic | ${{ inputs.environment }} | ${{ inputs.chain_id }
         required: false
         type: string
         default: ""
+      per_run_evidence:
+        description: Checkpoint routing only. Retain under this run's own part of the key, for a diagnostic on a chain that may already hold one (a standalone verify); false for the deploy chain's own
+        required: false
+        type: string
+        default: "false"
       continuation_authorization_id:
         description: Development continuation only. The continuation's own authorization id; empty for every normal run
         required: false
@@ -95,6 +100,7 @@ jobs:
       KEY_ALIASES: ${{ inputs.include_key_aliases }}
       TARGET_HSM_LABEL: ${{ inputs.target_hsm_label }}
       KIT_CONTINUATION_AUTHORIZATION_ID: ${{ inputs.continuation_authorization_id }}
+      KIT_EVIDENCE_PER_RUN: ${{ inputs.per_run_evidence }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:

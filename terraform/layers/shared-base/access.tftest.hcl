@@ -32,8 +32,8 @@ variables {
 run "one_shared_host_and_no_nat" {
   command = plan
   assert {
-    condition     = output.contract.inventory.vm_count == 1 && output.contract.resource_handoff.vm_counts.total_created_by_this_root == 1 && output.contract.resource_handoff.nat_gateways == 0 && output.contract.resource_handoff.elastic_ips == 0
-    error_message = "Inventory must count the shared support host once and include no unapproved NAT gateway/EIP."
+    condition     = output.contract.inventory.vm_count == 1 && output.contract.resource_handoff.vm_counts.total_created_by_this_root == 1 && output.contract.resource_handoff.nat_gateways == 0 && output.contract.resource_handoff.elastic_ips == 1
+    error_message = "Inventory must count the shared support host once and the gateway's own Elastic IP once, with no unapproved NAT gateway or NAT address."
   }
 }
 

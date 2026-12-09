@@ -15,6 +15,7 @@ class PublicWorkflowSurface(unittest.TestCase):
         self.assertEqual(dispatched, {
             'sandbox-kit-orchestrator.yml', 'sandbox-kit-personal-vpn.yml',
             'sandbox-kit-app-update.yml',
+            'sandbox-kit-shared-gateway-control.yml',        # start or stop the shared VPN gateway by hand: the way back when the stop after a destroy failed
         })
 
     def test_lifecycle_exposes_only_the_requested_operations(self):
@@ -29,7 +30,7 @@ class PublicWorkflowSurface(unittest.TestCase):
         self.assertIn('sandbox-kit-tls-issue.yml', tls)
         self.assertIn('server: production', tls)
         self.assertIn('secrets: inherit', tls)
-        self.assertIn('needs: [authorize_start, shared_document, tls_prepare, resolve_profile]', workflow)
+        self.assertIn('needs: [authorize_start, shared_document, shared_gateway_start, tls_prepare, resolve_profile]', workflow)
         issuer = (WORKFLOWS / 'sandbox-kit-tls-issue.yml').read_text()
         self.assertIn('  workflow_call:', issuer)
         self.assertNotIn('  workflow_dispatch:', issuer)

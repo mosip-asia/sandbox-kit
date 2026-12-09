@@ -54,7 +54,7 @@ class Deploy(unittest.TestCase):
         for reference in (False, True):
             base, order = self.run_graph('deploy', reference)
             for failing in order:
-                if failing in ('resolve_profile', 'authorize_start', 'shared_document', 'tls_prepare', 'start', 'routing_diag', 'mosip_apply', 'chain_evidence') or failing in CLOSING:
+                if failing in ('resolve_profile', 'authorize_start', 'shared_document', 'shared_gateway_start', 'tls_prepare', 'start', 'routing_diag', 'mosip_apply', 'chain_evidence') or failing in CLOSING:
                     continue
                 results, after = self.run_graph('deploy', reference, fail=(failing,))
                 with self.subTest(reference=reference, failing=failing):
@@ -68,6 +68,12 @@ class Deploy(unittest.TestCase):
     def test_tls_preparation_failure_happens_before_ownership_and_capacity(self):
         for reference in (False, True):
             results, _ = self.run_graph('deploy', reference, fail=('tls_prepare',))
+            for job in ('start', 'capacity_apply', 'keep_deployment', 'teardown_apply', 'inventory', 'abandon'):
+                self.assertEqual(results[job], 'skipped', job)
+
+    def test_a_gateway_that_cannot_be_started_stops_the_deploy_before_ownership_and_capacity(self):
+        for reference in (False, True):
+            results, _ = self.run_graph('deploy', reference, fail=('shared_gateway_start',))
             for job in ('start', 'capacity_apply', 'keep_deployment', 'teardown_apply', 'inventory', 'abandon'):
                 self.assertEqual(results[job], 'skipped', job)
 
@@ -110,12 +116,14 @@ class Deploy(unittest.TestCase):
                 results, order = strict.simulate(self.workflow, {'operation': operation}, {}, fail=(failing,))
                 after = jobs[jobs.index(failing) + 1:]
                 with self.subTest(operation=operation, failing=failing):
-                    self.assertEqual(order, jobs[:jobs.index(failing) + 1])
+                    # a failed verification also takes the read-only routing diagnostic (not a gate); a failure anywhere else takes nothing more
+                    self.assertEqual(order, jobs[:jobs.index(failing) + 1] + (['op_routing_diag'] if failing == 'op_verify' else []))
+                    self.assertEqual(results['op_routing_diag'], 'success' if failing == 'op_verify' else 'skipped')
                     for job in after + list(CLOSING) + ['end_teardown_review', 'end_teardown_apply', 'end_release', 'capacity_apply', 'keep_deployment']:
                         self.assertEqual(results[job], 'skipped', job)
         for operation in ('start', 'deploy', 'destroy', 'status'):
             results, _ = strict.simulate(self.workflow, {'operation': operation}, {})
-            self.assertEqual({results[j] for j in ('op_check', 'op_review', 'op_plan', 'op_apply', 'op_verify')}, {'skipped'}, operation)
+            self.assertEqual({results[j] for j in ('op_check', 'op_review', 'op_plan', 'op_apply', 'op_verify', 'op_routing_diag')}, {'skipped'}, operation)
         self.assertNotIn('op_journey', self.jobs)
         for job in ('op_review', 'op_plan', 'op_apply'):
             self.assertEqual(self.jobs[job]['with']['operation_authorization_id'], '${{ needs.op_check.outputs.authorization_id }}')

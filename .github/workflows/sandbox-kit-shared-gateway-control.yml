@@ -1,0 +1,38 @@
+name: Sandbox Kit shared VPN gateway control
+run-name: Shared VPN gateway control | ${{ inputs.action }}
+
+# Start or stop the shared VPN gateway by hand. Deploy starts it and the end of a destroy stops it on their own; use this to stop it after a destroy whose last job failed (the run is red and the gateway is still
+# billing), or to start it for a VPN operation without deploying. A stop still refuses while any environment is deployed or a deploy is under way. It is the same reusable workflow, so the same guard,
+# branch-head check and role apply.
+'on':
+  workflow_dispatch:
+    inputs:
+      action:
+        description: Start or stop the shared VPN gateway.
+        required: true
+        type: choice
+        options:
+          - stop
+          - start
+
+permissions:
+  actions: read
+  contents: read
+  id-token: write
+
+jobs:
+  # The dispatching person is checked here, as in every hand-dispatched workflow, before anything is called; the reusable workflow checks again.
+  authorize:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: ./.github/actions/verify-authorized-actor
+  gateway:
+    needs: [authorize]
+    uses: ./.github/workflows/sandbox-kit-shared-gateway.yml
+    with:
+      action: ${{ inputs.action }}

@@ -23,6 +23,14 @@ import time
 from aws_session import session
 
 
+def endpoint_is_stable(call, instance_id):
+    """True when the instance has an Elastic IP of its own, so a stop and start does not change the endpoint. Anything unreadable counts as not stable (the safe answer: refresh)."""
+    try:
+        return bool(call('ec2', 'describe-addresses', '--filters', 'Name=instance-id,Values=' + instance_id)['Addresses'])
+    except Exception:
+        return False
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--profile', required=True)
@@ -124,7 +132,7 @@ base64 -w0 "$work/encrypted"
                     'export_transport': 'ephemeral RSA3072 CMS AES256 envelope; ciphertext only in SSM output',
                     'protected_peer_path': str(a.output.resolve()),
                     'peer_sha256': hashlib.sha256(peer.encode()).hexdigest(),
-                    'endpoint_requires_refresh_after_stop_start': True}
+                    'endpoint_requires_refresh_after_stop_start': not endpoint_is_stable(call, host['instance_id'])}
         a.evidence.write_text(json.dumps(evidence, indent=2) + '\n')
         print(json.dumps(evidence))
 

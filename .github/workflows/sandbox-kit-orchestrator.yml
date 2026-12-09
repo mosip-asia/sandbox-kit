@@ -307,6 +307,15 @@ jobs:
     needs: [authorize_start, resolve_profile]
     uses: ./.github/workflows/sandbox-kit-shared-document.yml
 
+  shared_gateway_start:
+    # The gateway is stopped while no environment exists (see end_shared_gateway). It is started after the document reconcile (both take the shared guard, so they run one after the other) and before the chain takes ownership, so that everything that needs the VPN finds it up, with the same Elastic IP and
+    # the registered peers it had. A gateway that cannot be started stops the deploy here, before any environment capacity exists.
+    if: (inputs.operation == 'start' || inputs.operation == 'deploy') && needs.resolve_profile.result == 'success'
+    needs: [authorize_start, shared_document, resolve_profile]
+    uses: ./.github/workflows/sandbox-kit-shared-gateway.yml
+    with:
+      action: start
+
   tls_prepare:
     if: (inputs.operation == 'start' || inputs.operation == 'deploy') && needs.resolve_profile.result == 'success'
     needs: [authorize_start, resolve_profile]
@@ -319,7 +328,7 @@ jobs:
 
   start:
     if: (inputs.operation == 'start' || inputs.operation == 'deploy') && needs.resolve_profile.result == 'success'
-    needs: [authorize_start, shared_document, tls_prepare, resolve_profile]
+    needs: [authorize_start, shared_document, shared_gateway_start, tls_prepare, resolve_profile]
     uses: ./.github/workflows/sandbox-kit-unattended-chain.yml
     with:
       environment: ${{ needs.resolve_profile.outputs.environment }}
@@ -1309,6 +1318,25 @@ jobs:
       chain_id: ${{ needs.destroy_check.outputs.chain_id || '' }}
       operation_authorization_id: ${{ needs.destroy_check.outputs.authorization_id }}
 
+  end_shared_gateway_release:
+    # A deploy that ends without its chain having taken ownership of an environment (the document reconcile, the TLS preparation, the preflight, an approval or a cancellation stopped it) would leave the gateway running and billing: the deploy
+    # started it (or a destroy left it running for this deploy), and no destroy will follow because no environment exists. This stops it again. It runs after any such end, whatever the result of the jobs before it, and uses `release`: if an environment is deployed
+    # (this run got that far, or another one is up) or another deploy is under way, the gateway stays running and the job is green. If an environment or the run list cannot be read, the gateway also stays running but the job fails, on purpose: it is not known whether the gateway is still needed.
+    if: always() && (inputs.operation == 'start' || inputs.operation == 'deploy') && needs.resolve_profile.result == 'success' && needs.start.result != 'success'
+    needs: [start, resolve_profile]
+    uses: ./.github/workflows/sandbox-kit-shared-gateway.yml
+    with:
+      action: release
+
+  end_shared_gateway:
+    # After the last environment is released, the shared VPN gateway is stopped: its compute charge ends, and its disk, keys, registered peers and Elastic IP stay. It refuses, and leaves the gateway running, unless every registered
+    # environment is shown not deployed. A failure here turns the run red on purpose: the environment is gone, but the gateway is still billing until it is stopped. The next deploy starts it again (shared_gateway_start).
+    if: always() && (inputs.operation == 'destroy' || inputs.operation == 'teardown-interrupted-chain') && needs.end_release.result == 'success' && needs.resolve_profile.result == 'success'
+    needs: [end_release, resolve_profile]
+    uses: ./.github/workflows/sandbox-kit-shared-gateway.yml
+    with:
+      action: stop
+
   # Destroy the repository's one deployment: any authorized operator, at any time, under this run's own teardown-only authorization (deployment_lifecycle).
   destroy_check:
     needs: [resume_checkpoint, resolve_profile]
@@ -1497,6 +1525,21 @@ jobs:
       attempt: ${{ needs.op_check.outputs.mosip_attempt }}
       stage_review_sha256: ${{ needs.op_check.outputs.mosip_review_sha256 }}
       bundle_sha256: ${{ needs.op_check.outputs.mosip_bundle_sha256 }}
+    secrets: inherit
+
+  op_routing_diag:
+    # The same read-only routing evidence the deploy chain takes when its verification fails (routing_diag), for a failed standalone verify (or the verify after a resume), taken while the cluster is
+    # still up. Not a gate. It retains under this run's own part of the key, because the chain may already hold one.
+    if: ${{ (!cancelled() && needs.op_verify.result == 'failure') && needs.resolve_profile.result == 'success' }}
+    needs: [op_check, op_verify, resolve_profile]
+    uses: ./.github/workflows/sandbox-kit-chain-net-diagnostic.yml
+    with:
+      environment: ${{ needs.resolve_profile.outputs.environment }}
+      chain_id: ${{ needs.op_check.outputs.chain_id }}
+      checkpoint: routing
+      hosts_attempt: ${{ needs.op_check.outputs.hosts_attempt }}
+      capacity_attempt: ${{ needs.op_check.outputs.capacity_attempt }}
+      per_run_evidence: 'true'
     secrets: inherit
 
   op_public_entry_publish:

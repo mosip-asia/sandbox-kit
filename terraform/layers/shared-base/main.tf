@@ -91,7 +91,7 @@ output "contract" {
     inventory      = module.hosts.inventory
     resource_handoff = merge(module.access.handoff, {
       nat_gateways            = module.egress.inventory.nat_gateways
-      elastic_ips             = module.egress.inventory.elastic_ips
+      elastic_ips             = module.access.handoff.elastic_ips + module.egress.inventory.elastic_ips
       private_internet_egress = var.egress_configuration.enabled ? "managed NAT; shared-base owned" : "not provisioned; must be reviewed before foundation nodes are deployed"
     })
     egress               = module.egress.inventory

@@ -209,3 +209,27 @@ run "shared_role_may_update_only_the_vpn_peer_document" {
     error_message = "Five read actions and four update actions, nothing more."
   }
 }
+
+run "shared_role_may_only_look_at_start_and_stop_the_gateway" {
+  command = plan
+  assert {
+    condition = alltrue([for a in flatten([for s in jsondecode(aws_iam_role_policy.shared_gateway.policy).Statement : s.Action]) :
+    !contains(["ec2:TerminateInstances", "ec2:DeleteVpc", "ec2:DeleteNatGateway", "ec2:ReleaseAddress", "ec2:DeleteRoute", "ec2:ModifyInstanceAttribute", "ec2:RunInstances", "iam:PassRole", "ssm:SendCommand", "ssm:CreateDocument", "ssm:DeleteDocument"], a) && !endswith(a, ":*")])
+    error_message = "The shared-base role can neither terminate the gateway, nor change the network, NAT, routes or addresses, nor create or delete documents, nor use IAM, nor run commands."
+  }
+  assert {
+    condition = alltrue([for s in jsondecode(aws_iam_role_policy.shared_gateway.policy).Statement :
+    s.Condition.StringEquals["aws:RequestedRegion"] == "ap-south-1" && s.Effect == "Allow"])
+    error_message = "Every gateway statement is pinned to the registered region."
+  }
+  assert {
+    condition = alltrue([for s in jsondecode(aws_iam_role_policy.shared_gateway.policy).Statement :
+      length(setintersection(toset(s.Action), toset(["ec2:StartInstances", "ec2:StopInstances"]))) == 0 ||
+    (s.Condition.StringEquals["ec2:ResourceTag/KitRole"] == "wireguard" && length(s.Condition.StringEquals["ec2:ResourceTag/KitSharedBase"]) > 0)])
+    error_message = "Start and stop apply only to the instance tagged as this shared base's wireguard gateway."
+  }
+  assert {
+    condition     = length(flatten([for s in jsondecode(aws_iam_role_policy.shared_gateway.policy).Statement : s.Action])) == 6
+    error_message = "Four look actions and two start and stop actions, nothing more."
+  }
+}

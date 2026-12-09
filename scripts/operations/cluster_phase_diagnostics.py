@@ -15,6 +15,7 @@ sys.path.insert(0, str(KIT / 'scripts/operations'))
 sys.path.insert(0, str(KIT / 'scripts/implementation'))
 
 import chain_authorization_dispatch as dispatch
+import chain_stage_interface
 import chain_stage_output
 import diag_safety as ds
 import kit_environments as ke
@@ -569,8 +570,8 @@ def protect_files(files, live_values=()):
     return {name: ds.protect(raw.decode('utf-8', 'replace'), live_values).encode('utf-8') for name, raw in files.items()}
 
 
-def retain_diagnostics(environment, chain_id, stage, attempt, files, *, store, action='diagnostics'):
-    """Retain complete command output under its chain diagnostics key, protected by SSE-KMS."""
+def retain_diagnostics(environment, chain_id, stage, attempt, files, *, store, action='diagnostics', run=None):
+    """Retain complete command output under its chain diagnostics key, protected by SSE-KMS. `run` adds the workflow run's own part to the key (see chain_stage_interface.RUN_LABEL)."""
     with tempfile.TemporaryDirectory(prefix='kit-cluster-diagnostics-') as directory:
         root = Path(directory)
         names = []
@@ -581,8 +582,9 @@ def retain_diagnostics(environment, chain_id, stage, attempt, files, *, store, a
             path.write_bytes(raw or b'(no output)\n')
             path.chmod(0o600)
             names.append(name)
+        extra = {} if run is None else {'run': run}
         return chain_stage_output.retain(environment, chain_id, stage, action, attempt,
-                                         root, names, store=store)
+                                         root, names, store=store, **extra)
 
 
 def main(argv=None):
@@ -648,8 +650,14 @@ def main(argv=None):
         print('Stage failure output (last 200 lines, %s):' % shown, flush=True)
         print(bounded_tail(files, sensitive), flush=True)
         store = dispatch.authorization_store(args.environment, ke.load())
-        result = retain_diagnostics(args.environment, args.chain_id, args.stage, args.attempt,
-                                    files, store=store, action=args.action)
+        # A failed verification is retained under its own action and this run's own part of the key. The verification's evidence (`verify`) and the apply's diagnostics (`diagnostics`) are written
+        # once per attempt, and a repeat verify reuses its attempt: written to either of those keys the failure's files would be refused as already existing, and the facts lost.
+        if args.action == 'verify':
+            result = retain_diagnostics(args.environment, args.chain_id, args.stage, args.attempt,
+                                        files, store=store, action='verify-diagnostics', run=chain_stage_interface.run_label())
+        else:
+            result = retain_diagnostics(args.environment, args.chain_id, args.stage, args.attempt,
+                                        files, store=store, action=args.action)
         print(json.dumps(result, sort_keys=True))
     except Exception as exc:
         detail = getattr(exc, 'detail', None)      # a fixed-vocabulary reason (which file, why), never file content

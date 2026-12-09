@@ -1,0 +1,95 @@
+name: Sandbox Kit shared VPN gateway
+run-name: Shared VPN gateway ${{ inputs.action }}
+
+# Starts or stops the shared VPN access gateway (one EC2 instance of the shared base) and nothing else. Called by Deploy (start, before anything needs the VPN) and by Destroy and
+# the interrupted-chain teardown (stop, after the environment is released). It has no dispatch of its own.
+#
+# Stopping ends the gateway's compute charge; its disk, keys, registered peers and its own Elastic IP stay, so the endpoint in every runner secret and issued VPN configuration is
+# the same after the next start. A stop refuses unless every registered environment is shown not deployed, each read under that environment's own role (the same check a deploy makes
+# for another environment), keeps the gateway running while any orchestrator deploy is queued or working (a deploy starts it before it takes ownership, so for a while no environment shows as deployed although one is
+# about to be), and never stops a gateway that is starting. A start returns only when the instance is running with its own Elastic IP and its management agent online.
+#
+# The shared-base role may describe, start and stop the one instance carrying this shared base's tags and nothing more (terraform/bootstrap/shared-gateway-policy.tf). It cannot
+# terminate, replace or re-address it. The change runs under the shared guard, after the same branch-head check as every other shared-base change, so an older run cannot undo a newer one.
+# There is deliberately no concurrency group here: GitHub keeps only one waiting job per group and cancels an older waiting job when a newer one arrives, which would silently cancel a start or a stop. The shared guard
+# is what serializes, and a busy guard is retried for a few minutes.
+'on':
+  workflow_call:
+    inputs:
+      action:
+        description: start, stop, or release (the stop a deploy runs when it ended before taking ownership; a deployed environment or a deploy under way is then not an error)
+        required: true
+        type: string
+
+permissions:
+  actions: read
+  contents: read
+  id-token: write
+
+jobs:
+  gateway:
+    if: ${{ inputs.action == 'start' || inputs.action == 'stop' || inputs.action == 'release' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    outputs:
+      gateway: ${{ steps.gateway.outputs.gateway }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: ./.github/actions/verify-authorized-actor
+      - name: Resolve the registered shared-base scope
+        id: scope
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import os, sys
+          sys.path.insert(0, 'scripts/implementation')
+          import kit_environments as ke
+          config = ke.load()
+          if (ke.check(config) or os.environ.get('GITHUB_REPOSITORY') != config['github']['repository'] or
+              os.environ.get('GITHUB_REF') != 'refs/heads/' + config['github']['branch']):
+              raise ValueError('Invalid registered scope')
+          shared = ke.shared_identifiers(config)
+          with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as output:
+              output.write('role=arn:aws:iam::%s:role/%s\n' % (config['aws']['account_id'], shared['role_name']))
+              output.write('region=' + config['aws']['region'] + '\n')
+              output.write('account=' + config['aws']['account_id'] + '\n')
+              output.write('bucket=' + config['aws']['state_bucket'] + '\n')
+              output.write('base=' + shared['id'] + '\n')
+          PY
+      - name: Refuse a run that is not at the head of the branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/operations/branch_head.py
+      - uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd
+        with:
+          role-to-assume: ${{ steps.scope.outputs.role }}
+          aws-region: ${{ steps.scope.outputs.region }}
+          role-session-name: shared-gateway-${{ inputs.action }}
+      - name: ${{ inputs.action != 'start' && 'Stop the shared VPN gateway when no environment is deployed' || 'Start the shared VPN gateway and wait until it is reachable' }}
+        id: gateway
+        shell: bash
+        env:
+          ACTION: ${{ inputs.action }}
+          ACCOUNT: ${{ steps.scope.outputs.account }}
+          REGION: ${{ steps.scope.outputs.region }}
+          BUCKET: ${{ steps.scope.outputs.bucket }}
+          BASE: ${{ steps.scope.outputs.base }}
+          ROLE: ${{ steps.scope.outputs.role }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          # The branch head is read again inside the guard, immediately before the change. Exit 75 means the shared guard is held by another run (the document reconcile, a peer registration, another start or
+          # stop): wait and try again, for up to about ten minutes; any other exit ends the step.
+          for attempt in $(seq 1 20); do
+            code=0
+            python3 scripts/operations/with_guard.py --oidc-role-arn "$ROLE" --account "$ACCOUNT" --region "$REGION" --bucket "$BUCKET" --scope shared --identity "$BASE" -- \
+              python3 scripts/operations/branch_head.py -- python3 scripts/operations/shared_gateway.py "$ACTION" || code=$?
+            if [ "$code" -ne 75 ]; then exit "$code"; fi
+            if [ "$attempt" -lt 20 ]; then sleep 30; fi
+          done
+          echo "::error title=shared_guard_busy::The shared guard stayed held for ten minutes: another shared-base run is still working, or a lost run left it behind (the setup guide says how to clear a leftover guard). Nothing was changed."
+          exit 75

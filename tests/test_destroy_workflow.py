@@ -19,6 +19,7 @@ WORKFLOWS = KIT / '.github/workflows'
 CONFIG = ke.load()
 RDI, HACKATHON = 'sandboxkit', 'hackathon-small'
 JOBS = ('destroy_check', 'end_teardown_review', 'end_teardown_plan', 'end_teardown_apply', 'end_inventory', 'end_release')
+GATEWAY = 'end_shared_gateway'          # after the release: the shared VPN gateway is stopped when no environment is deployed
 
 
 class Graph(unittest.TestCase):
@@ -37,13 +38,23 @@ class Graph(unittest.TestCase):
 
     def test_destroy_runs_its_check_and_the_shared_teardown_inventory_and_release_and_nothing_else(self):
         results = self.run_graph()
-        self.assertEqual({job for job, result in results.items() if result != 'skipped'}, set(JOBS) | {'resolve_profile'})
+        self.assertEqual({job for job, result in results.items() if result != 'skipped'}, set(JOBS) | {'resolve_profile', GATEWAY})
 
     def test_the_interrupted_chain_teardown_uses_the_same_jobs_after_its_own_checkpoint(self):
         results = self.run_graph(operation='teardown-interrupted-chain')
-        self.assertEqual({job for job, result in results.items() if result != 'skipped'}, {'resume_checkpoint', 'resume_verify', 'resolve_profile'} | set(JOBS))
+        self.assertEqual({job for job, result in results.items() if result != 'skipped'}, {'resume_checkpoint', 'resume_verify', 'resolve_profile', GATEWAY} | set(JOBS))
         failed = self.run_graph(operation='teardown-interrupted-chain', fail='end_teardown_apply')
-        self.assertEqual((failed['end_inventory'], failed['end_release']), ('success', 'skipped'))
+        self.assertEqual((failed['end_inventory'], failed['end_release'], failed[GATEWAY]), ('success', 'skipped', 'skipped'))
+
+    def test_the_gateway_is_stopped_only_after_a_successful_release_and_never_by_another_operation(self):
+        self.assertEqual(self.run_graph()[GATEWAY], 'success')
+        self.assertEqual(self.run_graph(teardown='false')[GATEWAY], 'success')                    # nothing to tear down, ownership still released
+        self.assertEqual(self.run_graph(teardown='false', release='false')[GATEWAY], 'skipped')
+        self.assertEqual(self.run_graph(fail='end_release')[GATEWAY], 'skipped')
+        self.assertEqual(self.run_graph(fail='destroy_check')[GATEWAY], 'skipped')
+        self.assertEqual(self.run_graph(fail=GATEWAY)['end_release'], 'success')                  # a gateway that will not stop leaves the destroy's own result alone
+        for operation in ('start', 'status', 'cancel', 'lock-drill', 'resume', 'pause', 'verify'):
+            self.assertEqual(self.run_graph(operation=operation, teardown='', release='')[GATEWAY], 'skipped', operation)
 
     def test_other_operations_reach_no_teardown_of_an_existing_chain(self):
         for operation in ('start', 'status', 'cancel', 'lock-drill', 'resume'):
@@ -60,8 +71,8 @@ class Graph(unittest.TestCase):
         """GitHub's implicit success() looks at every ancestor. A failed check must reach no teardown even if it had already written its outputs."""
         outputs = {('destroy_check', 'teardown'): 'true', ('destroy_check', 'release'): 'true'}
         _, order = strict_graph.simulate(self.workflow, {'operation': 'destroy'}, outputs)
-        self.assertEqual(set(order), set(JOBS) | {'resolve_profile'})
-        self.assertEqual(order[-2:], ['end_inventory', 'end_release'])
+        self.assertEqual(set(order), set(JOBS) | {'resolve_profile', GATEWAY})
+        self.assertEqual(order[-3:], ['end_inventory', 'end_release', GATEWAY])
         _, order = strict_graph.simulate(self.workflow, {'operation': 'destroy'}, outputs, fail=('destroy_check',))
         self.assertEqual(order, ['resolve_profile', 'destroy_check'])
         for failing in ('end_teardown_review', 'end_teardown_plan', 'end_teardown_apply'):

@@ -22,7 +22,7 @@ COVERED = {
     'aws_kms_key': 'schedule-key-deletion', 'aws_ssm_document': 'delete-document', 'aws_vpc': 'delete-vpc', 'aws_subnet': 'delete-subnet',
     'aws_internet_gateway': 'delete-internet-gateway', 'aws_route_table': 'delete-route-table', 'aws_route_table_association': 'disassociate-route-table',
     'aws_route': 'delete-route-table', 'aws_security_group': 'delete-security-group', 'aws_instance': 'terminate-instances',
-    'aws_eip': 'release-address', 'aws_nat_gateway': 'delete-nat-gateway',
+    'aws_eip': 'release-address', 'aws_eip_association': 'release-address', 'aws_nat_gateway': 'delete-nat-gateway',
 }
 SETUP_DIRS = ('bootstrap', 'layers/shared-base', 'modules/shared-access', 'modules/shared-egress',
               'chain-protected-key', 'chain-protected-store', 'modules/chain-protected-key', 'modules/chain-protected-store')

@@ -31,7 +31,7 @@ MESSAGES = {
     'configuration': 'The environment, repository or branch differs from the registered configuration.',
     'environment_not_deployed': 'The environment\'s web hosts were not all found. Deploy it first (a paused environment keeps its hosts).',
     'gateway_not_found': 'The shared WireGuard gateway was not found running.',
-    'gateway_unreachable': 'The gateway command did not finish. Check that the shared base includes the SandboxKit-VpnPeers document and that bootstrap grants this role.',
+    'gateway_unreachable': 'The gateway command did not finish. The shared VPN gateway is stopped while no environment is deployed (deploy one, or run Sandbox Kit shared VPN gateway control with action start), or the shared base lacks the SandboxKit-VpnPeers document, or bootstrap does not grant this role.',
     'gateway_answer': 'The gateway gave no readable answer.',
     'invalid_request': 'The request is not valid.',
     'invalid_person': 'person must be 1 to 32 lowercase letters, digits or hyphens.',
