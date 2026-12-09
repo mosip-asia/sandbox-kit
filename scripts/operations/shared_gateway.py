@@ -32,7 +32,7 @@ CODES = {
     'gateway_wrong_state': 'The shared VPN gateway is in a state this operation does not handle (it is starting up or being removed).',
     'gateway_not_settled': 'The shared VPN gateway did not reach the expected state in time.',
     'gateway_not_ready': 'The shared VPN gateway is running but its management agent is not online yet.',
-    'gateway_address_mismatch': "The shared VPN gateway's Elastic IP is not attached to it, so its endpoint would change.",
+    'gateway_address_mismatch': "The shared VPN gateway's Elastic IP is not attached to it, so stopping or starting it would change its endpoint.",
     'environment_deployed': 'An environment is still deployed, so the shared VPN gateway stays running.',
     'environment_unreadable': 'An environment could not be shown to be not deployed, so the shared VPN gateway stays running.',
     'runs_unreadable': 'The orchestrator runs could not be listed, so it is not known whether a deploy is under way; the shared VPN gateway stays running.',
@@ -85,6 +85,7 @@ def stop(aws, base_id, sleep=time.sleep, seconds=WAIT_SECONDS):
     if gateway['state'] == 'pending':
         raise Refused('gateway_wrong_state')
     if gateway['state'] == 'running':
+        _address_attached(aws, base_id, gateway)           # a gateway without its own address would come back at a different one: the endpoint of every runner secret and issued VPN config
         try:
             aws('ec2', 'stop-instances', '--instance-ids', gateway['id'])
         except Exception:

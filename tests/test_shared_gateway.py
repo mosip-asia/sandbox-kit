@@ -116,7 +116,27 @@ class Stop(unittest.TestCase):
     def test_the_only_instance_action_is_stop_never_terminate(self):
         aws = FakeAws('running')
         sg.stop(aws, BASE, nothing)
-        self.assertTrue(set(aws.commands()) <= {'describe-instances', 'stop-instances'})
+        self.assertTrue(set(aws.commands()) <= {'describe-instances', 'describe-addresses', 'stop-instances'})
+
+    def test_a_gateway_without_its_own_address_is_not_stopped_because_it_would_come_back_elsewhere(self):
+        for kwargs in ({'address_instance': 'i-other'}, {'address_ip': '203.0.113.99'}):
+            aws = FakeAws('running', **kwargs)
+            with self.assertRaises(sg.Refused) as caught:
+                sg.stop(aws, BASE, nothing)
+            self.assertEqual(caught.exception.code, 'gateway_address_mismatch')
+            self.assertNotIn('stop-instances', aws.commands())
+
+    def test_an_unreadable_address_leaves_the_gateway_running_with_a_fixed_code(self):
+        aws = FakeAws('running')
+        aws.fail = 'describe-addresses'
+        with self.assertRaises(sg.Refused) as caught:
+            sg.stop(aws, BASE, nothing)
+        self.assertEqual(caught.exception.code, 'gateway_unreadable')
+        self.assertNotIn('stop-instances', aws.commands())
+
+    def test_an_already_stopped_gateway_needs_no_address_check(self):
+        aws = FakeAws('stopped', address_instance='i-other')
+        self.assertEqual(sg.stop(aws, BASE, nothing)['state'], 'stopped')
 
 
 class Start(unittest.TestCase):
