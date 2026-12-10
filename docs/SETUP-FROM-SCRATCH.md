@@ -411,7 +411,7 @@ After deployment, **Actions > Sandbox Kit personal VPN access** asks for the dep
 | Operation | What it does |
 | --- | --- |
 | `status` | Reads the deployment: held or released, stages, the recorded workload check, locks, stored certificate expiry, and next operations. Safe at any time. |
-| `deploy` | Builds, installs and verifies the workloads, then **keeps the environment running** (billed). A failure or a cancel before it is kept triggers teardown. With `public_access`, it then publishes the two public names and probes them. A re-run of a deploy never tears down. |
+| `deploy` | Builds, installs and verifies the workloads, then **keeps the environment running** (billed). A failure or a cancel before it is kept triggers teardown. With `public_access`, it then publishes the two public names and probes them. Never use **Re-run** on a deploy run: a re-run never tears down, but it skips what failed (register-id, the public entry) and could end green, so the run is turned red by `refuse_deploy_rerun`. After a failed or cancelled deploy, run `destroy` if anything is left, then start a new `deploy`. |
 | `pause` | Stops the hosts and keeps the disks. Disks, NAT and the gateway are still billed. |
 | `resume` | Starts the hosts and verifies the workloads. With `public_access`, it publishes the two names again and probes them. |
 | `verify` | Checks the workloads of a running deployment. |

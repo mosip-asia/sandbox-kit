@@ -254,8 +254,8 @@ class Callers(unittest.TestCase):
         names = re.findall(r'(?m)^  ([a-z_0-9]+):$', self.orchestrator)
         sections = {name: self.orchestrator.split('\n  %s:\n' % name, 1)[1].split('\n  ' + (names[i + 1] if i + 1 < len(names) else '\0') + ':\n', 1)[0]
                     for i, name in enumerate(names) if ('\n  %s:\n' % name) in self.orchestrator}
-        # the start chain waits for it, and so does the gateway start (both take the shared guard, so one runs after the other)
-        self.assertEqual(sorted(name for name, body in sections.items() if 'shared_document' in body), ['shared_gateway_start', 'start'])
+        # the start chain waits for it, and so does the gateway start (both take the shared guard, so one runs after the other); the re-run refusal waits for every job of a deploy
+        self.assertEqual(sorted(name for name, body in sections.items() if 'shared_document' in body), ['refuse_deploy_rerun', 'shared_gateway_start', 'start'])
 
 
 class RunningEnvironmentWithAStaleDocument(vpn_tests.Case):

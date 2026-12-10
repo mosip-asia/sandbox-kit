@@ -105,6 +105,46 @@ class Deploy(unittest.TestCase):
         for job in ('teardown_plan', 'teardown_apply'):                # they follow only a successful review of this attempt
             self.assertIn("needs.teardown_review.result == 'success'" if job == 'teardown_plan' else "needs.teardown_plan.result == 'success'", self.jobs[job]['if'])
 
+    def test_a_re_run_of_a_deploy_fails_through_a_job_that_waits_for_every_other_job(self):
+        """"Re-run failed jobs" carries over what succeeded, and keep_deployment is held to the first attempt on purpose, so register-id and the public entry were skipped and the run
+        ended green (7 and 9 Dec 2026). A job that is skipped in the first attempt stays skipped in a re-run unless it is a dependent of a job that failed (probe run 48448710790),
+        so the refusal waits for every job: whichever one failed, it is evaluated again and fails the run."""
+        job = 'refuse_deploy_rerun'
+        for reference in (False, True):
+            outputs = {('authorize_start', 'reference'): 'true' if reference else 'false', ('authorize_start', 'esignet_enabled'): 'false',
+                       ('authorize_start', 'public_entry_enabled'): 'true'}
+            first, _ = strict.simulate(self.workflow, {'operation': 'deploy'}, outputs)
+            again, _ = strict.simulate(self.workflow, {'operation': 'deploy', 'run_attempt': '2'}, outputs)
+            later, _ = strict.simulate(self.workflow, {'operation': 'start', 'run_attempt': '2'}, outputs)
+            with self.subTest(reference=reference):
+                self.assertEqual((first[job], again[job], later[job]), ('skipped', 'success', 'skipped'))
+                for closing in CLOSING:
+                    self.assertEqual(again[closing], 'skipped', closing)         # a re-run still reaches no teardown
+        # it waits for every job a deploy can run: only the other operations' families are left out, and a job added later must be added here
+        other = ('drill_', 'destroy_', 'end_', 'op_', 'esignet_')
+        every_deploy_job = {name for name in self.jobs if name != job and (name == 'end_shared_gateway_release' or not name.startswith(other))
+                            and name not in ('status', 'cancel', 'resume_checkpoint', 'resume_verify', 'chain_evidence') + LIFECYCLE}
+        self.assertEqual(set(self.jobs[job]['needs']), every_deploy_job)
+        self.assertIn("needs.resolve_profile.result == 'success'", self.jobs[job]['if'])
+        self.assertIn('exit 1', ' '.join(str(step.get('run', '')) for step in self.jobs[job]['steps']))
+
+    def test_every_job_that_does_work_in_the_called_workflows_refuses_a_re_run_of_a_deploy_as_its_first_step(self):
+        """"Re-run failed jobs" re-runs only the failed jobs of a called workflow and carries the rest over (probe run 48447505677: `precheck` succeeded and was carried over, only
+        `application` ran again). A refusal in one job is bypassed when another is the one that failed, so each job that does work carries it, ahead of anything else."""
+        wanted = {
+            'sandbox-kit-unattended-chain.yml': (('authorize', 'start', 'credentials'), "github.event.inputs.operation == 'deploy' && github.run_attempt != '1'"),
+            'sandbox-kit-orchestrator.yml': (('authorize_start',), "inputs.operation == 'deploy' && github.run_attempt != '1'"),
+        }
+        for name, (jobs, condition) in wanted.items():
+            workflow = workflow_graph.load(KIT / '.github/workflows' / name)['jobs']
+            for job in jobs:
+                with self.subTest(workflow=name, job=job):
+                    first = workflow[job]['steps'][0]
+                    self.assertEqual(first['name'], 'Refuse a re-run of a deploy')
+                    self.assertIn(condition, first['if'])
+                    self.assertIn('exit 1', first['run'])
+                    self.assertNotIn('uses', first)
+
     def test_pause_resume_and_verify_run_only_their_own_jobs_and_can_never_tear_down(self):
         expected = {'pause': ['op_check', 'op_review', 'op_plan', 'op_apply'],
                     'resume': ['op_check', 'op_review', 'op_plan', 'op_apply', 'op_verify'], 'verify': ['op_check', 'op_verify']}

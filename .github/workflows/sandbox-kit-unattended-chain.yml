@@ -40,6 +40,13 @@ jobs:
       KIT_ENVIRONMENT: ${{ inputs.environment }}
       KIT_LIFECYCLE_SCOPE: ${{ inputs.lifecycle_scope }}
     steps:
+      # Before anything is read or taken: a re-run of a deploy would build again without the first attempt's ownership decisions (a re-run of failed jobs carries over the jobs that succeeded, so every job of this workflow that does work carries the same first step).
+      # `github.event.inputs` is the caller's dispatch input; the development workflows have no `operation` input and are not affected.
+      - name: Refuse a re-run of a deploy
+        if: ${{ github.event.inputs.operation == 'deploy' && github.run_attempt != '1' }}
+        run: |
+          echo "::error title=A deploy cannot be re-run::Run destroy first if the environment exists, then start a new deploy."
+          exit 1
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: ${{ github.sha }}
@@ -128,6 +135,12 @@ jobs:
       KIT_DEV_HOLD_DAYS: ${{ inputs.hold_days }}
       KIT_DEV_RECOVERY_LIMIT: ${{ inputs.hold_days && '4' || '' }}
     steps:
+      # A re-run of a deploy is refused; see the first step of `authorize`.
+      - name: Refuse a re-run of a deploy
+        if: ${{ github.event.inputs.operation == 'deploy' && github.run_attempt != '1' }}
+        run: |
+          echo "::error title=A deploy cannot be re-run::Run destroy first if the environment exists, then start a new deploy."
+          exit 1
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: ${{ github.sha }}
@@ -173,6 +186,12 @@ jobs:
       KIT_LIFECYCLE_SCOPE: ${{ inputs.lifecycle_scope }}
       KIT_AUTHORIZATION_ID: ${{ needs.authorize.outputs.authorization_id }}
     steps:
+      # A re-run of a deploy is refused; see the first step of `authorize`.
+      - name: Refuse a re-run of a deploy
+        if: ${{ github.event.inputs.operation == 'deploy' && github.run_attempt != '1' }}
+        run: |
+          echo "::error title=A deploy cannot be re-run::Run destroy first if the environment exists, then start a new deploy."
+          exit 1
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: ${{ github.sha }}

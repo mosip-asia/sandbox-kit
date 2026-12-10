@@ -821,7 +821,7 @@ class Wiring(unittest.TestCase):
 
     def test_every_job_the_orchestrator_runs_is_known_to_the_collector_or_is_not_a_stage_job(self):
         jobs = self.workflow()
-        unknown = [n for n in jobs if ce.parse_job(n) is None and not re.match(r'^(resolve_profile|status|cancel|drill_|authorize_start|shared_document|shared_gateway_start|tls_prepare|start|resume_|destroy_|end_|op_|keep_deployment|register_app|chain_evidence|esignet_)', n)]
+        unknown = [n for n in jobs if ce.parse_job(n) is None and not re.match(r'^(resolve_profile|status|cancel|drill_|authorize_start|refuse_deploy_rerun|shared_document|shared_gateway_start|tls_prepare|start|resume_|destroy_|end_|op_|keep_deployment|register_app|chain_evidence|esignet_)', n)]
         self.assertEqual(unknown, [])
 
 

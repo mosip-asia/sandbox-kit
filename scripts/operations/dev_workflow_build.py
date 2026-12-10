@@ -105,11 +105,12 @@ def check_references(name, block, allowed):
 # What the orchestrator's jobs say only for `deploy` (keep the environment). No generated workflow offers it, so it is removed before any job is copied.
 DEPLOY_JOB = 'keep_deployment'
 # The public entry is published only after a kept `deploy`, so no generated workflow carries its job or the lines that enable it.
-DEPLOY_ONLY_JOBS = (DEPLOY_JOB, 'register_app', 'public_entry_publish', 'public_entry_public_probe', 'public_entry_private_probe', 'public_entry_probe_cleanup')
+DEPLOY_ONLY_JOBS = (DEPLOY_JOB, 'refuse_deploy_rerun', 'register_app', 'public_entry_publish', 'public_entry_public_probe', 'public_entry_private_probe', 'public_entry_probe_cleanup')
 DEPLOY_CLAUSES = ((" && (inputs.operation != 'deploy' || github.run_attempt == '1')", ''), (" || inputs.operation == 'deploy'\n", '\n'), (" && inputs.operation != 'deploy'", ''),
                   ("(needs.resume_apply.result == 'success' || inputs.operation == 'deploy')", "needs.resume_apply.result == 'success'"),
                   (" && needs.keep_deployment.result != 'success'", ''),
                   ("      KIT_OPERATION: ${{ inputs.operation }}\n", ''),
+                  ('      # "Re-run all jobs" of a deploy stops here, before the shared base, the gateway or the chain are touched. ("Re-run failed jobs" carries this job over; refuse_deploy_rerun and the guards in the chain cover that.)\n      - name: Refuse a re-run of a deploy\n        if: ${{ inputs.operation == \'deploy\' && github.run_attempt != \'1\' }}\n        run: |\n          echo "::error title=A deploy cannot be re-run::Run destroy first if the environment exists, then start a new deploy."\n          exit 1\n', ''),
                   ("      public_entry_enabled: ${{ steps.capability.outputs.public_entry_enabled }}\n", ''),
                   ("              # The two-application selection is the only one the public entry supports (registered config, checked again by the chain).\n"
                    "              public = env['profile'] in ('rdi-reference', 'hackathon') and set(ke.selected_public_applications(os.environ['KIT_ENVIRONMENT'], config)) == {'register-id', 'iam'}\n"

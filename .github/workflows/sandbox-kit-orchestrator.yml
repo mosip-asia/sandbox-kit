@@ -239,6 +239,12 @@ jobs:
       KIT_LIFECYCLE_SCOPE: ${{ 'rehearsal-and-teardown' }}
       KIT_OPERATION: ${{ inputs.operation }}
     steps:
+      # "Re-run all jobs" of a deploy stops here, before the shared base, the gateway or the chain are touched. ("Re-run failed jobs" carries this job over; refuse_deploy_rerun and the guards in the chain cover that.)
+      - name: Refuse a re-run of a deploy
+        if: ${{ inputs.operation == 'deploy' && github.run_attempt != '1' }}
+        run: |
+          echo "::error title=A deploy cannot be re-run::Run destroy first if the environment exists, then start a new deploy."
+          exit 1
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: ${{ github.sha }}
@@ -1097,6 +1103,21 @@ jobs:
     with:
       environment: ${{ needs.resolve_profile.outputs.environment }}
       chain_id: ${{ needs.authorize_start.outputs.authorization_id }}
+
+  refuse_deploy_rerun:
+    # A deploy is never re-run. "Re-run failed jobs" carries over what succeeded, and keep_deployment is held to the first attempt on purpose, so everything that needs it (register-id,
+    # the public entry) is skipped and the run still ends green. This job waits for every job of the run, so it is a dependent of whichever job failed; a dependent is evaluated again
+    # in a re-run, and this one fails it (probe run 48448710790). A job that is not a dependent of the failed one stays skipped in a re-run, which is why it needs all of them.
+    # "Re-run all jobs" is refused earlier, by authorize_start.
+    if: ${{ always() && inputs.operation == 'deploy' && github.run_attempt != '1' && needs.resolve_profile.result == 'success' }}
+    needs: [resolve_profile, authorize_start, shared_document, shared_gateway_start, tls_prepare, start, artifact_prepare, capacity_review, capacity_plan, capacity_apply, hosts_review, hosts_deploy, hosts_inspect, obs_review, obs_plan, obs_apply, ranch_review, ranch_plan, ranch_apply, platform_review, platform_plan, platform_apply, mosip_review, mosip_plan, mosip_apply, mosip_review_r1, mosip_plan_r1, mosip_apply_r1, mosip_review_r2, mosip_plan_r2, mosip_apply_r2, mosip_review_r3, mosip_plan_r3, mosip_apply_r3, mosip_review_r4, mosip_plan_r4, mosip_apply_r4, mosip_final, verify, routing_diag, keep_deployment, register_app, public_entry_publish, public_entry_public_probe, public_entry_private_probe, public_entry_probe_cleanup, teardown_review, teardown_plan, teardown_apply, inventory, abandon, start_release, end_shared_gateway_release]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Refuse
+        run: |
+          echo "::error title=A deploy cannot be re-run::This is attempt ${{ github.run_attempt }} of a deploy. A re-run skips the work that failed (register-id, the public entry) and can still end green. If the environment exists, run destroy first; then start a new deploy."
+          exit 1
 
   chain_evidence:
     # Read-only, last, and never a gate: nothing needs it, it cannot fail the run (continue-on-error), and its own errors are
