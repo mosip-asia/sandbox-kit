@@ -16,6 +16,7 @@ jobs:
       - id: s
         run: echo "flag=true" >> "$GITHUB_OUTPUT"
   keep:
+    if: ${{ !cancelled() && github.run_attempt == '1' }}
     needs: [authorize]
     runs-on: ubuntu-24.04
     steps:
