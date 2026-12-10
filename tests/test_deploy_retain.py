@@ -130,20 +130,45 @@ class Deploy(unittest.TestCase):
 
     def test_every_job_that_does_work_in_the_called_workflows_refuses_a_re_run_of_a_deploy_as_its_first_step(self):
         """"Re-run failed jobs" re-runs only the failed jobs of a called workflow and carries the rest over (probe run 48447505677: `precheck` succeeded and was carried over, only
-        `application` ran again). A refusal in one job is bypassed when another is the one that failed, so each job that does work carries it, ahead of anything else."""
+        `application` ran again). A refusal in one job is bypassed when another is the one that failed, so every job carries it, ahead of anything else. The jobs are read from
+        each workflow, so a job added later is checked too."""
         wanted = {
-            'sandbox-kit-unattended-chain.yml': (('authorize', 'start', 'credentials'), "github.event.inputs.operation == 'deploy' && github.run_attempt != '1'"),
-            'sandbox-kit-orchestrator.yml': (('authorize_start',), "inputs.operation == 'deploy' && github.run_attempt != '1'"),
+            'sandbox-kit-unattended-chain.yml': ("github.event.inputs.operation == 'deploy' && github.run_attempt != '1'", ('authorize', 'start', 'credentials')),
+            'sandbox-kit-app-update.yml': ("inputs.refuse_rerun && github.run_attempt != '1'", None),
+            'sandbox-kit-reference-stages.yml': ("inputs.refuse_rerun && github.run_attempt != '1'", None),
+            'sandbox-kit-chain-private-probe.yml': ("inputs.refuse_rerun && github.run_attempt != '1'", None),
+            'sandbox-kit-orchestrator.yml': ("inputs.operation == 'deploy' && github.run_attempt != '1'", ('authorize_start',)),
         }
-        for name, (jobs, condition) in wanted.items():
-            workflow = workflow_graph.load(KIT / '.github/workflows' / name)['jobs']
+        for name, (condition, listed) in wanted.items():
+            workflow = workflow_graph.load(KIT / '.github/workflows' / name)
+            jobs = listed or [job for job, body in workflow['jobs'].items() if 'steps' in body]
+            self.assertTrue(jobs, name)
             for job in jobs:
                 with self.subTest(workflow=name, job=job):
-                    first = workflow[job]['steps'][0]
+                    first = workflow['jobs'][job]['steps'][0]
                     self.assertEqual(first['name'], 'Refuse a re-run of a deploy')
                     self.assertIn(condition, first['if'])
                     self.assertIn('exit 1', first['run'])
                     self.assertNotIn('uses', first)
+            if listed is None:                                                    # only the orchestrator's post-keep deploy jobs turn it on; every other caller leaves it off
+                on = workflow.get('on') or workflow.get(True)
+                self.assertEqual(on['workflow_call']['inputs']['refuse_rerun'], {'required': False, 'type': 'boolean', 'default': False}, name)
+
+    def test_only_the_jobs_after_the_keep_turn_the_refusal_on_and_they_are_let_through_on_a_re_run(self):
+        """The keep clause of the post-keep jobs is widened so a re-run evaluates them again and their called workflow refuses (probe 48452231064: only `application` re-ran,
+        its first step failed it, the run ended red). Everything else in their conditions (operation, profile, public access) is unchanged."""
+        on = {name for name, job in self.jobs.items() if (job.get('with') or {}).get('refuse_rerun') is True}
+        self.assertEqual(on, {'register_app', 'public_entry_publish', 'public_entry_private_probe', 'public_entry_probe_cleanup'})
+        for name in ('register_app', 'public_entry_publish'):
+            condition = self.jobs[name]['if']
+            self.assertIn("(needs.keep_deployment.result == 'success' || github.run_attempt != '1')", condition, name)
+            self.assertIn("inputs.operation == 'deploy'", condition, name)
+            self.assertNotIn("needs.keep_deployment.result == 'success' &&", condition, name)
+        self.assertIn("needs.authorize_start.outputs.public_entry_enabled == 'true'", self.jobs['public_entry_publish']['if'])
+        self.assertIn("needs.register_app.result == 'success'", self.jobs['public_entry_publish']['if'])
+        for name in self.jobs:
+            if name not in on:
+                self.assertNotIn('refuse_rerun', str(self.jobs[name].get('with') or {}), name)
 
     def test_pause_resume_and_verify_run_only_their_own_jobs_and_can_never_tear_down(self):
         expected = {'pause': ['op_check', 'op_review', 'op_plan', 'op_apply'],

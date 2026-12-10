@@ -4,6 +4,7 @@ run-name: Stages | ${{ inputs.environment }} | ${{ inputs.action }} | ${{ inputs
 'on':
   workflow_call:
     inputs:
+      refuse_rerun: { required: false, type: boolean, default: false }
       environment: { required: true, type: string }
       action: { required: true, type: string }
       stage: { required: true, type: string }
@@ -37,6 +38,13 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
+      # Passed only by the orchestrator's deploy jobs that run after the environment is kept. "Re-run failed jobs" re-runs only the failed jobs of this workflow, so every job
+      # refuses a re-run as its first step; the steps after it that still run (always()) only disconnect and remove local temporary files.
+      - name: Refuse a re-run of a deploy
+        if: ${{ inputs.refuse_rerun && github.run_attempt != '1' }}
+        run: |
+          echo "::error title=A deploy cannot be re-run::This is attempt ${{ github.run_attempt }} of a deploy. Run destroy first if the environment exists, then start a new deploy."
+          exit 1
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
           persist-credentials: false
@@ -194,6 +202,13 @@ jobs:
       compiler_review: ${{ steps.run_chain.outputs.compiler_review }}
       compile_run: ${{ steps.run_chain.outputs.compile_run }}
     steps:
+      # Passed only by the orchestrator's deploy jobs that run after the environment is kept. "Re-run failed jobs" re-runs only the failed jobs of this workflow, so every job
+      # refuses a re-run as its first step; the steps after it that still run (always()) only disconnect and remove local temporary files.
+      - name: Refuse a re-run of a deploy
+        if: ${{ inputs.refuse_rerun && github.run_attempt != '1' }}
+        run: |
+          echo "::error title=A deploy cannot be re-run::This is attempt ${{ github.run_attempt }} of a deploy. Run destroy first if the environment exists, then start a new deploy."
+          exit 1
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
           persist-credentials: false

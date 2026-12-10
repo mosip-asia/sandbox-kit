@@ -8,6 +8,7 @@ run-name: Application update | ${{ inputs.operation }} | ${{ inputs.environment 
   # The orchestrator calls this to install the pinned image; people dispatch it for every other change.
   workflow_call:
     inputs:
+      refuse_rerun: { required: false, type: boolean, default: false }
       operation: { required: true, type: string }
       environment: { required: true, type: string }
       chain_id: { required: true, type: string }
@@ -53,6 +54,13 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
+      # Passed only by the orchestrator's deploy jobs that run after the environment is kept. "Re-run failed jobs" re-runs only the failed jobs of this workflow, so every job
+      # refuses a re-run as its first step; the steps after it that still run (always()) only disconnect and remove local temporary files.
+      - name: Refuse a re-run of a deploy
+        if: ${{ inputs.refuse_rerun && github.run_attempt != '1' }}
+        run: |
+          echo "::error title=A deploy cannot be re-run::This is attempt ${{ github.run_attempt }} of a deploy. Run destroy first if the environment exists, then start a new deploy."
+          exit 1
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
@@ -77,6 +85,13 @@ jobs:
       IMAGE_DIGEST: ${{ inputs.image_digest }}
       IF_ABSENT: ${{ inputs.if_absent }}
     steps:
+      # Passed only by the orchestrator's deploy jobs that run after the environment is kept. "Re-run failed jobs" re-runs only the failed jobs of this workflow, so every job
+      # refuses a re-run as its first step; the steps after it that still run (always()) only disconnect and remove local temporary files.
+      - name: Refuse a re-run of a deploy
+        if: ${{ inputs.refuse_rerun && github.run_attempt != '1' }}
+        run: |
+          echo "::error title=A deploy cannot be re-run::This is attempt ${{ github.run_attempt }} of a deploy. Run destroy first if the environment exists, then start a new deploy."
+          exit 1
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false

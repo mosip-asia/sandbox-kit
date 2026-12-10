@@ -970,11 +970,14 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
   register_app:
+    # On a re-run (attempt 2 or later) keep_deployment is held to the first attempt; the widened keep clause lets this job be evaluated again so that the called workflow's
+    # first step refuses the re-run (refuse_rerun) and the run turns red, instead of being skipped while the run ends green.
     # RDI, or any environment that selected public access: installs the pinned register-id when it is absent, so no follow-up run is needed and a chosen image is never replaced.
-    if: ${{ !cancelled() && inputs.operation == 'deploy' && (inputs.profile == 'rdi-reference' || needs.authorize_start.outputs.public_entry_enabled == 'true') && needs.keep_deployment.result == 'success' && needs.resolve_profile.result == 'success' }}
+    if: ${{ !cancelled() && inputs.operation == 'deploy' && (inputs.profile == 'rdi-reference' || needs.authorize_start.outputs.public_entry_enabled == 'true') && (needs.keep_deployment.result == 'success' || github.run_attempt != '1') && needs.resolve_profile.result == 'success' }}
     needs: [authorize_start, start, keep_deployment, resolve_profile]
     uses: ./.github/workflows/sandbox-kit-app-update.yml
     with:
+      refuse_rerun: true
       operation: deploy
       environment: ${{ needs.resolve_profile.outputs.environment }}
       chain_id: ${{ needs.start.outputs.chain_id }}
@@ -985,10 +988,11 @@ jobs:
     # `deploy` only, after the verified deployment was kept. Nothing in the teardown path depends on this job, so its failure can never
     # start a teardown: if a publish attempt fails, the chain itself removes the whole entry and the verified deployment stays. To try
     # again, `destroy` the deployment and run a new `deploy`.
-    if: ${{ (!cancelled() && inputs.operation == 'deploy' && needs.keep_deployment.result == 'success' && needs.register_app.result == 'success' && needs.authorize_start.outputs.public_entry_enabled == 'true') && needs.resolve_profile.result == 'success' }}
+    if: ${{ (!cancelled() && inputs.operation == 'deploy' && (needs.keep_deployment.result == 'success' || github.run_attempt != '1') && needs.register_app.result == 'success' && needs.authorize_start.outputs.public_entry_enabled == 'true') && needs.resolve_profile.result == 'success' }}
     needs: [authorize_start, start, capacity_review, hosts_review, keep_deployment, register_app, resolve_profile]
     uses: ./.github/workflows/sandbox-kit-reference-stages.yml
     with:
+      refuse_rerun: true
       environment: ${{ needs.resolve_profile.outputs.environment }}
       action: chain
       stage: public-entry
@@ -1025,6 +1029,7 @@ jobs:
     needs: [start, public_entry_public_probe, resolve_profile]
     uses: ./.github/workflows/sandbox-kit-chain-private-probe.yml
     with:
+      refuse_rerun: true
       environment: ${{ needs.resolve_profile.outputs.environment }}
       chain_id: ${{ needs.start.outputs.chain_id }}
     secrets: inherit
@@ -1034,6 +1039,7 @@ jobs:
     needs: [start, capacity_review, public_entry_public_probe, public_entry_private_probe, resolve_profile]
     uses: ./.github/workflows/sandbox-kit-reference-stages.yml
     with:
+      refuse_rerun: true
       environment: ${{ needs.resolve_profile.outputs.environment }}
       action: chain
       stage: public-entry
