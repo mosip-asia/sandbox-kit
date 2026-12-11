@@ -20,7 +20,7 @@ class AppUpdateWorkflow(unittest.TestCase):
         import app_register_id
         import kit_environments
 
-        def run(profile):
+        def run(profile, operation):
             reached = mock.Mock(side_effect=RuntimeError('past_the_profile_check'))
             out = io.StringIO()
             with tempfile.TemporaryDirectory() as work, \
@@ -29,16 +29,18 @@ class AppUpdateWorkflow(unittest.TestCase):
                     mock.patch.object(app_register_id, 'pin', reached), \
                     contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
                 try:
-                    app_register_id.main(['--operation', 'check', '--environment', 'e', '--chain-id', 'chain-123456',
+                    app_register_id.main(['--operation', operation, '--environment', 'e', '--chain-id', 'chain-123456',
                                           '--helm', 'helm', '--kubectl', 'kubectl', '--work', work])
                 except SystemExit:
                     pass
             return out.getvalue(), reached
         for profile in ('rdi-reference', 'hackathon'):
-            output, reached = run(profile)
-            self.assertNotIn('profile_is_not_supported', output, profile)
-            reached.assert_called_once()          # the runner got past the profile check to pin()
-        output, reached = run('something-else')
+            for operation in ('check', 'face-login'):
+                with self.subTest(profile=profile, operation=operation):
+                    output, reached = run(profile, operation)
+                    self.assertNotIn('profile_is_not_supported', output)
+                    reached.assert_called_once()  # the runner got past the profile check to pin()
+        output, reached = run('something-else', 'face-login')
         self.assertIn('profile_is_not_supported', output)
         reached.assert_not_called()
 
@@ -57,7 +59,7 @@ class AppUpdateWorkflow(unittest.TestCase):
         self.assertIn('scripts/diagnostics/app_register_id.py', workflow)
         self.assertIn('^sha256:[0-9a-f]{64}$', workflow)
         self.assertIn('verify-authorized-actor', workflow)
-        self.assertIn('^(check|deploy|rollback|status)$', workflow)
+        self.assertIn('^(check|deploy|face-login|rollback|status)$', workflow)
         self.assertNotIn('  rehearse:', workflow)
 
     def test_the_lifecycle_installs_the_application_before_publishing_and_never_replaces_it(self):

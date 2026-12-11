@@ -81,9 +81,11 @@ class Tools:
 
 
 class Admin:
-    """Enough of Keycloak's admin API, keyed by client ID."""
+    """Enough of Keycloak's admin API: realms, and in each realm its clients keyed by client ID."""
     def __init__(self):
-        self.clients = {name: {'id': 'c-' + name, 'clientId': name} for name in ('mosip-regproc-client', 'realm-management')}
+        self.realms = {'mosip': {'realm': 'mosip'}}
+        self.clients = {'mosip': {name: {'id': 'c-' + name, 'clientId': name} for name in ('mosip-regproc-client', 'realm-management')}}
+        self.roles = {'mosip': set()}                 # the mosip realm answers any role, like the deployment's
         self.calls, self.client_roles, self.realm_roles, self.mappers = [], [], [], []
 
     def __call__(self, request, timeout=None):
@@ -93,38 +95,61 @@ class Admin:
         body = request.data
         if path.endswith('/protocol/openid-connect/token'):
             return self.answer(200, {'access_token': 't'})
-        path = path.replace('/admin/realms/mosip', '')
+        if path == '/admin/realms' and method == 'POST':
+            item = json.loads(body)
+            self.realms[item['realm']] = item
+            self.clients[item['realm']] = {'realm-management': {'id': 'c-realm-management', 'clientId': 'realm-management'}}
+            self.roles[item['realm']] = set()
+            return self.answer(201, None)
+        realm, _, rest = path.removeprefix('/admin/realms/').partition('/')
+        path = '/' + rest if rest else ''
+        if realm not in self.realms:
+            return self.answer(404, None)
+        clients = self.clients[realm]
+        if path == '' and method == 'PUT':                    # like Keycloak: the attributes sent replace the realm's attributes
+            self.realms[realm] = dict(self.realms[realm], **json.loads(body))
+            return self.answer(204, None)
+        if path == '':
+            return self.answer(200, self.realms[realm])
         if method == 'GET' and path == '/clients':
             wanted = urllib.parse.parse_qs(url.query)['clientId'][0]
-            return self.answer(200, [self.clients[wanted]] if wanted in self.clients else [])
+            return self.answer(200, [clients[wanted]] if wanted in clients else [])
         if method == 'POST' and path == '/clients':
             item = json.loads(body)
-            self.clients[item['clientId']] = dict(item, id='c-' + item['clientId'])
+            clients[item['clientId']] = dict(item, id='c-' + item['clientId'])
             return self.answer(201, None)
         if path.endswith('/protocol-mappers/models'):
             if method == 'GET':
-                return self.answer(200, [m for c, m in self.mappers if c == path.split('/')[2]])
-            self.mappers.append((path.split('/')[2], json.loads(body)))
+                return self.answer(200, [m for r, c, m in self.mappers if (r, c) == (realm, path.split('/')[2])])
+            self.mappers.append((realm, path.split('/')[2], json.loads(body)))
             return self.answer(201, None)
         if method == 'PUT':
             item = json.loads(body)
-            self.clients[item['clientId']] = item
+            clients[item['clientId']] = item
             return self.answer(204, None)
         if method == 'DELETE':
             ident = path.rsplit('/', 1)[1]
-            self.clients = {k: v for k, v in self.clients.items() if v['id'] != ident}
+            self.clients[realm] = {k: v for k, v in clients.items() if v['id'] != ident}
             return self.answer(204, None)
         if path.endswith('/service-account-user'):
             return self.answer(200, {'id': 'user-of-' + path.split('/')[2]})
-        if '/roles/' in path:
+        if method == 'POST' and path == '/roles':
+            self.roles[realm].add(json.loads(body)['name'])
+            return self.answer(201, None)
+        if path.startswith('/roles/'):
+            name = path.rsplit('/', 1)[1]
+            if realm != 'mosip' and name not in self.roles[realm]:
+                return self.answer(404, None)
+            return self.answer(200, {'id': name, 'name': name})
+        if '/clients/' in path and '/roles/' in path:
             return self.answer(200, {'id': path.rsplit('/', 1)[1], 'name': path.rsplit('/', 1)[1]})
         if path.endswith('/role-mappings/realm'):
             self.realm_roles += [(path.split('/')[2], role['name']) for role in json.loads(body)]
             return self.answer(204, None)
         if '/role-mappings/clients/' in path:
-            self.client_roles += [(path.split('/')[2], role['name']) for role in json.loads(body)]
+            self.client_roles += [(realm, path.split('/')[2], role['name']) for role in json.loads(body)]
             return self.answer(204, None)
-        raise AssertionError((method, path))
+        raise AssertionError((method, realm, path))
 
     @staticmethod
     def answer(status, document):
@@ -260,20 +285,57 @@ class Operations(unittest.TestCase):
 
     def test_three_dedicated_clients_with_only_their_roles_and_no_existing_client_changed(self):
         self.deploy()
-        self.assertFalse(self.admin.clients['register-id']['directAccessGrantsEnabled'])
-        self.assertEqual(self.admin.clients['register-id']['redirectUris'], ['https://register.e1.example.org/api/login/callback'])
-        self.assertEqual(sorted(self.admin.client_roles), [('user-of-c-register-id-admin', 'manage-users'), ('user-of-c-register-id-admin', 'view-users')])
+        login, admin, idrepo = (self.admin.clients[realm][name] for realm, name in (('register-id', 'register-id'), ('register-id', 'register-id-admin'),
+                                                                                        ('mosip', 'register-id-idrepo')))
+        self.assertFalse(login['directAccessGrantsEnabled'])
+        self.assertEqual(login['redirectUris'], ['https://register.e1.example.org/api/login/callback', 'https://register.e1.example.org/api/desk/login/callback'])
+        self.assertEqual(sorted(self.admin.client_roles), [('register-id', 'user-of-c-register-id-admin', 'manage-users'),
+                                                            ('register-id', 'user-of-c-register-id-admin', 'view-users')])
         self.assertEqual(sorted(self.admin.realm_roles), [('user-of-c-register-id-idrepo', 'ID_REPOSITORY'), ('user-of-c-register-id-idrepo', 'REGISTRATION_PROCESSOR')])
-        self.assertEqual([m['config']['included.client.audience'] for _, m in self.admin.mappers], ['mosip-regproc-client'])
+        self.assertEqual(sorted((r, m['name']) for r, _, m in self.admin.mappers), [('mosip', 'mosip-audience'), ('register-id', 'uin')])
+        self.assertEqual(next(m for _, _, m in self.admin.mappers if m['name'] == 'mosip-audience')['config']['included.client.audience'], 'mosip-regproc-client')
         changed = [path for method, path in self.admin.calls if method != 'GET' and 'mosip-regproc-client' in path]
         self.assertEqual(changed, [])
         data = {k: base64.b64decode(v).decode() for k, v in self.tools.secret.items()}
         self.assertEqual(set(data), set(app.SECRET_KEYS))
-        self.assertEqual(data['IDREPO_CLIENT_SECRET'], self.admin.clients['register-id-idrepo']['secret'])
-        self.assertEqual(data['KEYCLOAK_ADMIN_CLIENT_SECRET'], self.admin.clients['register-id-admin']['secret'])
+        self.assertEqual(data['IDREPO_CLIENT_SECRET'], idrepo['secret'])
+        self.assertEqual(data['KEYCLOAK_ADMIN_CLIENT_SECRET'], admin['secret'])
+        self.assertTrue(data['FACE_LOGIN_REDEEM_SECRET'])
         self.assertNotIn('pw', data.values())
         command_lines = ' '.join(' '.join(rest) for _, _, rest, _ in self.tools.calls)
         self.assertFalse(any(value and value in command_lines for value in data.values()))
+
+    def test_people_log_in_to_a_realm_of_its_own_and_the_mosip_realm_gets_only_the_identity_client(self):
+        self.deploy()
+        realm = self.admin.realms['register-id']
+        self.assertEqual((realm['enabled'], realm['loginWithEmailAllowed'], realm['attributes'][app.LABEL_OWNER]), (True, True, ENVIRONMENT))
+        self.assertEqual(realm['attributes']['frontendUrl'], 'https://iam.e1.example.org/auth')   # as the deployment sets on the mosip realm
+        self.assertEqual(self.admin.roles['register-id'], {'officer', 'admin'})
+        self.assertEqual(set(self.admin.clients['register-id']), {'realm-management', 'register-id', 'register-id-admin'})
+        self.assertEqual(set(self.admin.clients['mosip']), {'mosip-regproc-client', 'realm-management', 'register-id-idrepo'})
+        mosip_writes = {path for method, path in self.admin.calls if method != 'GET' and path.startswith('/admin/realms/mosip/')}
+        self.assertTrue(all('c-register-id-idrepo' in path or path == '/admin/realms/mosip/clients' for path in mosip_writes), mosip_writes)
+        self.assertFalse(any(method != 'GET' and (path.startswith('/admin/realms/mosip/roles') or 'authentication' in path) for method, path in self.admin.calls))
+        values = app.values(DOMAIN, ENVIRONMENT, self.manifest['image']['digest'], self.manifest)['keycloak']
+        self.assertEqual((values['realm'], values['idrepoRealm']), ('register-id', 'mosip'))
+
+    def test_a_realm_made_before_the_frontend_url_gets_it_and_keeps_its_mark(self):
+        self.admin.realms['register-id'] = {'realm': 'register-id', 'attributes': {app.LABEL_OWNER: ENVIRONMENT, 'other': 'kept'}}
+        self.admin.clients['register-id'] = {'realm-management': {'id': 'c-realm-management', 'clientId': 'realm-management'}}
+        self.admin.roles['register-id'] = set()
+        self.deploy()
+        self.assertEqual(self.admin.realms['register-id']['attributes'],
+                         {app.LABEL_OWNER: ENVIRONMENT, 'other': 'kept', 'frontendUrl': 'https://iam.e1.example.org/auth'})
+        puts = [path for method, path in self.admin.calls if method == 'PUT' and path == '/admin/realms/register-id']
+        self.deploy()                                                # a second deploy finds it right and changes nothing
+        self.assertEqual(len([path for method, path in self.admin.calls if method == 'PUT' and path == '/admin/realms/register-id']), len(puts))
+
+    def test_a_realm_of_the_same_name_that_is_not_ours_is_refused_before_any_change(self):
+        self.admin.realms['register-id'] = {'realm': 'register-id', 'attributes': {}}
+        self.admin.clients['register-id'], self.admin.roles['register-id'] = {}, set()
+        with self.assertRaisesRegex(app.Refused, 'realm_exists_and_is_not_ours'):
+            self.deploy()
+        self.assertEqual([c for c in self.admin.calls if c[0] != 'GET' and not c[1].endswith('/token')], [])
 
     def test_an_upgrade_keeps_the_secrets_and_a_rollback_returns_to_the_previous_good_revision(self):
         self.deploy()
@@ -299,14 +361,17 @@ class Operations(unittest.TestCase):
         with self.assertRaisesRegex(app.Refused, 'namespace_exists_and_is_not_ours'):
             self.deploy()
         self.tools.namespace = None
+        self.admin.realms['register-id'] = {'realm': 'register-id', 'attributes': {app.LABEL_OWNER: ENVIRONMENT}}
+        self.admin.clients['register-id'], self.admin.roles['register-id'] = {}, set()
         for name in app.CLIENTS:
+            realm = 'mosip' if name == app.IDREPO_CLIENT else 'register-id'
             with self.subTest(name):
-                self.admin.clients[name] = {'id': 'x', 'clientId': name, 'attributes': {app.LABEL_OWNER: 'another-environment'}}
+                self.admin.clients[realm][name] = {'id': 'x', 'clientId': name, 'attributes': {app.LABEL_OWNER: 'another-environment'}}
                 with self.assertRaisesRegex(app.Refused, 'client_exists_and_is_not_ours'):
                     self.deploy()
                 with self.assertRaisesRegex(app.Refused, 'client_exists_and_is_not_ours'):
                     app.remove(self.cluster(), self.keycloak(), ENVIRONMENT)
-                del self.admin.clients[name]
+                del self.admin.clients[realm][name]
         self.assertEqual([c for c in self.tools.calls if c[2][0] in ('apply', 'delete', 'upgrade', 'uninstall')], [])
         self.assertEqual([c for c in self.admin.calls if c[0] != 'GET' and not c[1].endswith('/token')], [])
 
@@ -319,7 +384,9 @@ class Operations(unittest.TestCase):
         self.deploy()
         result = app.remove(self.cluster(), self.keycloak(), ENVIRONMENT)
         self.assertEqual((result['namespace_removed'], result['keycloak_clients_removed'], result['namespace_present_after']), (True, 3, False))
-        self.assertEqual(set(self.admin.clients), {'mosip-regproc-client', 'realm-management'})
+        self.assertEqual(set(self.admin.clients['mosip']), {'mosip-regproc-client', 'realm-management'})
+        self.assertEqual(set(self.admin.clients['register-id']), {'realm-management'})
+        self.assertIn('register-id', self.admin.realms)         # the realm and its people stay
         self.assertTrue(any(rest[0] == 'uninstall' for binary, _, rest, _ in self.tools.calls if binary == 'helm'))
         self.assertEqual([rest[2] for _, _, rest, _ in self.tools.calls if rest[:2] == ('delete', 'namespace')], [app.NAMESPACE])
         again = app.remove(self.cluster(), self.keycloak(), ENVIRONMENT)

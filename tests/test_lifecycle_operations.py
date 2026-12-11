@@ -65,7 +65,7 @@ class Operate(LaterRun):
         deployment.s3.head_object = head
         chain_stage_output.retain(deployment.environment, CHAIN, 'mosip', 'plan', 1, work, list(files), store=deployment.store)
 
-    def check(self, deployment, operation, *, run_id=None, runs=None):
+    def check(self, deployment, operation, *, run_id=None, runs=None, retry_public_entry=False):
         run_id = run_id or deployment.next_run()
         if runs:
             deployment.runs += runs
@@ -75,7 +75,8 @@ class Operate(LaterRun):
             deployment.environment, operation, run_id=run_id, actions=actions, event=event, config=CONFIG, store=deployment.store,
             collectors=deployment.collectors(), instances=lambda: [h['State']['Name'] for h in self.machines.hosts.values()],
             reconcile_guard=lambda: deployment.reconcile(int(run_id)),
-            read_json_for=lambda chain: deployment_store.evidence_reader(deployment.store, deployment.environment, chain), now=NOW), actions
+            read_json_for=lambda chain: deployment_store.evidence_reader(deployment.store, deployment.environment, chain), now=NOW,
+            retry_public_entry=retry_public_entry), actions
 
     def host_operation(self, deployment, action, die_after=None):
         """The check, then the jobs the orchestrator runs for pause or resume, using exactly what the check wrote."""
@@ -225,6 +226,43 @@ class TwoCycles(Operate):
         result = self.host_operation(deployment, 'pause')
         self.assertEqual([row['was'] for row in result['settled']], ['evidence_without_state'])
         self.assertEqual(self.attempts(deployment, 'pause'), ['expired', 'applied'])
+
+
+class PublicationRetry(Operate):
+    def test_verify_retry_authorizes_public_entry_on_both_profiles(self):
+        for environment in (RDI, HACKATHON):
+            with self.subTest(environment=environment), mock.patch.dict(CONFIG['environments'][environment],
+                    {'public_access': {'applications': ['register-id', 'iam']}}):
+                deployment = self.deployed(environment)
+                result, actions = self.check(deployment, 'verify', retry_public_entry=True)
+                authorization = deployment.store.read(result['authorization_id'])[0]
+                self.assertEqual(authorization['stages'], {'public-entry': ['cleanup', 'deploy', 'plan']})
+                self.assertTrue(result['public_entry_enabled'])
+                self.assertEqual((result['chain_id'], result['capacity_attempt'], result['hosts_attempt']), (CHAIN, 1, 1))
+                self.assertEqual(result['capacity_review_sha256'], hashlib.sha256(deployment.capacity_review).hexdigest())
+                plan = chain_gate.authorize(environment, CHAIN, 'public-entry', 'plan', actions=actions, config=CONFIG,
+                                            store=deployment.store, now=NOW, operation=result['authorization_id'])
+                self.assertEqual(plan['attempt'], 1)
+
+    def test_plain_verify_does_not_authorize_public_entry(self):
+        for environment in (RDI, HACKATHON):
+            with self.subTest(environment=environment):
+                result, _ = self.check(self.deployed(environment), 'verify')
+                self.assertFalse(result['public_entry_enabled'])
+                self.assertEqual(result['authorization_id'], '')
+
+    def test_retry_refuses_other_operations_and_unselected_public_access(self):
+        for environment in (RDI, HACKATHON):
+            for operation in ('pause', 'resume'):
+                with self.subTest(environment=environment, operation=operation):
+                    with self.assertRaises(lifecycle.LifecycleRefused) as refused:
+                        self.check(self.deployed(environment), operation, retry_public_entry=True)
+                    self.assertEqual(refused.exception.code, 'operation')
+            with self.subTest(environment=environment, public=False):
+                with mock.patch.object(lifecycle, 'public_entry_selected', return_value=False):
+                    with self.assertRaises(lifecycle.LifecycleRefused) as refused:
+                        self.check(self.deployed(environment), 'verify', retry_public_entry=True)
+                self.assertEqual(refused.exception.code, 'public_entry_not_configured')
 
 
 class Refusals(Operate):

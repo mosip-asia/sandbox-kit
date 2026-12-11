@@ -92,10 +92,18 @@ spec:
               value: {{ required "keycloak.adminClientId is required" .Values.keycloak.adminClientId | quote }}
             - name: IDREPO_CLIENT_ID
               value: {{ required "keycloak.idrepoClientId is required" .Values.keycloak.idrepoClientId | quote }}
+            {{- if .Values.keycloak.idrepoRealm }}
+            - name: IDREPO_KEYCLOAK_REALM
+              value: {{ .Values.keycloak.idrepoRealm | quote }}
+            {{- end }}
             - name: KEYCLOAK_OIDC_CLIENT_ID
               value: {{ required "keycloak.oidcClientId is required" .Values.keycloak.oidcClientId | quote }}
             - name: KEYCLOAK_OIDC_REDIRECT_URI
               value: {{ required "keycloak.redirectUri is required" .Values.keycloak.redirectUri | quote }}
+            {{- if .Values.keycloak.deskRedirectUri }}
+            - name: KEYCLOAK_DESK_REDIRECT_URI
+              value: {{ .Values.keycloak.deskRedirectUri | quote }}
+            {{- end }}
             - name: REGISTER_ID_COOKIE_SECURE
               value: {{ required "cookieSecure is required" .Values.cookieSecure | quote }}
             - name: REGISTER_ID_OPERATOR_ROLE
@@ -113,7 +121,7 @@ spec:
             - name: SMTP_STARTTLS
               value: {{ required "smtp.starttls is required" .Values.smtp.starttls | quote }}
             {{- $secretName := required "existingSecret is required" .Values.existingSecret }}
-            {{- range $key := list "REDIS_URL" "APPLICATION_STORE_KEY" "DJANGO_SECRET_KEY" "IDREPO_CLIENT_SECRET" "KEYCLOAK_ADMIN_CLIENT_SECRET" "KEYCLOAK_OIDC_CLIENT_SECRET" "REGISTER_ID_OPERATOR_TOKEN" "EMAIL_PASSWORD" "SMTP_PASSWORD" }}
+            {{- range $key := list "REDIS_URL" "APPLICATION_STORE_KEY" "DJANGO_SECRET_KEY" "IDREPO_CLIENT_SECRET" "KEYCLOAK_ADMIN_CLIENT_SECRET" "KEYCLOAK_OIDC_CLIENT_SECRET" "REGISTER_ID_OPERATOR_TOKEN" "EMAIL_PASSWORD" "SMTP_PASSWORD" "FACE_LOGIN_REDEEM_SECRET" }}
             - name: {{ $key }}
               valueFrom:
                 secretKeyRef:

@@ -13,22 +13,24 @@ REGISTER_ID_REPOSITORY = 'ghcr.io/mosip-asia/dpi-register-id'
 _REGISTER_IMAGE = re.compile(re.escape(REGISTER_ID_REPOSITORY) + r'@sha256:[0-9a-f]{64}\Z')
 _LABEL = re.compile(r'[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\Z')
 
-# Paths in dpi-register-id revision 942cb55876da4fb6bbf926283b6ae2254f3a67c3.
+# Paths in dpi-register-id revision 5e0b3df5df1fc5d79a9b277b6a361b0a68d15074 (v0.1.0). /keycloak-face/ is the face script the Keycloak login page loads.
+# People log in to register-id in its own realm, register-id (app_register_id.APP_REALM); the mosip realm's login pages stay private.
+# /login is where a failed login lands; /api/me is My ID's own record; /api/prove/lookup is the Prove page's ID check.
 # The desk UI and its audit, citizens, reports, checks and staff APIs are omitted.
-_REGISTER_GET = ('/', '/prove', '/id', '/api/login/start', '/api/login/callback',
-                 '/api/login/session', '/api/me/activity')
+_REGISTER_GET = ('/', '/prove', '/id', '/login', '/api/login/start', '/api/login/callback',
+                 '/api/login/session', '/api/me', '/api/me/activity')
 _REGISTER_POST = ('/api/login/logout', '/api/attempts', '/api/face/challenge',
-                  '/api/enroll/ticket', '/api/enroll', '/api/authenticate', '/api/applications')
-_REGISTER_PREFIX = ('/enroll/', '/prove/', '/id/', '/assets/', '/models/')
+                  '/api/enroll/ticket', '/api/enroll', '/api/authenticate', '/api/applications', '/api/prove/lookup')
+_REGISTER_PREFIX = ('/enroll/', '/prove/', '/id/', '/assets/', '/models/', '/keycloak-face/')
 _REGISTER_LOCATIONS = (tuple(('=', path, 'GET') for path in _REGISTER_GET) +
                        tuple(('=', path, 'POST') for path in _REGISTER_POST) +
                        tuple(('^~', path, 'GET') for path in _REGISTER_PREFIX) +
                        (('~', r'^/api/me/activity/[A-Za-z0-9_-]+/not-me$', 'POST'),))
 _AUTH_POLICIES = {
     'mosip-keycloak': ('iam', (
-        ('=', '/auth/realms/mosip/protocol/openid-connect/auth', 'GET'),
-        ('=', '/auth/realms/mosip/login-actions/authenticate', 'GET POST'),
-        ('=', '/auth/realms/mosip/login-actions/required-action', 'GET POST'),
+        ('=', '/auth/realms/register-id/protocol/openid-connect/auth', 'GET'),
+        ('=', '/auth/realms/register-id/login-actions/authenticate', 'GET POST'),
+        ('=', '/auth/realms/register-id/login-actions/required-action', 'GET POST'),
         ('^~', '/auth/resources/', 'GET'),
     )),
 }

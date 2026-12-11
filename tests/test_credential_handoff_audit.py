@@ -47,11 +47,11 @@ class HandoffAuditTests(unittest.TestCase):
             with self.subTest(workflow=name):
                 self.assertNotRegex((WORKFLOWS / name).read_text(), LOCAL_INPUT)
 
-    def test_the_browser_dispatch_takes_only_an_environment_and_an_operation(self):
+    def test_the_browser_dispatch_takes_only_lifecycle_choices_and_no_local_credentials(self):
         text = (WORKFLOWS / 'sandbox-kit-orchestrator.yml').read_text()
         inputs = text[text.index('workflow_dispatch:'):text.index('\njobs:')]
         names = re.findall(r'^      ([a-z_]+):\n        description', inputs, re.M)
-        self.assertEqual(set(names), {'operation', 'profile', 'confirm'})
+        self.assertEqual(set(names), {'operation', 'profile', 'confirm', 'retry_public_entry'})
         self.assertFalse([n for n in names if n != 'profile' and re.search(r'path|file|tfvars|credential|secret|key', n)])
 
 

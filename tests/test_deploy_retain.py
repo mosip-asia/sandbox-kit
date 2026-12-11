@@ -121,7 +121,7 @@ class Deploy(unittest.TestCase):
                 for closing in CLOSING:
                     self.assertEqual(again[closing], 'skipped', closing)         # a re-run still reaches no teardown
         # it waits for every job a deploy can run: only the other operations' families are left out, and a job added later must be added here
-        other = ('drill_', 'destroy_', 'end_', 'op_', 'esignet_')
+        other = ('drill_', 'destroy_', 'end_', 'op_')
         every_deploy_job = {name for name in self.jobs if name != job and (name == 'end_shared_gateway_release' or not name.startswith(other))
                             and name not in ('status', 'cancel', 'resume_checkpoint', 'resume_verify', 'chain_evidence') + LIFECYCLE}
         self.assertEqual(set(self.jobs[job]['needs']), every_deploy_job)

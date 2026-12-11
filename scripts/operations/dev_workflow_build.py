@@ -15,6 +15,9 @@ Every job block is taken verbatim from `sandbox-kit-orchestrator.yml`; only the 
 now comes from (the retained attempts and the capacity bundle are resolved once by the bind step instead of by jobs that do not run again), the `needs:` lists, the
 conditions that referred to jobs that are not in the workflow, the opt-in stage selection, and the continuation authorization passed to every reusable workflow.
 `python3 scripts/operations/dev_workflow_build.py --write` regenerates the files; `--check` fails when a committed file differs from what the current orchestrator produces.
+The public repository does not ship these dispatchable development workflows. `--check-public-graphs` generates them in memory and checks their dependency graphs
+and selected deploy-only text patterns without writing workflows. Those patterns do not prove semantic isolation, and this is not a replacement for `--check` in a
+repository that ships the generated files.
 
 The normal orchestrator is read, never changed.
 """
@@ -94,7 +97,7 @@ def add_to_if(block, extra):
 def check_references(name, block, allowed):
     """Every `needs.<job>` the block mentions must be one of its own `needs`: nothing is read from a job that is not there."""
     mentioned = set(re.findall(r'needs\.([a-z_0-9]+)', block))
-    missing = mentioned - set(needs_of(block)) if 'uses:' in block or 'needs:' in block else set()
+    missing = mentioned - set(needs_of(block))
     if missing:
         raise ValueError('%s reads from %s without needing it' % (name, sorted(missing)))
     stray = set(needs_of(block)) - set(allowed)
@@ -1078,13 +1081,55 @@ def settle_workflow():
     return SETTLE_TEXT
 
 
+def check_public_graphs(built):
+    """Validate generated dependency graphs and selected deploy-only text patterns without installing workflows."""
+    expected = {SETUP, CONTINUE, FINISH, CLEANUP, INSPECT_WORKFLOW, HACKATHON, REPAIR_WORKFLOW, SETTLE}
+    if set(built) != expected:
+        raise ValueError('generated workflow set differs from the expected development workflows')
+    for filename, text in built.items():
+        jobs = split_jobs(text)
+        declared = re.findall(r'(?m)^  ([a-z_0-9]+):\n', text.split('\njobs:\n', 1)[1])
+        if len(declared) != len(jobs):
+            raise ValueError('%s has duplicate job names' % filename)
+        if not jobs:
+            raise ValueError('%s has no jobs' % filename)
+        for forbidden in ('keep_deployment', "operation == 'deploy'", "operation != 'deploy'"):
+            if forbidden in text:
+                raise ValueError('%s contains deploy-only behavior' % filename)
+        for name, block in jobs.items():
+            check_references(name, block, set(jobs) - {name})
+        visiting, visited = set(), set()
+
+        def visit(name):
+            if name in visiting:
+                raise ValueError('%s has a dependency cycle at %s' % (filename, name))
+            if name not in visited:
+                visiting.add(name)
+                for dependency in needs_of(jobs[name]):
+                    visit(dependency)
+                visiting.remove(name)
+                visited.add(name)
+
+        for name in jobs:
+            visit(name)
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     group = parser.add_mutually_exclusive_group(required=True)
     group.add_argument('--write', action='store_true')
     group.add_argument('--check', action='store_true')
+    group.add_argument('--check-public-graphs', action='store_true')
     args = parser.parse_args(argv)
     built = build_all()
+    if args.check_public_graphs:
+        try:
+            check_public_graphs(built)
+        except (IndexError, ValueError) as error:
+            print('Invalid generated workflow graph: ' + str(error), file=sys.stderr)
+            return 1
+        print('Validated generated workflow graphs in memory; no workflow files were checked or written.')
+        return 0
     stale = [name for name, text in built.items() if not (WORKFLOWS / name).is_file() or (WORKFLOWS / name).read_text() != text]
     if args.write:
         for name, text in built.items():

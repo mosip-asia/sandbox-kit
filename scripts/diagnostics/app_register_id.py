@@ -1,17 +1,20 @@
 #!/usr/bin/env python3
 """Deploy, update, roll back and inspect register-id on a retained environment without rebuilding its infrastructure.
 
-  app_register_id.py --operation check|deploy|status|diagnose|rollback|remove --environment ID --chain-id chain-N --helm PATH --kubectl PATH --work DIR
+  app_register_id.py --operation check|deploy|face-login|status|diagnose|rollback|remove --environment ID --chain-id chain-N --helm PATH --kubectl PATH --work DIR
                      [--image-digest sha256:...]
 
-The public application-update workflow exposes only check, deploy, status and rollback. It accepts a digest from the pinned image repository.
+The public application-update workflow exposes check, deploy, face-login, status and rollback. It accepts a digest from the pinned image repository.
 
 What it changes, and nothing else:
   * one namespace, `register-id`, on the Main cluster: a Helm release of the vendored, digest-pinned upstream chart; a Redis for it; its Secrets; its own Istio
     Gateway and VirtualService for `register.<environment domain>` on the existing internal ingress gateway (the support host already sends a name it does not
     list there, and the wildcard DNS record, certificate and VPN destinations cover it);
-  * three clients in the `mosip` realm that it creates and marks as its own: a public PKCE login client, a service client with only `manage-users` and
-    `view-users`, and an identity client granted the `ID_REPOSITORY` and `REGISTRATION_PROCESSOR` roles. No existing client, role or secret is changed.
+  * a realm of its own, `register-id`, that it creates and marks as its own, with the realm roles `officer` and `admin`; in it, a public PKCE login client with a
+    `uin` claim and a service client with only that realm's `manage-users` and `view-users`. People log in to register-id in this realm, so the `mosip` realm's
+    login flow is never changed;
+  * one client in the `mosip` realm that it creates and marks as its own: an identity client granted the `ID_REPOSITORY` and `REGISTRATION_PROCESSOR` roles.
+    No existing client, role or secret is changed.
 
 Permissions: the namespace and a namespace-only Role are created with the deployment's cluster administrator handoff; the Secrets, the Redis, the route and the
 Helm release are made with a one-hour token of that Role, so a chart cannot create anything outside the namespace. The Keycloak administrator password stays on
@@ -50,22 +53,32 @@ import credential_redaction
 import diag_safety
 
 APP, NAMESPACE, REDIS, SECRET, REALM = 'register-id', 'register-id', 'register-id-redis', 'register-id', 'mosip'
+APP_REALM = 'register-id'                     # people log in here; MOSIP's services keep using REALM
+APP_ROLES = ('officer', 'admin')              # the app gives these to staff
 SOURCE = KIT / 'scripts/diagnostics/register-id'
 LABEL_ENVIRONMENT, LABEL_OWNER = 'sandbox-kit.mosip.io/environment', 'sandbox-kit.mosip.io/app'
 LOGIN_CLIENT, ADMIN_CLIENT, IDREPO_CLIENT = 'register-id', 'register-id-admin', 'register-id-idrepo'
 CLIENTS = (LOGIN_CLIENT, ADMIN_CLIENT, IDREPO_CLIENT)
+APP_CLIENTS = (LOGIN_CLIENT, ADMIN_CLIENT)          # in APP_REALM; IDREPO_CLIENT stays in REALM
 ADMIN_ROLES = ('manage-users', 'view-users')
 IDREPO_ROLES = ('ID_REPOSITORY', 'REGISTRATION_PROCESSOR')
 IDREPO_AUDIENCE = 'mosip-regproc-client'      # an audience MOSIP's services already accept; the identity client's token names it, and is granted the two roles above
 DEPLOYER = 'register-id-deployer'
-OPERATIONS = ('check', 'deploy', 'status', 'diagnose', 'rollback', 'remove')
-CHANGES = ('deploy', 'rollback', 'remove')     # these hold the environment guard and are refused once a teardown has started
+OPERATIONS = ('check', 'deploy', 'face-login', 'status', 'diagnose', 'rollback', 'remove')
+CHANGES = ('deploy', 'face-login', 'rollback', 'remove')     # these hold the environment guard and are refused once a teardown has started
+# Face login (steps 3 and 4 of dpi-register-id docs/kit-keycloak-setup.md at the pinned revision): the plug-in jar of the same release, copied into the running
+# Keycloak pod (hot-deployed, no restart; gone after a Keycloak restart, so run face-login again then), and the browser flow of APP_REALM. MOSIP's realm is untouched.
+FACE_JAR = {'path': '/releases/download/v0.1.0/register-id-face-login.jar',            # under the pinned source repository
+            'sha256': '62094853d063f7d6303a50cb681ebac40f6a21358731d230972e983216afbe55'}
+FACE_PROVIDER, FACE_JAR_PATH = 'register-id-face-login', '/opt/bitnami/keycloak/standalone/deployments/register-id-face-login.jar'
+FACE_FLOW, FACE_CHOICE, FACE_CONFIG = 'register id face', 'register id face or password', 'register-id face login'
+USERNAME_FORM, PASSWORD_FORM = 'auth-username-form', 'auth-password-form'
 DIGEST = re.compile(r'sha256:[0-9a-f]{64}\Z')
 CHAIN = re.compile(r'chain-[0-9]{6,20}\Z')
 # Both profiles may run the application; the orchestrator installs it by itself on RDI, and on Hackathon when public access is selected.
 PROFILES = ('rdi-reference', 'hackathon')
 SECRET_KEYS = ('REDIS_URL', 'APPLICATION_STORE_KEY', 'DJANGO_SECRET_KEY', 'IDREPO_CLIENT_SECRET', 'KEYCLOAK_ADMIN_CLIENT_SECRET', 'KEYCLOAK_OIDC_CLIENT_SECRET',
-               'REGISTER_ID_OPERATOR_TOKEN', 'EMAIL_PASSWORD', 'SMTP_PASSWORD')
+               'REGISTER_ID_OPERATOR_TOKEN', 'EMAIL_PASSWORD', 'SMTP_PASSWORD', 'FACE_LOGIN_REDEEM_SECRET')
 # What the application needs from the deployment: each is read with the administrator handoff and never changed.
 NEEDED = {'ID Repository service': ('service', 'identity', '-n', 'idrepo'), 'UIN generator service': ('service', 'idgenerator', '-n', 'kernel'),
           'Keycloak service': ('service', 'keycloak', '-n', 'keycloak'), 'internal ingress gateway': ('service', 'istio-ingressgateway-internal', '-n', 'istio-system')}
@@ -113,7 +126,7 @@ def values(domain, environment, digest, manifest):
         'cookieSecure': 'true', 'operatorRole': 'reader',
         'mosip': {'idrepoBaseUrl': 'http://identity.idrepo', 'idgeneratorBaseUrl': 'http://idgenerator.kernel', 'inprocessFallback': 'false',
                   'enrollSuccessLimit': '100', 'httpTimeout': '30', 'httpRetries': '2', 'httpBackoffSeconds': '0.5'},
-        'keycloak': {'url': 'https://iam.%s/auth' % domain, 'internalUrl': 'http://keycloak.keycloak/auth', 'realm': REALM, 'idrepoClientId': IDREPO_CLIENT,
+        'keycloak': {'url': 'https://iam.%s/auth' % domain, 'internalUrl': 'http://keycloak.keycloak/auth', 'realm': APP_REALM, 'idrepoRealm': REALM, 'idrepoClientId': IDREPO_CLIENT,
                      'adminClientId': ADMIN_CLIENT, 'oidcClientId': LOGIN_CLIENT, 'redirectUri': 'https://%s/api/login/callback' % host},
         'email': {'provider': 'off', 'from': 'off'}, 'smtp': {'host': 'off', 'port': '587', 'user': 'off', 'starttls': 'true'},
         'existingSecret': SECRET,
@@ -212,7 +225,7 @@ def secret_values(existing):
     redis_password = kept.get('REDIS_PASSWORD') or random_source.token_urlsafe(32)
     result = {key: '' for key in SECRET_KEYS}
     result['APPLICATION_STORE_KEY'] = kept.get('APPLICATION_STORE_KEY') or base64.urlsafe_b64encode(random_source.token_bytes(32)).decode()
-    for key in ('DJANGO_SECRET_KEY', 'IDREPO_CLIENT_SECRET', 'KEYCLOAK_ADMIN_CLIENT_SECRET', 'REGISTER_ID_OPERATOR_TOKEN'):
+    for key in ('DJANGO_SECRET_KEY', 'IDREPO_CLIENT_SECRET', 'KEYCLOAK_ADMIN_CLIENT_SECRET', 'REGISTER_ID_OPERATOR_TOKEN', 'FACE_LOGIN_REDEEM_SECRET'):
         result[key] = kept.get(key) or random_source.token_urlsafe(48)
     result['REDIS_URL'] = 'redis://:%s@%s:6379/0' % (redis_password, REDIS)
     return result, redis_password
@@ -255,19 +268,115 @@ class Keycloak:
         except urllib.error.HTTPError as error:
             return error.code, None
 
-    def call(self, method, path, document=None, expected=(200,)):
+    def call(self, method, path, document=None, expected=(200,), realm=REALM):
+        """An admin call in one realm. realm='' is the realms collection itself (`/admin/realms`)."""
         body = None if document is None else json.dumps(document).encode()
-        status, answer = self._send(method, '/admin/realms/%s%s' % (REALM, path), body)
+        where = '/admin/realms' + ('/' + realm if realm else '') + path
+        status, answer = self._send(method, where, body)
         if status == 401:                               # the short-lived administrator token expired during a long Helm wait: sign in again, once
             self._sign_in()
-            status, answer = self._send(method, '/admin/realms/%s%s' % (REALM, path), body)
+            status, answer = self._send(method, where, body)
         if status not in expected:
             raise Refused('keycloak_%s_failed_http_%d' % (method.lower(), status))
         return answer
 
-    def client(self, client_id):
-        rows = self.call('GET', '/clients?clientId=' + urllib.parse.quote(client_id)) or []
+    def client(self, client_id, realm=REALM):
+        rows = self.call('GET', '/clients?clientId=' + urllib.parse.quote(client_id), realm=realm) or []
         return next((row for row in rows if row.get('clientId') == client_id), None)
+
+    def check_owned(self, environment):
+        """Refuses, before anything changes, an APP_REALM or a client of this tool's names that another environment or a person made."""
+        realm = self.call('GET', '', expected=(200, 404), realm=APP_REALM)
+        if realm is not None:
+            if (realm.get('attributes') or {}).get(LABEL_OWNER) != environment:
+                raise Refused('keycloak_realm_exists_and_is_not_ours')
+            for name in APP_CLIENTS:
+                self.owned(name, environment, APP_REALM)
+        self.owned(IDREPO_CLIENT, environment)
+        return realm is not None
+
+    def ensure_realm(self, environment, frontend_url):
+        """APP_REALM, created and marked as this tool's on the first deploy; refuses a realm of that name it did not make. Adds the app's realm roles.
+
+        frontendUrl is the public IAM address, as the deployment sets on the mosip realm: Keycloak then writes https://iam.<domain> in its pages and
+        tokens whichever address a request came in on."""
+        realm = self.call('GET', '', expected=(200, 404), realm=APP_REALM)
+        if realm is None:
+            self.call('POST', '', {'realm': APP_REALM, 'displayName': 'Register ID', 'enabled': True, 'sslRequired': 'external', 'registrationAllowed': False,
+                                   'loginWithEmailAllowed': True, 'duplicateEmailsAllowed': False,
+                                   'attributes': {LABEL_OWNER: environment, 'frontendUrl': frontend_url}},
+                      expected=(201,), realm='')
+        else:
+            attributes = realm.get('attributes') or {}
+            if attributes.get(LABEL_OWNER) != environment:
+                raise Refused('keycloak_realm_exists_and_is_not_ours')
+            if attributes.get('frontendUrl') != frontend_url:           # every other attribute, the mark included, is sent back unchanged
+                self.call('PUT', '', {'realm': APP_REALM, 'attributes': dict(attributes, frontendUrl=frontend_url)}, expected=(204,), realm=APP_REALM)
+        for role in APP_ROLES:
+            if self.call('GET', '/roles/' + role, expected=(200, 404), realm=APP_REALM) is None:
+                self.call('POST', '/roles', {'name': role}, expected=(201,), realm=APP_REALM)
+
+    def provider_loaded(self, provider):
+        status, answer = self._send('GET', '/admin/serverinfo')
+        if status == 401:
+            self._sign_in()
+            status, answer = self._send('GET', '/admin/serverinfo')
+        if status != 200:
+            raise Refused('keycloak_serverinfo_failed_http_%d' % status)
+        return provider in (((answer or {}).get('providers') or {}).get('authenticator') or {}).get('providers', {})
+
+    def face_flow(self, settings):
+        """The browser flow of APP_REALM: Username Form, then Face or Password Form, with the face step's settings; then bound. Each part is made only
+        when missing, so a second run changes nothing. A flow of this name with any other step is refused untouched."""
+        done = {'flow': 'present', 'config': 'unchanged', 'binding': 'unchanged'}
+        flows = lambda: self.call('GET', '/authentication/flows/%s/executions' % urllib.parse.quote(FACE_FLOW, safe=''), realm=APP_REALM) or []
+        if not any(row.get('alias') == FACE_FLOW for row in self.call('GET', '/authentication/flows', realm=APP_REALM) or []):
+            self.call('POST', '/authentication/flows', {'alias': FACE_FLOW, 'description': 'UIN, then face or password', 'providerId': 'basic-flow',
+                                                        'topLevel': True, 'builtIn': False}, expected=(201,), realm=APP_REALM)
+            done['flow'] = 'created'
+        rows = flows()
+        top = [row for row in rows if row.get('level') == 0]
+        inner = [row for row in rows if row.get('level') == 1]
+        known = ({'providerId': USERNAME_FORM}, {'displayName': FACE_CHOICE, 'authenticationFlow': True})
+        if (any(not any(all(row.get(k) == v for k, v in want.items()) for want in known) for row in top) or
+                any(row.get('providerId') not in (FACE_PROVIDER, PASSWORD_FORM) for row in inner) or len(rows) != len(top) + len(inner)):
+            raise Refused('keycloak_face_flow_has_other_steps')
+        add = lambda flow, provider: self.call('POST', '/authentication/flows/%s/executions/execution' % urllib.parse.quote(flow, safe=''),
+                                               {'provider': provider}, expected=(201,), realm=APP_REALM)
+        if not any(row.get('providerId') == USERNAME_FORM for row in top):
+            add(FACE_FLOW, USERNAME_FORM)
+        if not any(row.get('displayName') == FACE_CHOICE for row in top):
+            self.call('POST', '/authentication/flows/%s/executions/flow' % urllib.parse.quote(FACE_FLOW, safe=''),
+                      {'alias': FACE_CHOICE, 'type': 'basic-flow', 'provider': 'registration-page-form', 'description': ''}, expected=(201,), realm=APP_REALM)
+        for provider in (FACE_PROVIDER, PASSWORD_FORM):
+            if not any(row.get('providerId') == provider for row in inner):
+                add(FACE_CHOICE, provider)
+        wanted = {USERNAME_FORM: 'REQUIRED', FACE_CHOICE: 'REQUIRED', FACE_PROVIDER: 'ALTERNATIVE', PASSWORD_FORM: 'ALTERNATIVE'}
+        rows = flows()
+        for row in rows:
+            key = FACE_CHOICE if row.get('authenticationFlow') else row.get('providerId')
+            if row.get('requirement') != wanted[key]:
+                self.call('PUT', '/authentication/flows/%s/executions' % urllib.parse.quote(FACE_FLOW, safe=''), dict(row, requirement=wanted[key]),
+                          expected=(202, 204), realm=APP_REALM)
+        face = next(row for row in rows if row.get('providerId') == FACE_PROVIDER)
+        if not face.get('authenticationConfig'):
+            self.call('POST', '/authentication/executions/%s/config' % face['id'], {'alias': FACE_CONFIG, 'config': settings}, expected=(201,), realm=APP_REALM)
+            done['config'] = 'created'
+        else:
+            row = self.call('GET', '/authentication/config/' + face['authenticationConfig'], realm=APP_REALM)
+            if (row or {}).get('config') != settings:
+                self.call('PUT', '/authentication/config/' + face['authenticationConfig'], dict(row, config=settings), expected=(204,), realm=APP_REALM)
+                done['config'] = 'updated'
+        rows = flows()
+        if sorted((row.get('level'), FACE_CHOICE if row.get('authenticationFlow') else row.get('providerId'), row.get('requirement')) for row in rows) != sorted(
+                [(0, USERNAME_FORM, 'REQUIRED'), (0, FACE_CHOICE, 'REQUIRED'), (1, FACE_PROVIDER, 'ALTERNATIVE'), (1, PASSWORD_FORM, 'ALTERNATIVE')]):
+            raise Refused('keycloak_face_flow_not_as_expected')
+        if (self.call('GET', '', realm=APP_REALM) or {}).get('browserFlow') != FACE_FLOW:
+            self.call('PUT', '', {'realm': APP_REALM, 'browserFlow': FACE_FLOW}, expected=(204,), realm=APP_REALM)
+            done['binding'] = 'set'
+        if (self.call('GET', '', realm=APP_REALM) or {}).get('browserFlow') != FACE_FLOW:
+            raise Refused('keycloak_face_flow_not_bound')
+        return done
 
     def requirements(self):
         """The realm roles and the existing clients the deployment must already have."""
@@ -276,36 +385,41 @@ class Keycloak:
         if not self.client(IDREPO_AUDIENCE) or not self.client('realm-management'):
             raise Refused('keycloak_client_missing')
 
-    def owned(self, client_id, environment):
+    def owned(self, client_id, environment, realm=REALM):
         """The client if it exists and carries this tool's mark for this environment; refuses an unmarked client of the same name."""
-        row = self.client(client_id)
+        row = self.client(client_id, realm)
         if row and (row.get('attributes') or {}).get(LABEL_OWNER) != environment:
             raise Refused('keycloak_client_exists_and_is_not_ours')
         return row
 
-    def ensure(self, client_id, environment, settings):
+    def ensure(self, client_id, environment, settings, realm=REALM):
         wanted = dict(settings, clientId=client_id, enabled=True, protocol='openid-connect', attributes=dict(settings.get('attributes', {}), **{LABEL_OWNER: environment}))
-        row = self.owned(client_id, environment)
+        row = self.owned(client_id, environment, realm)
         if row:
-            self.call('PUT', '/clients/' + row['id'], dict(row, **wanted), expected=(204,))
+            self.call('PUT', '/clients/' + row['id'], dict(row, **wanted), expected=(204,), realm=realm)
         else:
-            self.call('POST', '/clients', wanted, expected=(201,))
-        return self.client(client_id)['id']
+            self.call('POST', '/clients', wanted, expected=(201,), realm=realm)
+        return self.client(client_id, realm)['id']
 
     def ensure_clients(self, environment, domain, admin_secret, identity_secret):
         origin = 'https://register.' + domain
-        for name in CLIENTS:
-            self.owned(name, environment)                       # refuse before changing any of them
-        self.ensure(LOGIN_CLIENT, environment, {'publicClient': True, 'standardFlowEnabled': True, 'directAccessGrantsEnabled': False, 'implicitFlowEnabled': False,
-                                                'serviceAccountsEnabled': False, 'redirectUris': [origin + '/api/login/callback'], 'webOrigins': [origin],
-                                                'attributes': {'pkce.code.challenge.method': 'S256'}})
+        self.check_owned(environment)                           # refuse before changing any of them
+        self.ensure_realm(environment, 'https://iam.%s/auth' % domain)
+        login = self.ensure(LOGIN_CLIENT, environment, {'publicClient': True, 'standardFlowEnabled': True, 'directAccessGrantsEnabled': False, 'implicitFlowEnabled': False,
+                                                'serviceAccountsEnabled': False, 'redirectUris': [origin + '/api/login/callback', origin + '/api/desk/login/callback'], 'webOrigins': [origin],
+                                                'attributes': {'pkce.code.challenge.method': 'S256'}}, APP_REALM)
+        uin = {'name': 'uin', 'protocol': 'openid-connect', 'protocolMapper': 'oidc-usermodel-attribute-mapper',
+               'config': {'user.attribute': 'uin', 'claim.name': 'uin', 'jsonType.label': 'String', 'id.token.claim': 'true', 'access.token.claim': 'true',
+                          'userinfo.token.claim': 'true', 'multivalued': 'false'}}
+        if not any(row.get('name') == uin['name'] for row in self.call('GET', '/clients/%s/protocol-mappers/models' % login, realm=APP_REALM) or []):
+            self.call('POST', '/clients/%s/protocol-mappers/models' % login, uin, expected=(201,), realm=APP_REALM)
         service = {'publicClient': False, 'standardFlowEnabled': False, 'directAccessGrantsEnabled': False, 'implicitFlowEnabled': False,
                    'serviceAccountsEnabled': True, 'fullScopeAllowed': True}
-        administration = self.ensure(ADMIN_CLIENT, environment, dict(service, secret=admin_secret))
-        management = self.client('realm-management')
-        user = self.call('GET', '/clients/%s/service-account-user' % administration)
-        roles = [self.call('GET', '/clients/%s/roles/%s' % (management['id'], role)) for role in ADMIN_ROLES]
-        self.call('POST', '/users/%s/role-mappings/clients/%s' % (user['id'], management['id']), roles, expected=(204,))
+        administration = self.ensure(ADMIN_CLIENT, environment, dict(service, secret=admin_secret), APP_REALM)
+        management = self.client('realm-management', APP_REALM)
+        user = self.call('GET', '/clients/%s/service-account-user' % administration, realm=APP_REALM)
+        roles = [self.call('GET', '/clients/%s/roles/%s' % (management['id'], role), realm=APP_REALM) for role in ADMIN_ROLES]
+        self.call('POST', '/users/%s/role-mappings/clients/%s' % (user['id'], management['id']), roles, expected=(204,), realm=APP_REALM)
         identity = self.ensure(IDREPO_CLIENT, environment, dict(service, secret=identity_secret))
         mapper = {'name': 'mosip-audience', 'protocol': 'openid-connect', 'protocolMapper': 'oidc-audience-mapper',
                   'config': {'included.client.audience': IDREPO_AUDIENCE, 'access.token.claim': 'true', 'id.token.claim': 'false'}}
@@ -315,11 +429,14 @@ class Keycloak:
         self.call('POST', '/users/%s/role-mappings/realm' % user['id'], [self.call('GET', '/roles/' + role) for role in IDREPO_ROLES], expected=(204,))
 
     def remove_clients(self, environment):
-        rows = [self.owned(name, environment) for name in CLIENTS]
-        for row in rows:
+        """Deletes the three clients. The realm APP_REALM stays: deleting it would delete every person's login account. A later deploy reuses it."""
+        app_realm = self.check_owned(environment)
+        rows = [(self.owned(name, environment, APP_REALM) if app_realm else None, APP_REALM) for name in APP_CLIENTS]
+        rows.append((self.owned(IDREPO_CLIENT, environment), REALM))
+        for row, realm in rows:
             if row:
-                self.call('DELETE', '/clients/' + row['id'], expected=(204,))
-        return sum(1 for row in rows if row)
+                self.call('DELETE', '/clients/' + row['id'], expected=(204,), realm=realm)
+        return sum(1 for row, _ in rows if row)
 
 
 # --- the cluster --------------------------------------------------------------------------------------------------------------------
@@ -528,8 +645,7 @@ def deploy(cluster, keycloak, environment, domain, values_file, manifest, *, ope
     """Install or upgrade the release from the vendored chart and the values file whose rendering was verified."""
     requirements(cluster)
     keycloak.requirements()
-    for name in CLIENTS:
-        keycloak.owned(name, environment)
+    keycloak.check_owned(environment)
     cluster.prepare_deployer(environment)                      # refuses a foreign namespace before anything changes
     application, redis_password = secret_values(cluster.existing_secrets())
     cluster.live = tuple(value for value in application.values() if value) + (redis_password,)
@@ -555,8 +671,7 @@ def rollback(cluster, environment, domain, *, opener=urllib.request.urlopen, sle
 
 def remove(cluster, keycloak, environment):
     present = cluster.namespace(environment) is not None
-    for name in CLIENTS:
-        keycloak.owned(name, environment)                       # refuse before removing anything
+    keycloak.check_owned(environment)                           # refuse before removing anything
     if present:
         cluster.prepare_deployer(environment)
         cluster.helm('uninstall', APP, '--ignore-not-found', '--wait', '--timeout', '3m')
@@ -564,6 +679,63 @@ def remove(cluster, keycloak, environment):
     if present:
         cluster.admin('delete', 'namespace', NAMESPACE, '--ignore-not-found', '--wait=true', '--timeout=180s')
     return {'namespace_removed': present, 'keycloak_clients_removed': removed, 'namespace_present_after': cluster.namespace(environment) is not None}
+
+
+def keycloak_pod(cluster):
+    """The one running Keycloak pod and its Keycloak container; anything else is refused, so nothing is copied into the wrong place."""
+    _, output, _ = cluster.admin('get', 'pods', '-n', 'keycloak', '-o', 'json')
+    pods = [pod for pod in json.loads(output).get('items', []) if (pod.get('status') or {}).get('phase') == 'Running' and
+            any(c.get('name') == 'keycloak' for c in (pod.get('spec') or {}).get('containers', []))]
+    if len(pods) != 1:
+        raise Refused('keycloak_pod_not_exactly_one')
+    return pods[0]['metadata']['name']
+
+
+def face_login(cluster, keycloak, environment, domain, work, *, opener=urllib.request.urlopen, sleep=time.sleep, wait=180):
+    """Steps 3 and 4 of the pinned kit-keycloak-setup.md. Changes only a file in Keycloak's deployments folder and realm APP_REALM; restarts nothing."""
+    if cluster.namespace(environment) is None or APP not in state(cluster)['deployments']:
+        raise Refused('register_not_installed')
+    if not keycloak.check_owned(environment):
+        raise Refused('register_id_realm_missing_deploy_first')
+    redeem = cluster.existing_secrets(reader=cluster.admin).get('FACE_LOGIN_REDEEM_SECRET')
+    if not redeem:
+        raise Refused('face_login_secret_missing_deploy_first')
+    result = {}
+    pod = keycloak_pod(cluster)
+    _, output, _ = cluster.admin('exec', '-n', 'keycloak', pod, '-c', 'keycloak', '--', 'sha256sum', FACE_JAR_PATH, check=False)
+    if output.split()[:1] == [FACE_JAR['sha256'].encode()]:
+        result['jar'] = 'already_present'
+    else:
+        with opener(urllib.request.Request(pin()['source']['repository'] + FACE_JAR['path']), timeout=120) as response:
+            jar = response.read()
+        if hashlib.sha256(jar).hexdigest() != FACE_JAR['sha256']:
+            raise Refused('face_jar_checksum_mismatch')
+        # A name without .jar first, so Keycloak's deployment scanner never sees a partly written file; then one rename.
+        cluster.admin('exec', '-i', '-n', 'keycloak', pod, '-c', 'keycloak', '--', 'sh', '-c',
+                      'cat > "$1.part" && mv "$1.part" "$1"', 'sh', FACE_JAR_PATH, data=jar)
+        _, output, _ = cluster.admin('exec', '-n', 'keycloak', pod, '-c', 'keycloak', '--', 'sha256sum', FACE_JAR_PATH)
+        if output.split()[:1] != [FACE_JAR['sha256'].encode()]:
+            raise Refused('face_jar_copy_mismatch')
+        result['jar'] = 'installed'
+    for _ in range(wait // 5):
+        code, _, _ = cluster.admin('exec', '-n', 'keycloak', pod, '-c', 'keycloak', '--', 'test', '-e', FACE_JAR_PATH + '.failed', check=False)
+        if code == 0:                                   # Keycloak tried this jar and gave up; a copy of the same file will not change that
+            raise Refused('face_jar_failed_to_deploy')
+        if keycloak.provider_loaded(FACE_PROVIDER):
+            break
+        sleep(5)
+    else:
+        raise Refused('face_provider_not_loaded')
+    result['provider'] = 'loaded'
+    result.update(keycloak.face_flow({'appBase': 'https://register.' + domain, 'appInternalBase': 'http://register-id.register-id', 'redeemSecret': redeem}))
+    try:
+        with opener(urllib.request.Request('https://register.%s/keycloak-face/register-id-face.js' % domain), timeout=30) as response:
+            result['face_script_http'] = response.status
+    except urllib.error.HTTPError as error:
+        result['face_script_http'] = error.code
+    except OSError:
+        result['face_script_http'] = 0
+    return result
 
 
 def accepted(result):
@@ -713,14 +885,16 @@ def main(argv=None):
                 summary['installed'] = cluster.namespace(args.environment) is not None
                 api = keycloak()
                 api.requirements()
-                for name in CLIENTS:
-                    api.owned(name, args.environment)
+                api.check_owned(args.environment)
                 summary['result'] = 'ready'
             elif args.operation == 'deploy' and args.if_absent and cluster.namespace(args.environment) is not None and APP in state(cluster)['deployments']:
                 summary['result'] = 'already_installed'        # a lifecycle run never replaces the image someone chose
             elif args.operation == 'deploy':
                 result = deploy(cluster, keycloak(), args.environment, domain, values_file, manifest)
                 summary.update(result, result='deployed' if accepted(result) else 'applied_but_not_healthy')
+            elif args.operation == 'face-login':
+                summary['face_login'] = face_login(cluster, keycloak(), args.environment, domain, args.work)
+                summary['result'] = 'face_login_ready' if summary['face_login'].get('face_script_http') == 200 else 'face_login_set_but_script_unreachable'
             elif args.operation == 'rollback':
                 result = rollback(cluster, args.environment, domain)
                 summary.update(result, result='rolled_back' if accepted(result) else 'rolled_back_but_not_healthy')
@@ -742,7 +916,7 @@ def main(argv=None):
             failure = error
         # Logs and descriptions whenever a change failed or left the application unhealthy, and on request.
         files = {}
-        if args.operation == 'diagnose' or (args.operation in CHANGES and (failure or summary.get('result') not in ('deployed', 'already_installed', 'rolled_back', 'removed'))):
+        if args.operation == 'diagnose' or (args.operation in CHANGES and (failure or summary.get('result') not in ('deployed', 'already_installed', 'rolled_back', 'removed', 'face_login_ready'))):
             try:
                 files.update(collect(cluster, cluster.live))
             except Exception as error:
@@ -757,7 +931,7 @@ def main(argv=None):
     except Exception as error:
         summary.update(result='failed', phase=phase, reason=str(error) if isinstance(error, Refused) else type(error).__name__)
     print(json.dumps(summary, indent=1, sort_keys=True))
-    return 0 if summary.get('result') in ('ready', 'deployed', 'already_installed', 'rolled_back', 'reported', 'removed', 'collected', 'not_installed') else 2
+    return 0 if summary.get('result') in ('ready', 'deployed', 'already_installed', 'rolled_back', 'reported', 'removed', 'collected', 'not_installed', 'face_login_ready') else 2
 
 
 if __name__ == '__main__':

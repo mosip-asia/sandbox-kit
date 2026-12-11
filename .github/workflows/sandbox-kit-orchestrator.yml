@@ -22,6 +22,11 @@ run-name: Orchestrator | ${{ inputs.operation }} | ${{ inputs.profile }}
         options:
           - rdi-reference
           - hackathon-small
+      retry_public_entry:
+        description: 'Verify only: remove and republish the public entry on a retained deployment.'
+        required: false
+        type: boolean
+        default: false
       confirm:
         description: 'Destroy only: enter the selected profile to confirm.'
         required: false
@@ -55,9 +60,14 @@ jobs:
           SELECTED_PROFILE: ${{ inputs.profile }}
           REQUESTED_OPERATION: ${{ inputs.operation }}
           DESTROY_CONFIRM: ${{ inputs.confirm }}
+          RETRY_PUBLIC_ENTRY: ${{ inputs.retry_public_entry }}
         shell: bash
         run: |
           set -euo pipefail
+          if [[ "$RETRY_PUBLIC_ENTRY" == true && "$REQUESTED_OPERATION" != verify ]]; then
+            echo 'Public entry can be retried only when verifying a retained deployment.' >&2
+            exit 1
+          fi
           deployment=$(python3 scripts/operations/profile_selector.py --profile "$SELECTED_PROFILE" --operation "$REQUESTED_OPERATION" --confirm "$DESTROY_CONFIRM")
           printf 'environment=%s\n' "$deployment" >> "$GITHUB_OUTPUT"
 
@@ -1116,7 +1126,7 @@ jobs:
     # in a re-run, and this one fails it (probe run 48448710790). A job that is not a dependent of the failed one stays skipped in a re-run, which is why it needs all of them.
     # "Re-run all jobs" is refused earlier, by authorize_start.
     if: ${{ always() && inputs.operation == 'deploy' && github.run_attempt != '1' && needs.resolve_profile.result == 'success' }}
-    needs: [resolve_profile, authorize_start, shared_document, shared_gateway_start, tls_prepare, start, artifact_prepare, capacity_review, capacity_plan, capacity_apply, hosts_review, hosts_deploy, hosts_inspect, obs_review, obs_plan, obs_apply, ranch_review, ranch_plan, ranch_apply, platform_review, platform_plan, platform_apply, mosip_review, mosip_plan, mosip_apply, mosip_review_r1, mosip_plan_r1, mosip_apply_r1, mosip_review_r2, mosip_plan_r2, mosip_apply_r2, mosip_review_r3, mosip_plan_r3, mosip_apply_r3, mosip_review_r4, mosip_plan_r4, mosip_apply_r4, mosip_final, verify, routing_diag, keep_deployment, register_app, public_entry_publish, public_entry_public_probe, public_entry_private_probe, public_entry_probe_cleanup, teardown_review, teardown_plan, teardown_apply, inventory, abandon, start_release, end_shared_gateway_release]
+    needs: [resolve_profile, authorize_start, shared_document, shared_gateway_start, tls_prepare, start, artifact_prepare, capacity_review, capacity_plan, capacity_apply, hosts_review, hosts_deploy, hosts_inspect, obs_review, obs_plan, obs_apply, ranch_review, ranch_plan, ranch_apply, platform_review, platform_plan, platform_apply, mosip_review, mosip_plan, mosip_apply, mosip_review_r1, mosip_plan_r1, mosip_apply_r1, mosip_review_r2, mosip_plan_r2, mosip_apply_r2, mosip_review_r3, mosip_plan_r3, mosip_apply_r3, mosip_review_r4, mosip_plan_r4, mosip_apply_r4, mosip_final, verify, routing_diag, keep_deployment, register_app, public_entry_publish, public_entry_public_probe, public_entry_private_probe, public_entry_probe_cleanup, teardown_review, teardown_plan, teardown_apply, inventory, abandon, start_release, end_shared_gateway_release, esignet_core, esignet_bootstrap, esignet_services, esignet_final]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -1487,7 +1497,13 @@ jobs:
         id: check
         env:
           GH_TOKEN: ${{ github.token }}
-        run: python3 scripts/operations/deployment_lifecycle.py operation-check --environment "$KIT_ENVIRONMENT" --operation "$KIT_OPERATION_NAME"
+          RETRY_PUBLIC_ENTRY: ${{ inputs.retry_public_entry }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          args=()
+          if [[ "$RETRY_PUBLIC_ENTRY" == true ]]; then args+=(--retry-public-entry); fi
+          python3 scripts/operations/deployment_lifecycle.py operation-check --environment "$KIT_ENVIRONMENT" --operation "$KIT_OPERATION_NAME" "${args[@]}"
 
   op_public_entry_remove:
     if: ${{ inputs.operation == 'pause' && needs.op_check.result == 'success' && needs.op_check.outputs.public_entry_enabled == 'true' && needs.resolve_profile.result == 'success' }}
@@ -1569,9 +1585,28 @@ jobs:
       per_run_evidence: 'true'
     secrets: inherit
 
-  op_public_entry_publish:
-    if: ${{ always() && !cancelled() && needs.op_check.result == 'success' && (inputs.operation == 'resume' && needs.op_verify.result == 'success') && needs.op_check.outputs.public_entry_enabled == 'true' && needs.resolve_profile.result == 'success' }}
+  # Close and remove any existing entry before a verified retry republishes it.
+  op_public_entry_refresh:
+    if: ${{ always() && !cancelled() && inputs.operation == 'verify' && inputs.retry_public_entry && needs.op_check.result == 'success' && needs.op_verify.result == 'success' && needs.op_check.outputs.public_entry_enabled == 'true' && needs.resolve_profile.result == 'success' }}
     needs: [op_check, op_verify, resolve_profile]
+    uses: ./.github/workflows/sandbox-kit-reference-stages.yml
+    with:
+      environment: ${{ needs.resolve_profile.outputs.environment }}
+      action: chain
+      stage: public-entry
+      execute: true
+      review_sha256: ${{ needs.op_check.outputs.capacity_review_sha256 }}
+      recipe: public-entry-remove
+      final_action: remove-public-entry
+      authorization: ${{ needs.op_check.outputs.chain_id }}
+      chain_id: ${{ needs.op_check.outputs.chain_id }}
+      capacity_attempt: ${{ needs.op_check.outputs.capacity_attempt }}
+      operation_authorization_id: ${{ needs.op_check.outputs.authorization_id }}
+    secrets: inherit
+
+  op_public_entry_publish:
+    if: ${{ always() && !cancelled() && needs.op_check.result == 'success' && needs.op_verify.result == 'success' && (inputs.operation == 'resume' || (inputs.operation == 'verify' && inputs.retry_public_entry && needs.op_public_entry_refresh.result == 'success')) && needs.op_check.outputs.public_entry_enabled == 'true' && needs.resolve_profile.result == 'success' }}
+    needs: [op_check, op_verify, op_public_entry_refresh, resolve_profile]
     uses: ./.github/workflows/sandbox-kit-reference-stages.yml
     with:
       environment: ${{ needs.resolve_profile.outputs.environment }}

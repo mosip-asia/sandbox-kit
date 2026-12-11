@@ -419,6 +419,8 @@ After deployment, **Actions > Sandbox Kit personal VPN access** asks for the dep
 
 Status reports the latest recorded checks for the current host state, not live application health. Certificate dates come from the protected store and may differ from the certificates currently served. Use the personal VPN `list` operation for peer expiry and the application-update `status` operation for register-id.
 
+After a failed deploy, a public entry can remain even though a deploy re-run is refused. Use the orchestrator `destroy` for that profile to remove the entry and the environment before a new deploy. Its entry-removal job uses `remove-public-entry`; the internal `destroy-public-entry` action is not a standalone dispatch in this repository. The `refuse_deploy_rerun` job's `needs` list is maintained by hand: update and test it whenever a deploy job is added, so a failed job cannot be missed on a re-run.
+
 ### Lifecycle state checks
 
 Run `status` before choosing an operation. The workflow checks common invalid states before the reviewed work:

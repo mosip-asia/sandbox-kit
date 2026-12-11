@@ -57,6 +57,7 @@ MESSAGES = {
     'already_running': 'The environment is already running.',
     'no_verification_review': 'The retained MOSIP review needed to verify could not be established.',
     'no_capacity_review': 'The retained capacity review needed to build the teardown could not be established.',
+    'public_entry_not_configured': 'This environment must select Register ID and IAM public access before publication can be retried.',
     'guard_held': 'An environment guard is held and its owner could not be proven dead.',
     'state_lock_held': 'A Terraform state lock exists without a provable owner. It needs a reviewed manual reconciliation.',
 }
@@ -310,12 +311,16 @@ def verification_inputs(state, read_json):
     return {'mosip_attempt': len(history), 'mosip_review_sha256': review, 'mosip_bundle_sha256': bundle}
 
 
-def operation_check(environment, operation, *, run_id, actions, event, config, store, collectors, instances, reconcile_guard, read_json_for, now, config_path=None):
+def operation_check(environment, operation, *, run_id, actions, event, config, store, collectors, instances, reconcile_guard, read_json_for, now,
+                    config_path=None, retry_public_entry=False):
     """Everything `pause`, `resume` or `verify` needs before its first job: a completed deployment nothing else is working on. What a dead run left open is ended and
-    this run gets its own 24-hour authorization for that operation only: the host change of `pause` or `resume`. `verify` runs no stage and gets none."""
-    if operation not in OPERATION_STAGES:
+    this run gets its own 24-hour authorization for that operation only. Verify authorizes public entry only when retry is explicitly requested."""
+    if operation not in OPERATION_STAGES or (retry_public_entry and operation != 'verify'):
         raise LifecycleRefused('operation')
     context, found = _checked_deployment(environment, run_id=run_id, actions=actions, event=event, config=config, store=store)
+    public_selected = public_entry_selected(environment, config)
+    if retry_public_entry and not public_selected:
+        raise LifecycleRefused('public_entry_not_configured')
     if found['deployment'] != 'held':
         raise LifecycleRefused('nothing_deployed')
     state = found['state']
@@ -335,8 +340,8 @@ def operation_check(environment, operation, *, run_id, actions, event, config, s
     if operation in ('verify', 'resume'):                                             # these end with the workload verification
         result.update(verification_inputs(state, read_json_for(found['chain_id'])))
     stages = dict(OPERATION_STAGES[operation])
-    if public_entry_selected(environment, config) and ((operation == 'pause' and public_entry_attempted(state)) or
-                                                         (operation == 'resume' and public_entry_intended(state))):
+    if public_selected and (retry_public_entry or (operation == 'pause' and public_entry_attempted(state)) or
+                            (operation == 'resume' and public_entry_intended(state))):
         try:
             capacity = deployment_store.resolve(state, read_json_for(found['chain_id']), collectors.capacity_review_retained, ('capacity',))
         except deployment_store.DevPathError:
@@ -352,7 +357,7 @@ def operation_check(environment, operation, *, run_id, actions, event, config, s
         authorization = operation_authorization(environment, config, stages=stages, run_id=run_id, actions=actions, now=now,
                                                 config_path=config_path)
         store.create(authorization, context, now)
-    settle_public = operation in ('pause', 'resume') and public_entry_selected(environment, config)
+    settle_public = public_selected and (retry_public_entry or operation in ('pause', 'resume'))
     for stage in ('pause', 'resume', 'vpn-journey') + (('public-entry', 'public-intent') if settle_public else ()):   # vpn-journey: only an old state can still hold one open
         result['settled'] += settle_open(environment, found, store, stage)
     result['authorization_id'] = authorization['id'] if authorization else ''
@@ -467,6 +472,7 @@ def main(argv=None):
     parser.add_argument('--operation', default='')
     parser.add_argument('--environment', required=True)
     parser.add_argument('--confirm', default='')
+    parser.add_argument('--retry-public-entry', action='store_true')
     args = parser.parse_args(argv)
     os.umask(0o077)
     env = os.environ
@@ -500,7 +506,8 @@ def main(argv=None):
             result = operation_check(
                 args.environment, args.operation, run_id=run_id, actions=actions, event=event, config=config, store=store, collectors=collectors,
                 instances=instances, reconcile_guard=lambda: guard_reconcile.reconcile_dead_owner(args.environment, int(run_id)),
-                read_json_for=lambda chain_id: deployment_store.evidence_reader(store, args.environment, chain_id), now=dt.datetime.now(dt.timezone.utc))
+                read_json_for=lambda chain_id: deployment_store.evidence_reader(store, args.environment, chain_id), now=dt.datetime.now(dt.timezone.utc),
+                retry_public_entry=args.retry_public_entry)
             summary = ('## %s: %s\n\n- Nothing else is working on the deployment.\n- Attempts of dead runs ended: %d\n%s' % (
                 args.operation, result['chain_id'], len(result['settled']),
                 ('- Authorization `%s`, 24 hours, %s only.\n' % (result['authorization_id'], args.operation)) if result['authorization_id'] else ''))

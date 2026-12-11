@@ -2,14 +2,14 @@
   "schema_version": 1,
   "source": {
     "repository": "https://github.com/mosip-asia/dpi-register-id",
-    "commit": "942cb55876da4fb6bbf926283b6ae2254f3a67c3",
+    "commit": "5e0b3df5df1fc5d79a9b277b6a361b0a68d15074",
     "path": "helm/register-id",
     "license": "MIT (LICENSE beside this file)"
   },
   "image": {
     "repository": "ghcr.io/mosip-asia/dpi-register-id",
-    "digest": "sha256:7f1784eb271455c36476b9fee2816588f5e43e8e00325d4a5719664340fbbb47",
-    "revision": "942cb55876da4fb6bbf926283b6ae2254f3a67c3"
+    "digest": "sha256:2d4af3cb6d74bc327a44143a90dbc1341e5f0e2a6c06bcb040f62a0122b1b4ea",
+    "revision": "5e0b3df5df1fc5d79a9b277b6a361b0a68d15074"
   },
   "redis": {
     "image": "docker.io/library/redis@sha256:c1e88455c85225310bbea54816e9c3f4b5295815e6dbf80c34d40afc6df28275",
@@ -27,8 +27,8 @@
     "chart/README.md": "5b2ad3ace37ecf51d6d786ca9f263f4ed906635e923613ed313e0e30cf19d449",
     "chart/templates/NOTES.txt": "90e543e68bade975913830259ada85ee7f36aaaa8d8c1233a06f391540109359",
     "chart/templates/_helpers.tpl": "d9808b7085964765d226e22a9c68d2d9ace463f71644a8e4c367502b3edeba49",
-    "chart/templates/deployment.yaml": "9239c3040b6bba9b0db81d39f7a30c1f70b9bd41f6e3d655cf7e097ab0825810",
+    "chart/templates/deployment.yaml": "9eb2e1db38e0cc250046f0ad1fa2bac19b132140384455d999ab14a0caaa9717",
     "chart/templates/service.yaml": "e730b47533d5ef1ec12ecc6b2755cb43291428393c81bfb5b8d922d37396b746",
-    "chart/values.yaml": "e1e1c0cd93523bc3eb798cf780e504d49b8a43525ca7db301d63b9e8da72fbb6"
+    "chart/values.yaml": "f28bcc188bd53c716222f7f3b6ff5fefc23aa6d40e146226529577d537ac4247"
   }
 }

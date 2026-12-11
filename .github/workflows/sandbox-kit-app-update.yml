@@ -24,6 +24,7 @@ run-name: Application update | ${{ inputs.operation }} | ${{ inputs.environment 
         options:
           - check
           - deploy
+          - face-login
           - rollback
           - status
       environment:
@@ -100,7 +101,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          [[ "$CHAIN_ID" =~ ^chain-[0-9]{6,20}$ && "$OPERATION" =~ ^(check|deploy|rollback|status)$ ]]
+          [[ "$CHAIN_ID" =~ ^chain-[0-9]{6,20}$ && "$OPERATION" =~ ^(check|deploy|face-login|rollback|status)$ ]]
           [[ -z "$IMAGE_DIGEST" || "$IMAGE_DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]
           python3 scripts/operations/export_kit_scope.py --environment "$ENVIRONMENT" --prefix ''
       - uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd
@@ -174,7 +175,10 @@ jobs:
           RESULT_FILE="$RUNNER_TEMP/application/result.json" python3 - <<'PYCODE'
           import json, os, re
           allowed = {'ready', 'deployed', 'already_installed', 'rolled_back', 'reported', 'failed',
-                     'applied_but_not_healthy', 'rolled_back_but_not_healthy'}
+                     'applied_but_not_healthy', 'rolled_back_but_not_healthy', 'face_login_ready', 'face_login_set_but_script_unreachable'}
+          face_labels = {'jar': {'installed', 'already_present'}, 'provider': {'loaded'}, 'flow': {'created', 'present'},
+                         'config': {'created', 'updated', 'unchanged'}, 'binding': {'set', 'unchanged'}}
+          face = []
           result = None
           register_status = None
           listener_verified = False
@@ -208,6 +212,11 @@ jobs:
                               register_status = ('Register-id is installed. VPN health and readiness returned HTTP 200.'
                                                  if ready else 'Register-id is installed. VPN health or readiness failed.')
                           listener_verified = parsed.get('register_listener_verified') is True
+                          steps = parsed.get('face_login')
+                          if isinstance(steps, dict):
+                              face = [key + '=' + steps[key] for key in face_labels if steps.get(key) in face_labels[key]]
+                              if steps.get('face_script_http') in (0, 200, 403, 404, 502, 503):
+                                  face.append('face_script_http=' + str(steps['face_script_http']))
                           break
           except OSError:
               result = None
@@ -219,6 +228,8 @@ jobs:
               summary.write('## Application update\n\nResult: **' + result + '**.\n')
               if register_status:
                   summary.write('\n' + register_status + '\n')
+              if face:
+                  summary.write('\nFace login: ' + ' '.join(face) + '\n')
               if listener_verified:
                   summary.write('\nRegister loopback TLS, health, readiness and route restrictions passed. The listener was removed.\n')
           PYCODE

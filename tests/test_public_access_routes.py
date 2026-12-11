@@ -327,10 +327,11 @@ http {{
 
     def test_resident_login_and_assets_are_routed(self):
         reg, iam = 'register.env.example.org', 'iam.env.example.org'
-        for host, path, method in [(reg, '/', 'GET'), (reg, '/models/model.json', 'GET'),
+        for host, path, method in [(reg, '/', 'GET'), (reg, '/models/model.json', 'GET'), (reg, '/keycloak-face/register-id-face.js', 'GET'),
                                    (reg, '/api/enroll', 'POST'), (reg, '/api/login/start', 'GET'),
-                                   (iam, '/auth/realms/mosip/protocol/openid-connect/auth?client_id=register-id', 'GET'),
-                                   (iam, '/auth/realms/mosip/login-actions/authenticate?session_code=x', 'POST'),
+                                   (reg, '/login?notice=failed', 'GET'), (reg, '/api/me', 'GET'), (reg, '/api/prove/lookup', 'POST'),
+                                   (iam, '/auth/realms/register-id/protocol/openid-connect/auth?client_id=register-id', 'GET'),
+                                   (iam, '/auth/realms/register-id/login-actions/authenticate?session_code=x', 'POST'),
                                    (iam, '/auth/resources/a/login/theme.css', 'GET')]:
             with self.subTest(host=host, path=path):
                 self.assertEqual(self.request(host, host, path, method), 204)
@@ -344,7 +345,9 @@ http {{
                                    (reg, '/assets/%252e%252e/api/staff', 'GET'), (reg, '/assets/../api/staff', 'GET'),
                                    (iam, '/auth/admin/', 'GET'), (iam, '/auth/realms/master/', 'GET'),
                                    (iam, '/auth/realms/mosip/login-actions/registration', 'GET'),
-                                   (iam, '/auth/realms/mosip/account/', 'GET'), (reg, '/api/enroll', 'GET')]:
+                                   (iam, '/auth/realms/mosip/account/', 'GET'), (iam, '/auth/realms/register-id/account/', 'GET'),
+                                   (iam, '/auth/realms/mosip/protocol/openid-connect/auth?client_id=register-id', 'GET'), (reg, '/api/enroll', 'GET'),
+                                   (reg, '/login/face', 'GET'), (reg, '/api/login/face', 'POST'), (reg, '/api/me', 'POST'), (reg, '/api/desk/login/start', 'GET')]:
             with self.subTest(host=host, path=path):
                 self.assertIn(self.request(host, host, path, method), (400, 403, 404, 405))
         self.assertIn(self.request(reg, 'kibana.env.example.org', '/'), (400, 421))

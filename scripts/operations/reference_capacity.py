@@ -353,7 +353,7 @@ def verify_isolated_listener(review, commands):
 
     ssh, address = _publication_ssh(review)
     register, iam = (f'{label}.{PUB["domain"]}' for label in ('register', 'iam'))
-    auth = '/auth/realms/mosip/protocol/openid-connect/auth?' + urlencode({
+    auth = '/auth/realms/register-id/protocol/openid-connect/auth?' + urlencode({
         'client_id': 'register-id', 'response_type': 'code', 'scope': 'openid',
         'redirect_uri': f'https://{register}/api/login/callback',
         'code_challenge': 'a' * 43, 'code_challenge_method': 'S256',

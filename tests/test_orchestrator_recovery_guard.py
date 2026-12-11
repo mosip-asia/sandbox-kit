@@ -230,6 +230,26 @@ class Held(Base):
 
 
 class InterruptedChain(Base):
+    def test_verify_retry_removes_before_republication_for_both_profiles(self):
+        for profile in ('rdi-reference', 'hackathon-small'):
+            with self.subTest(profile=profile):
+                inputs = {'operation': 'verify', 'profile': profile, 'retry_public_entry': True}
+                outputs = {'op_check': {'public_entry_enabled': 'true'}}
+                result = workflow_graph.simulate(self.workflow, inputs, outputs)
+                for job in ('op_verify', 'op_public_entry_refresh', 'op_public_entry_publish',
+                            'op_public_entry_public_probe', 'op_public_entry_private_probe'):
+                    self.assertEqual(result[job], 'success', job)
+                self.assertIn('op_public_entry_refresh', self.workflow['jobs']['op_public_entry_publish']['needs'])
+                for failing in ('op_verify', 'op_public_entry_refresh'):
+                    failed = workflow_graph.simulate(self.workflow, inputs, outputs, {failing: 'failure'})
+                    self.assertEqual(failed['op_public_entry_publish'], 'skipped', failing)
+                    self.assertEqual(failed['end_teardown_apply'], 'skipped', failing)
+                for failing in ('op_public_entry_public_probe', 'op_public_entry_private_probe'):
+                    failed = workflow_graph.simulate(self.workflow, inputs, outputs, {failing: 'failure'})
+                    self.assertEqual(failed['op_public_entry_probe_cleanup'], 'success', failing)
+                plain = workflow_graph.simulate(self.workflow, {'operation': 'verify', 'profile': profile}, outputs)
+                self.assertEqual((plain['op_public_entry_refresh'], plain['op_public_entry_publish']), ('skipped', 'skipped'))
+
     def test_failed_public_entry_removal_blocks_interrupted_teardown(self):
         outputs = {'resume_checkpoint': {'mosip_state': 'verified'},
                    'destroy_check': {'teardown': 'true', 'public_entry_enabled': 'true'}}

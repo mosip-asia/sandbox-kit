@@ -35,7 +35,7 @@ def verify(domain, *, resolve=socket.getaddrinfo, run=subprocess.run, connect=so
             continue
         if any(ipaddress.ip_address(item[4][0]).is_global for item in answers):
             raise ValueError('A private site has a publicly routable DNS answer')
-    auth = '/auth/realms/mosip/protocol/openid-connect/auth?' + urlencode({
+    auth = '/auth/realms/register-id/protocol/openid-connect/auth?' + urlencode({
         'client_id': 'register-id', 'response_type': 'code', 'scope': 'openid',
         'redirect_uri': 'https://' + hosts[0] + '/api/login/callback',
         'code_challenge': 'a' * 43, 'code_challenge_method': 'S256'})
