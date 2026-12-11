@@ -331,6 +331,8 @@ http {{
                                    (reg, '/api/enroll', 'POST'), (reg, '/api/login/start', 'GET'),
                                    (reg, '/login?notice=failed', 'GET'), (reg, '/api/me', 'GET'), (reg, '/api/prove/lookup', 'POST'),
                                    (iam, '/auth/realms/register-id/protocol/openid-connect/auth?client_id=register-id', 'GET'),
+                                   (iam, '/auth/realms/register-id/protocol/openid-connect/logout?post_logout_redirect_uri=x', 'GET'),
+                                   (iam, '/auth/realms/register-id/login-actions/restart?client_id=register-id', 'GET'),
                                    (iam, '/auth/realms/register-id/login-actions/authenticate?session_code=x', 'POST'),
                                    (iam, '/auth/resources/a/login/theme.css', 'GET')]:
             with self.subTest(host=host, path=path):
@@ -350,6 +352,16 @@ http {{
             with self.subTest(path=path, method=method):
                 self.assertEqual(self.request(reg, reg, path, method), 204)
 
+    def test_logout_and_restart_are_strictly_get_only(self):
+        iam = 'iam.env.example.org'
+        for path in ('/auth/realms/register-id/protocol/openid-connect/logout',
+                     '/auth/realms/register-id/login-actions/restart'):
+            with self.subTest(path=path):
+                self.assertEqual(self.request(iam, iam, path + '?client_id=register-id', 'GET'), 204)
+                for method in ('HEAD', 'POST', 'OPTIONS'):
+                    self.assertIn(self.request(iam, iam, path, method), (403, 405))
+                self.assertEqual(self.request('register.env.example.org', 'register.env.example.org', path), 404)
+
     def test_operator_and_alternate_routes_are_denied(self):
         reg, iam = 'register.env.example.org', 'iam.env.example.org'
         blocked = '/api/login/face/target'
@@ -363,6 +375,12 @@ http {{
                                    (iam, '/auth/admin/', 'GET'), (iam, '/auth/realms/master/', 'GET'),
                                    (iam, '/auth/realms/mosip/login-actions/registration', 'GET'),
                                    (iam, '/auth/realms/mosip/account/', 'GET'), (iam, '/auth/realms/register-id/account/', 'GET'),
+                                   (iam, '/auth/realms/register-id/protocol/openid-connect/logout', 'POST'),
+                                   (iam, '/auth/realms/register-id/login-actions/restart', 'POST'),
+                                   (iam, '/auth/realms/register-id/protocol/openid-connect/logout/extra', 'GET'),
+                                   (iam, '/auth/realms/register-id/login-actions/restart/extra', 'GET'),
+                                   (iam, '/auth/realms/mosip/protocol/openid-connect/logout', 'GET'),
+                                   (iam, '/auth/realms/mosip/login-actions/restart', 'GET'),
                                    (iam, '/auth/realms/mosip/protocol/openid-connect/auth?client_id=register-id', 'GET'), (reg, '/api/enroll', 'GET'),
                                    (reg, '/login/face', 'GET'), (reg, '/api/login/face', 'POST'), (reg, '/api/me', 'POST')]:
             with self.subTest(host=host, path=path):

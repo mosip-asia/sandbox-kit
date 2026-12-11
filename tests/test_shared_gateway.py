@@ -417,7 +417,7 @@ class GatewayWorkflow(unittest.TestCase):
         self.assertIn('uses: ./.github/actions/verify-authorized-actor', control)
         self.assertIn('needs: [authorize]', control)
         self.assertNotIn('secrets:', control)
-        teardown = (KIT / 'docs/Teardown-and-Destroy.md').read_text()
+        teardown = (KIT / 'docs/TEARDOWN-AND-DESTROY.md').read_text()
         self.assertIn('Sandbox Kit shared VPN gateway control', teardown)
 
     def test_only_deploy_and_the_two_teardowns_touch_the_gateway(self):

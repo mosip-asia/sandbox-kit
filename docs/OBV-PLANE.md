@@ -2,6 +2,18 @@
 
 The tools on this page belong to the `rdi-reference` profile. The `hackathon-small` profile is intended to run fewer services on a much smaller compute footprint, so it leaves out the observation tools (Kibana, Rancher, Grafana, Kafka UI) and keeps its machines lean. See [Debugging on hackathon-small](#debugging-on-hackathon-small) for how to get the same answers there.
 
+```mermaid
+flowchart LR
+    QUESTION["Investigate a problem"] --> RDI["RDI reference"]
+    QUESTION --> SMALL["Hackathon-small"]
+    RDI --> LOGS["Kibana or Rancher<br/>Pod logs and cluster view"]
+    RDI --> METRICS["Rancher monitoring<br/>Metrics and alerts"]
+    RDI --> EC2
+    SMALL --> EC2["AWS EC2 console<br/>Machine logs and monitoring"]
+    SMALL --> EVIDENCE["Failed verification or app repair<br/>Evidence in AWS store"]
+    EVIDENCE --> READER["AWS administrator reads<br/>and shares relevant evidence"]
+```
+
 In the addresses, `<domain>` is `<deployment-name>.<dns_suffix>` from `sandbox-kit.config.json`.
 
 ## Public (no VPN)
@@ -29,6 +41,14 @@ Give the lowest row that covers the job (least-privilege principle).
 | **Account owner**: one-time setup, removal, repository settings | Yes | Yes | Admin | AWS administrator | Retrieved by themselves |
 
 The public URL works only while public access is published.
+
+```mermaid
+flowchart LR
+    PARTICIPANT["Participant"] -->|"Published public access"| REGISTER["Register and Prove"]
+    DEVELOPER["Developer or operator"] -->|"Personal VPN"| TOOLS["Private web tools<br/>Kibana, Kafka UI and inbox"]
+    DEVELOPER -->|"Personal VPN and sign-in"| RANCHER["Rancher<br/>Cluster view and monitoring"]
+    ADMIN["AWS store reader"] -->|"Retrieve credentials"| RANCHER
+```
 
 ### What each grant really allows
 
@@ -143,6 +163,8 @@ VPN access alone does not install a plug-in, restart Keycloak or change realms a
 ## In Rancher
 
 Rancher shows two clusters: `<deployment-name>` runs MOSIP, and `local` runs Rancher itself.
+
+**Using kubectl:** The Kit uses `kubectl` inside its workflows, but direct access to the Kubernetes API from a personal VPN peer is not part of the documented access path. For `rdi-reference`, use Rancher over the VPN to inspect workloads, events and pod logs, or Kibana to search logs. Rancher-proxied `kubectl` access has not been verified here. For `hackathon-small`, Rancher is not installed; use the diagnostic options below.
 
 | To see | Where |
 | --- | --- |

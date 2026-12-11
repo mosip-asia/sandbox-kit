@@ -57,10 +57,12 @@ Run `sandbox-kit-orchestrator.yml` from GitHub Actions with a profile and an ope
 ```mermaid
 flowchart TB
     SELECT["Choose a profile"]
+    SETUP["Manual one-time setup<br/>Configure AWS, VPN and secrets"]
     DEPLOY["Deploy<br/>Build and check the environment"]
     VERIFY["Verify<br/>Check workloads"]
+    ACCESS["Manual access setup<br/>Connect VPN and retrieve sign-ins"]
     RUNNING["Environment ready for use"]
-    SELECT --> DEPLOY --> VERIFY --> RUNNING
+    SELECT --> SETUP --> DEPLOY --> VERIFY --> ACCESS --> RUNNING
 
     PAUSE["Pause<br/>Stop deployment hosts and retain data"]
     PAUSED["Environment paused"]
@@ -75,10 +77,13 @@ flowchart TB
     PAUSED -.-> STATUS
 
     DESTROY["Destroy<br/>Review, remove and release ownership"]
+    CLEANUP["Manual checks and cleanup<br/>Check resources and revoke remaining VPN peers"]
     REMOVED["Environment removed"]
-    RUNNING -->|"Retire environment"| DESTROY --> REMOVED
+    REMOVE_SETUP["Optional: remove shared setup<br/>AWS administrator runs cleanup"]
+    RUNNING -->|"Retire environment"| DESTROY --> CLEANUP --> REMOVED
     PAUSED -->|"Retire environment"| DESTROY
     REMOVED -.-> STATUS
+    REMOVED -->|"Finished with Sandbox Kit"| REMOVE_SETUP
 
     classDef action fill:#ffedd5,stroke:#ea580c,color:#7c2d12
     classDef running fill:#dbeafe,stroke:#2563eb,color:#172554
@@ -87,10 +92,10 @@ flowchart TB
     class DEPLOY,VERIFY,PAUSE,RESUME,STATUS,DESTROY action
     class RUNNING running
     class PAUSED paused
-    class SELECT,REMOVED neutral
+    class SELECT,SETUP,ACCESS,CLEANUP,REMOVED,REMOVE_SETUP neutral
 ```
 
-For the one-time setup, see [Setup from scratch](docs/SETUP-FROM-SCRATCH.md). For personal VPN access, site addresses and credentials, see [Using your sandbox](docs/USING-YOUR-SANDBOX.md). A retained environment remains running until paused or destroyed. Protected generation secret objects are retained after destroy; see the setup guide for their lifecycle. To remove an environment, or the whole one-time setup, see [Teardown and destroy](docs/Teardown-and-Destroy.md).
+For the one-time setup, see [Setup from scratch](docs/SETUP-FROM-SCRATCH.md). For personal VPN access, site addresses and credentials, see [Using your sandbox](docs/USING-YOUR-SANDBOX.md). A retained environment remains running until paused or destroyed. Protected generation secret objects are retained after destroy; see the setup guide for their lifecycle. To remove an environment, or the whole one-time setup, see [Teardown and destroy](docs/TEARDOWN-AND-DESTROY.md).
 
 ## Before you start
 

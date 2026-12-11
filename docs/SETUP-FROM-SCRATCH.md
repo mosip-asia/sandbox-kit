@@ -71,6 +71,27 @@ In the next section, [2. Edit the config file](#2-edit-the-config-file), set `dn
 
 ## 2. Edit the config file
 
+The one-time setup connects your repository to AWS and creates shared infrastructure and protected storage for the workflows:
+
+```mermaid
+flowchart LR
+    CONFIG["Config file<br/>Account, DNS and environments"]
+    REPO["GitHub workflows"]
+    TRUST["AWS trust and roles<br/>Scoped workflow access"]
+    NETWORK["Shared network and VPN gateway<br/>Connectivity for deployments"]
+    STATE["Terraform state bucket<br/>Infrastructure state"]
+    STORE["Protected key and store<br/>Records and credentials per environment"]
+    DEPLOY["Sandbox deployment"]
+
+    CONFIG --> REPO
+    REPO -->|"Authenticate"| TRUST
+    TRUST --> DEPLOY
+    STATE --> DEPLOY
+    NETWORK --> DEPLOY
+    STORE --> DEPLOY
+    NETWORK -.->|"Gateway address added to config"| CONFIG
+```
+
 All settings live in [`sandbox-kit.config.json`](../sandbox-kit.config.json). It never holds a secret.
 
 The **deployment name**, also called the environment ID, identifies a particular sandbox. You choose it as the key under `environments` in the config. Sandbox Kit uses it in resource names and workflow records to identify and manage that deployment, and in site URLs as `<site>.<deployment-name>.<dns-suffix>`. For example, `sandboxkit` with the suffix `sandbox-a.example.org` gives `admin.sandboxkit.sandbox-a.example.org`. Enter the deployment name when registering personal VPN access or retrieving operator sign-ins; lifecycle operations select its profile and resolve the matching deployment from the config.
@@ -346,7 +367,7 @@ Only if the export succeeds, set the secret and remove the temporary file:
 gh secret set KIT_WIREGUARD_CONFIG -R "$REPO" < "$P/runner-peer.conf" && rm "$P/runner-peer.conf"
 ```
 
-The file is removed only after GitHub accepts the secret; if setting the secret fails, protect the file and resolve the failure before retrying. The evidence file records readiness checks and a digest, not the peer configuration. Setting the secret does not itself verify a workflow tunnel. Never give this peer to a person. People register their own ([step 7](#7-connect-and-sign-in)). If the gateway is ever re-created (see [Teardown and Destroy](Teardown-and-Destroy.md)), its public address changes: export and update the runner secret again. A stop and start does not change it.
+The file is removed only after GitHub accepts the secret; if setting the secret fails, protect the file and resolve the failure before retrying. The evidence file records readiness checks and a digest, not the peer configuration. Setting the secret does not itself verify a workflow tunnel. Never give this peer to a person. People register their own ([step 7](#7-connect-and-sign-in)). If the gateway is ever re-created (see [Teardown and Destroy](TEARDOWN-AND-DESTROY.md)), its public address changes: export and update the runner secret again. A stop and start does not change it.
 
 | Secret | When it is needed |
 | --- | --- |
@@ -417,6 +438,8 @@ After deployment, **Actions > Sandbox Kit personal VPN access** asks for the dep
 | `verify` | Checks the workloads of a running deployment. |
 | `destroy` | **Permanently removes** the environment's resources and data. Type the selected profile again in `confirm`. Allowed at any time, also after the deploy authorization (72 hours) has expired. |
 
+Deploying register-id does not automatically install the Keycloak face-login jar or bind its flow. After a fresh deployment, run the targeted `face-login` application update and verify a real sign-in. For the commands and the separate procedure for publishing changes to public routes, see [Updating a running sandbox](UPDATING-RUNNING-SANDBOX.md).
+
 Status reports the latest recorded checks for the current host state, not live application health. Certificate dates come from the protected store and may differ from the certificates currently served. Use the personal VPN `list` operation for peer expiry and the application-update `status` operation for register-id.
 
 After a failed deploy, a public entry can remain even though a deploy re-run is refused. Use the orchestrator `destroy` for that profile to remove the entry and the environment before a new deploy. Its entry-removal job uses `remove-public-entry`; the internal `destroy-public-entry` action is not a standalone dispatch in this repository. The `refuse_deploy_rerun` job's `needs` list is maintained by hand: update and test it whenever a deploy job is added, so a failed job cannot be missed on a re-run.
@@ -461,7 +484,7 @@ If a destroy fails part way, do not delete resources, state or locks by hand: ru
 
 **What stays:** The orchestrator removes the selected deployment, not the one-time setup. The shared gateway and its disk, VPC and shared network, NAT gateway and Elastic IP, Terraform state bucket, GitHub OIDC provider and roles, protected stores and their KMS keys remain. The Route 53 hosted zone and its parent delegation also remain; deployment-owned DNS records are removed with the machines layer. GitHub repository secrets remain. Some of these resources continue to incur charges, including the gateway, disk, NAT and hosted zone. Protected-store objects are retained. Local bootstrap, key and store state files must also be preserved.
 
-Destroy's VPN peer cleanup is best effort; check it separately as shown above. `destroy` never removes the one-time setup. To remove it, an AWS administrator follows [Teardown and destroy](Teardown-and-Destroy.md).
+Destroy's VPN peer cleanup is best effort; check it separately as shown above. `destroy` never removes the one-time setup. To remove it, an AWS administrator follows [Teardown and destroy](TEARDOWN-AND-DESTROY.md).
 
 ## Public or private repository
 

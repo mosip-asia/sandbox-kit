@@ -40,9 +40,15 @@ _STAFF_LOCATIONS = (
     ('~', r'^/api/reports/[A-Za-z0-9_-]+/(open|checked)$', 'POST'),
 )
 _REGISTER_LOCATIONS = _REGISTER_LOCATIONS + _STAFF_LOCATIONS
+_GET_ONLY_NO_HEAD = frozenset({
+    '/auth/realms/register-id/protocol/openid-connect/logout',
+    '/auth/realms/register-id/login-actions/restart',
+})
 _AUTH_POLICIES = {
     'mosip-keycloak': ('iam', (
         ('=', '/auth/realms/register-id/protocol/openid-connect/auth', 'GET'),
+        ('=', '/auth/realms/register-id/protocol/openid-connect/logout', 'GET'),
+        ('=', '/auth/realms/register-id/login-actions/restart', 'GET'),
         ('=', '/auth/realms/register-id/login-actions/authenticate', 'GET POST'),
         ('=', '/auth/realms/register-id/login-actions/required-action', 'GET POST'),
         ('^~', '/auth/resources/', 'GET'),
@@ -87,9 +93,13 @@ def require_reviewed_register_deployment(deployment, environment):
 def _location(path, methods, host, modifier='='):
     # The canonical nginx URI is forwarded, so a normalized location decision
     # cannot be followed by forwarding a different, raw path to Istio.
+    # nginx's limit_except GET also permits HEAD; these two state-changing IAM
+    # endpoints must accept only GET, including before a request reaches Keycloak.
+    head_guard = ('            if ($request_method = HEAD) { return 405; }\n'
+                  if modifier == '=' and methods == 'GET' and path in _GET_ONLY_NO_HEAD else '')
     return f'''        location {modifier} {path} {{
             limit_except {methods} {{ deny all; }}
-            proxy_http_version 1.1;
+{head_guard}            proxy_http_version 1.1;
             proxy_set_header Host {host};
             proxy_set_header X-Forwarded-Host {host};
             proxy_set_header X-Forwarded-Proto https;

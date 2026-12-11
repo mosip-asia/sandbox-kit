@@ -95,6 +95,8 @@ Use the current chain ID from `status`. Each credential file contains the site a
 
 ## 4. Sites and sign-ins
 
+For operators updating a retained deployment, see [Updating a running sandbox](UPDATING-RUNNING-SANDBOX.md). It explains the separate face-login setup and public-entry refresh workflows.
+
 Addresses follow `https://<name>.<deployment-id>.<dns_suffix>`, plus any path. Find the deployment ID in `sandbox-kit.config.json` and the site addresses in the deploy run summary. "Intended in" means configured for that profile.
 
 ### Public access selection

@@ -6,4 +6,4 @@ On each fresh deployment, a Keycloak administrator must install the face-login p
 
 For a standalone Helm install, include a nonempty `FACE_LOGIN_REDEEM_SECRET` in `existingSecret` alongside the keys listed in the vendored chart README. The chart requires this key before the pod can start. Sandbox Kit generates it automatically.
 
-For this Kit's supported application workflow, see [Using your sandbox](../../../docs/USING-YOUR-SANDBOX.md#update-register-id-without-redeploying-mosip).
+For this Kit's supported application workflow and public-entry refresh, see [Updating a running sandbox](../../../docs/UPDATING-RUNNING-SANDBOX.md).

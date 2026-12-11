@@ -12,6 +12,16 @@ A sandbox should never become a forgotten bill. Sandbox Kit gives you two clean 
 | How | One GitHub Actions run | One command on your computer |
 | When | You are finished with this sandbox | You are finished with Sandbox Kit in this AWS account |
 
+```mermaid
+flowchart LR
+    ENV["Running or paused environment"] --> DESTROY["Orchestrator: destroy"]
+    DESTROY --> CHECK["Check run, ownership<br/>and VPN peers"]
+    CHECK -->|"Keep using Sandbox Kit"| RETAIN["Shared setup and protected stores remain<br/>Some resources still incur charges"]
+    CHECK -->|"Finished with Sandbox Kit"| ADMIN["AWS administrator: remove setup"]
+    ADMIN --> REMOVED["Shared setup and protected stores removed<br/>KMS keys scheduled for deletion"]
+    REMOVED --> LEFT["Review remaining DNS, GitHub<br/>and locally created items"]
+```
+
 ## Why removal needs an AWS administrator
 
 **Your pipeline can build and destroy sandboxes all day. It can never pull the ground from under itself.**
@@ -58,6 +68,19 @@ If it fails part way, do not delete anything by hand: run `status`, fix the caus
 - A checkout of your repository whose `sandbox-kit.config.json` still lists the environments you set up. If you removed or renamed one, restore it first.
 
 You do **not** need the local Terraform state files from the setup.
+
+```mermaid
+flowchart TD
+    READY["All environments destroyed<br/>No active or queued workflow"] --> LIST["List removal candidates<br/>and check account"]
+    LIST -->|"Blocked or error"| FIX["Resolve the reported issue"]
+    FIX --> LIST
+    LIST -->|"Ready"| REVIEW["Review list and apply<br/>Confirm account ID"]
+    REVIEW -->|"Failure or interruption"| RETRY["Resolve issue and retry"]
+    RETRY --> REVIEW
+    REVIEW -->|"Pass"| CONFIRM["List again to confirm"]
+    LIST -->|"Already removed"| TIDY["Remove runner VPN secret and tunnels<br/>Handle old local setup files"]
+    CONFIRM --> TIDY
+```
 
 ### Step 1: Go to your checkout and confirm the account
 
