@@ -94,7 +94,7 @@ class Configuration(unittest.TestCase):
         self.assertIn('server_names_hash_bucket_size 512;', public)
         self.assertIn('server_name register.example-rdi.sandbox.example.org;', public)
         self.assertIn('server_name iam.example-rdi.sandbox.example.org;', public)
-        self.assertNotIn('location = /api/staff {', public)
+        self.assertIn('location = /api/staff {', public)
         for selection in (['kibana'], ['register-id', 'register-id'], 'register-id'):
             with self.subTest(selection=selection), self.assertRaises(ValueError):
                 reference_host.nginx_configuration(dict(config, public_applications=selection))
@@ -179,7 +179,7 @@ class NginxPolicy(unittest.TestCase):
                 cls.last = (self.path, dict(self.headers))
                 self.send_response(204)
                 self.end_headers()
-            do_GET = do_POST = answer
+            do_GET = do_POST = do_DELETE = answer
             def log_message(self, *args):
                 pass
 
@@ -337,17 +337,34 @@ http {{
                 self.assertEqual(self.request(host, host, path, method), 204)
                 self.assertEqual(self.last[1]['Host'], host)
 
+    def test_staff_and_desk_routes_are_routed(self):
+        reg = 'register.env.example.org'
+        for path, method in [('/staff', 'GET'), ('/desk', 'GET'), ('/admin', 'GET'), ('/api/desk/login/start', 'GET'),
+                             ('/api/desk/login/callback?code=x', 'GET'), ('/api/desk/session', 'GET'), ('/api/desk/logout', 'POST'),
+                             ('/api/staff', 'GET'), ('/api/staff', 'POST'), ('/api/citizens', 'GET'), ('/api/checks', 'GET'),
+                             ('/api/reports', 'GET'), ('/api/audit', 'GET'), ('/api/citizens/a1-b', 'GET'),
+                             ('/api/citizens/a1/checks', 'GET'), ('/api/citizens/a1/lock', 'POST'),
+                             ('/api/citizens/a1/login-disabled', 'POST'), ('/api/citizens/a1/demographics', 'POST'),
+                             ('/api/citizens/a1/delete-face', 'POST'), ('/api/staff/a1/role', 'POST'),
+                             ('/api/staff/a1', 'DELETE'), ('/api/reports/a_1/open', 'POST'), ('/api/reports/a_1/checked', 'POST')]:
+            with self.subTest(path=path, method=method):
+                self.assertEqual(self.request(reg, reg, path, method), 204)
+
     def test_operator_and_alternate_routes_are_denied(self):
         reg, iam = 'register.env.example.org', 'iam.env.example.org'
-        for host, path, method in [(reg, '/desk', 'GET'), (reg, '/api/staff', 'GET'),
-                                   (reg, '/api/citizens', 'GET'), (reg, '/api/reports/x/open', 'POST'),
-                                   (reg, '/api/enroll/../staff', 'GET'), (reg, '/api/%73taff', 'GET'),
-                                   (reg, '/assets/%252e%252e/api/staff', 'GET'), (reg, '/assets/../api/staff', 'GET'),
+        blocked = '/api/login/face/target'
+        for host, path, method in [(reg, '/api/login/code/redeem', 'POST'), (reg, blocked, 'POST'),
+                                   (reg, '/api/login/face', 'GET'), (reg, '/api/prove/lookup', 'GET'),
+                                   (reg, '/api/staff', 'DELETE'), (reg, '/api/staff/a1', 'GET'), (reg, '/api/staff/a1/role/x', 'POST'),
+                                   (reg, '/api/citizens', 'POST'), (reg, '/api/citizens/a1/delete-face', 'GET'),
+                                   (reg, '/api/citizens/a1/other', 'POST'), (reg, '/api/audit', 'POST'),
+                                   (reg, '/api/desk/logout', 'GET'), (reg, '/api/desk/other', 'GET'),
+                                   (reg, '/api/enroll/../login/face/target', 'POST'), (reg, '/api/login/face/%74arget', 'POST'),
                                    (iam, '/auth/admin/', 'GET'), (iam, '/auth/realms/master/', 'GET'),
                                    (iam, '/auth/realms/mosip/login-actions/registration', 'GET'),
                                    (iam, '/auth/realms/mosip/account/', 'GET'), (iam, '/auth/realms/register-id/account/', 'GET'),
                                    (iam, '/auth/realms/mosip/protocol/openid-connect/auth?client_id=register-id', 'GET'), (reg, '/api/enroll', 'GET'),
-                                   (reg, '/login/face', 'GET'), (reg, '/api/login/face', 'POST'), (reg, '/api/me', 'POST'), (reg, '/api/desk/login/start', 'GET')]:
+                                   (reg, '/login/face', 'GET'), (reg, '/api/login/face', 'POST'), (reg, '/api/me', 'POST')]:
             with self.subTest(host=host, path=path):
                 self.assertIn(self.request(host, host, path, method), (400, 403, 404, 405))
         self.assertIn(self.request(reg, 'kibana.env.example.org', '/'), (400, 421))

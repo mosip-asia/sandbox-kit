@@ -25,7 +25,7 @@ class Probe(unittest.TestCase):
         if any(label + '.example.test' in path for label in ('public-entry-unrecognized', 'admin', 'kibana', 'kafka', 'kafka-ui', 'rancher')):
             return SimpleNamespace(stdout='', returncode=35 if not self.accept_unknown else 0)
         status = ('302' if '/api/login/start' in path else
-                  '404' if '/desk' in path or '/auth/admin' in path or '/auth/realms/master' in path or '/api/' in path else '200')
+                  '404' if '/auth/admin' in path or '/auth/realms/master' in path else '401' if '/api/' in path else '200')
         return SimpleNamespace(stdout=status, returncode=self.curl_status)
 
     def setUp(self):
@@ -67,7 +67,7 @@ class Probe(unittest.TestCase):
 
         def wrong_status(argv, **kwargs):
             result = self.run_command(argv, **kwargs)
-            if argv[0] == 'curl' and '/desk' in argv[-1]:
+            if argv[0] == 'curl' and '/api/staff' in argv[-1]:
                 result.stdout = '200'
             return result
         with self.assertRaisesRegex(ValueError, 'route check'):

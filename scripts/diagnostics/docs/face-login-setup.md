@@ -84,5 +84,5 @@ These are steps 5 and 6 of the guide, and people do them in the browser:
 1. **First admin:** the first admin enrols at `https://register.<domain>`. A Keycloak admin then gives that UIN the realm role `admin`, in realm `register-id` → **Users** → the UIN → **Role Mappings**.
 2. **Check:**
    - My ID asks for the UIN and then the camera.
-   - With the VPN on, **Staff** asks for the UIN and then the camera, and the Desk opens.
+   - **Staff** asks for the UIN and then the camera, and the Desk opens. With a public entry, this works without the VPN once the entry is published; Staff sign-out ends on a "not found" page there.
 3. **Token lifespan:** a new realm uses Keycloak's default 5-minute access token. If people are logged out after about 5 minutes, set realm `register-id`'s **Realm Settings** → **Tokens** → **Access Token Lifespan** to match realm `mosip`.

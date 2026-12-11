@@ -360,7 +360,8 @@ def verify_isolated_listener(review, commands):
     })
     checks = (
         (register, '/', b'200'),
-        (register, '/desk', b'404'),
+        (register, '/desk', b'200'),
+        (register, '/api/staff', b'401'),
         (iam, auth, b'200'),
         (iam, '/auth/admin/master/console/', b'404'),
     )

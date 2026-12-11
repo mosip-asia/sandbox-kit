@@ -16,7 +16,7 @@ _LABEL = re.compile(r'[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\Z')
 # Paths in dpi-register-id revision 5e0b3df5df1fc5d79a9b277b6a361b0a68d15074 (v0.1.0). /keycloak-face/ is the face script the Keycloak login page loads.
 # People log in to register-id in its own realm, register-id (app_register_id.APP_REALM); the mosip realm's login pages stay private.
 # /login is where a failed login lands; /api/me is My ID's own record; /api/prove/lookup is the Prove page's ID check.
-# The desk UI and its audit, citizens, reports, checks and staff APIs are omitted.
+# Staff and Desk routes are listed separately below.
 _REGISTER_GET = ('/', '/prove', '/id', '/login', '/api/login/start', '/api/login/callback',
                  '/api/login/session', '/api/me', '/api/me/activity')
 _REGISTER_POST = ('/api/login/logout', '/api/attempts', '/api/face/challenge',
@@ -26,6 +26,20 @@ _REGISTER_LOCATIONS = (tuple(('=', path, 'GET') for path in _REGISTER_GET) +
                        tuple(('=', path, 'POST') for path in _REGISTER_POST) +
                        tuple(('^~', path, 'GET') for path in _REGISTER_PREFIX) +
                        (('~', r'^/api/me/activity/[A-Za-z0-9_-]+/not-me$', 'POST'),))
+# Staff and Desk, opened publicly at the register-id team's request. The app's own staff login and role checks protect these.
+_STAFF_LOCATIONS = (
+    ('=', '/staff', 'GET'), ('=', '/desk', 'GET'), ('=', '/admin', 'GET'),
+    ('=', '/api/desk/login/start', 'GET'), ('=', '/api/desk/login/callback', 'GET'),
+    ('=', '/api/desk/session', 'GET'), ('=', '/api/desk/logout', 'POST'),
+    ('=', '/api/staff', 'GET POST'), ('=', '/api/citizens', 'GET'), ('=', '/api/checks', 'GET'),
+    ('=', '/api/reports', 'GET'), ('=', '/api/audit', 'GET'),
+    ('~', r'^/api/citizens/[A-Za-z0-9-]+(/checks)?$', 'GET'),
+    ('~', r'^/api/citizens/[A-Za-z0-9-]+/(lock|login-disabled|demographics|delete-face)$', 'POST'),
+    ('~', r'^/api/staff/[A-Za-z0-9-]+/role$', 'POST'),
+    ('~', r'^/api/staff/[A-Za-z0-9-]+$', 'DELETE'),
+    ('~', r'^/api/reports/[A-Za-z0-9_-]+/(open|checked)$', 'POST'),
+)
+_REGISTER_LOCATIONS = _REGISTER_LOCATIONS + _STAFF_LOCATIONS
 _AUTH_POLICIES = {
     'mosip-keycloak': ('iam', (
         ('=', '/auth/realms/register-id/protocol/openid-connect/auth', 'GET'),

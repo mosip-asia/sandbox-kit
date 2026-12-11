@@ -228,7 +228,7 @@ class ListenerBindings(unittest.TestCase):
         review = {'public_entry_scope': {'support_id': instance, 'support_ip': address}, 'public_entry_ssh': binding, 'bound_files': rows}
         expected = render_public_servers(capacity.PUB['domain'], address, ['register-id', 'iam'])
         dump = ('http { server { listen 443 ssl; } ' + expected + '}').encode()
-        commands = SimpleNamespace(invoke=Mock(side_effect=[b'200', b'404', b'200', b'404', dump]))
+        commands = SimpleNamespace(invoke=Mock(side_effect=[b'200', b'200', b'401', b'200', b'404', dump]))
         with patch.object(capacity, 'read_bound'), patch('kit_environments.selected_public_applications', return_value=['register-id', 'iam']):
             self.assertTrue(capacity.verify_isolated_listener(review, commands)['isolated_listener_verified'])
         for call in commands.invoke.call_args_list:
@@ -242,7 +242,7 @@ class ListenerBindings(unittest.TestCase):
                   'bound_files': [{'path': path, 'sha256': 'a' * 64, 'private': True} for path in binding.values()]}
         expected = render_public_servers(capacity.PUB['domain'], '10.0.3.10', ['register-id', 'iam'])
         dump = ('http { server { listen 443 ssl; } ' + expected + '}').encode()
-        commands = SimpleNamespace(invoke=Mock(side_effect=[b'200', b'404', b'200', b'404', dump] * 2))
+        commands = SimpleNamespace(invoke=Mock(side_effect=[b'200', b'200', b'401', b'200', b'404', dump] * 2))
         with patch.object(capacity, 'read_bound'), patch('kit_environments.selected_public_applications', return_value=['register-id', 'iam']):
             for _ in range(2):
                 capacity.verify_isolated_listener(review, commands)

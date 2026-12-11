@@ -40,8 +40,9 @@ def verify(domain, *, resolve=socket.getaddrinfo, run=subprocess.run, connect=so
         'redirect_uri': 'https://' + hosts[0] + '/api/login/callback',
         'code_challenge': 'a' * 43, 'code_challenge_method': 'S256'})
     checks = ((hosts[0], '/', '200'), (hosts[0], '/api/login/start', '302'),
-              (hosts[0], '/models/ssd_mobilenetv1_model-weights_manifest.json', '200'), (hosts[0], '/desk', '404'),
-              *((hosts[0], '/api/' + path, '404') for path in ('staff', 'audit', 'citizens', 'checks', 'reports')),
+              (hosts[0], '/models/ssd_mobilenetv1_model-weights_manifest.json', '200'), (hosts[0], '/desk', '200'),
+              # Staff APIs are public, so each must refuse a request that carries no staff session.
+              *((hosts[0], '/api/' + path, '401') for path in ('staff', 'audit', 'citizens', 'checks', 'reports')),
               (hosts[1], auth, '200'), (hosts[1], '/auth/admin/master/console/', '404'),
               (hosts[1], '/auth/realms/master', '404'))
     for host, path, expected in checks:
