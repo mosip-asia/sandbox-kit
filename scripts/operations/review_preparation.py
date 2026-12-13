@@ -729,10 +729,6 @@ def started_recover(review, bundle, fetch_record, kit=KIT, name='observation', r
     return review
 
 
-def observation_recover(review, bundle, fetch_record, kit=KIT):
-    return started_recover(review, bundle, fetch_record, kit, 'observation')
-
-
 def reach_report(kubeconfig):
     """Where a client stops on its way to the API address in a kubeconfig: name, TCP connect, TLS handshake. It reads
     only the server address, and never sends a credential."""

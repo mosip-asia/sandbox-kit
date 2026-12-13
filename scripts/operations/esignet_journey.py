@@ -29,7 +29,6 @@ from kit_environments import reference_identity
 REF = reference_identity()
 
 PARTNER = 'mpartner-default-demo-oidc'
-CLIENT_NAME = 'Sandbox Kit journey client'
 CLIENT_JOB = 'kit-esignet-journey-client'
 IDENTITY_JOB = 'kit-esignet-journey-identity'
 BUCKET = REF['bucket']

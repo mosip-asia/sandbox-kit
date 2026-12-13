@@ -14,6 +14,13 @@ Sandbox Kit deploys and manages a MOSIP environment on AWS through a reviewed li
 - **Connect securely:** register individual WireGuard peers and retrieve operator credentials from the protected store.
 - **Iterate without rebuilding MOSIP:** update register-id separately on a running RDI or Hackathon-small deployment.
 
+## Design principles
+
+- **Reproducibility:** configuration and pinned dependencies define the deployment inputs.
+- **Least privilege and separation of duties:** workflows use environment-scoped AWS roles and a separate shared role; administrator setup and human credential retrieval use separate access paths.
+- **Fail closed:** mutation gates refuse unverified authorization, stale reviews or conflicting ownership.
+- **Private by default:** personal VPN access is individual; public access requires an explicit selection and exposes only approved routes.
+
 ## Profiles and sizes
 
 | Profile | What it runs | Deployment compute |
@@ -35,9 +42,10 @@ Each repository and AWS account runs **one profile**. Configure a single environ
 |---|---|
 | **Sandbox Kit orchestrator** | Deploy, check status, verify, pause, resume or destroy an environment. |
 | **Sandbox Kit personal VPN access** | Add, replace, revoke or list personal VPN peers. |
-| **Sandbox Kit application update** | Check, deploy, inspect or roll back register-id without rebuilding MOSIP. |
+| **Sandbox Kit application update** | Check, deploy, configure face login, view status or roll back register-id without rebuilding MOSIP. |
+| **Sandbox Kit shared VPN gateway control** | Start or stop the retained shared gateway when no deployment needs it. |
 
-Other workflow files are reusable internal steps or automated CI.
+Other workflow files provide internal stages and automated CI.
 
 ## Lifecycle
 
@@ -95,12 +103,24 @@ flowchart TB
     class SELECT,SETUP,ACCESS,CLEANUP,REMOVED,REMOVE_SETUP neutral
 ```
 
-For the one-time setup, see [Setup from scratch](docs/SETUP-FROM-SCRATCH.md). For personal VPN access, site addresses and credentials, see [Using your sandbox](docs/USING-YOUR-SANDBOX.md). A retained environment remains running until paused or destroyed. Protected generation secret objects are retained after destroy; see the setup guide for their lifecycle. To remove an environment, or the whole one-time setup, see [Teardown and destroy](docs/TEARDOWN-AND-DESTROY.md).
+A retained environment remains running until paused or destroyed. Protected generation secret objects remain after destroy; see the setup guide for their lifecycle.
+
+## Guides
+
+- [Setup from scratch](docs/SETUP-FROM-SCRATCH.md): account, domain, bootstrap and first deploy.
+- [Using your sandbox](docs/USING-YOUR-SANDBOX.md): personal VPN, site addresses and sign-ins.
+- [Updating a running sandbox](docs/UPDATING-RUNNING-SANDBOX.md): Register ID, face login and public-entry changes.
+- [Code structure and maintenance](docs/CODE-STRUCTURE.md): repository map, pins, tests and CI.
+- [Dependency upgrades](docs/DEPENDENCY-UPGRADES.md): review pins, compatibility and validation.
+- [Networking](docs/NETWORKING.md): public/VPN diagrams, DNS, troubleshooting and modification points.
+- [Runner access to AWS](docs/RUNNER-AWS-ACCESS.md): OIDC, IAM roles and private access.
+- [Access and logs](docs/OBV-PLANE.md): operator tools, metrics and diagnostics.
+- [Teardown and destroy](docs/TEARDOWN-AND-DESTROY.md): remove a deployment or the one-time setup.
 
 ## Before you start
 
 - Run your fork as a **private** repository. Anyone can read a public repository's run logs.
-- You need an AWS account, a Route 53 domain, enough EC2 vCPU quota and your numeric GitHub user ID. The setup guide lists each one.
+- You need an AWS account, a Route 53 domain, enough EC2 vCPU quota and GitHub operator access. The setup guide lists each one.
 - Never commit secrets, Terraform state, keys, kubeconfigs or VPN files.
 
 ## Contributing
@@ -110,5 +130,3 @@ Issues and pull requests are welcome. Releases are cut by the maintainers, so an
 ## Licence
 
 The public distribution uses Apache License 2.0. Some files come from other projects and keep their own licence: see [THIRD-PARTY.md](THIRD-PARTY.md) and the public distribution's LICENSE and NOTICE files.
-
-For iterative register-id work on a retained RDI deployment, the application update workflow can update the application without rebuilding the environment. It also works on Hackathon-small, where a `deploy` with public access installs register-id automatically. See the supported scope in [Setup from scratch](docs/SETUP-FROM-SCRATCH.md#things-to-know).

@@ -33,8 +33,10 @@ When a Hackathon environment selects `register-id` and `iam` for public access, 
 
 Run the application-update workflow with `operation=face-login`, the environment ID and the current chain ID from orchestrator `status`. For example, select environment `hackathon-small` in **Sandbox Kit application update**, or run:
 
+Replace `<owner>/<repository>` with your fork.
+
 ```bash
-gh workflow run sandbox-kit-app-update.yml --repo mosip-asia/sandbox-kit --ref main \
+gh workflow run sandbox-kit-app-update.yml --repo "<owner>/<repository>" --ref main \
   -f operation=face-login \
   -f environment=hackathon-small \
   -f chain_id="<current-chain-id>"
@@ -53,18 +55,16 @@ flowchart LR
     RESTART["Keycloak pod restarts<br/>or is replaced"] --> FACE
 ```
 
-**Known gap:** A future deploy path could run this setup automatically after register-id is ready and before advertising face login as ready. That change should define failure and cleanup behavior, cover both profiles, and address provider persistence across Keycloak restarts. The current workflow does not implement that automation or persistence.
-
 ## Publish a public-entry change on a running deployment
 
-Use this for a reviewed route allow-list or public-entry probe change, such as a Staff and Desk route update. This is the workflow pattern used for the Hackathon public-entry refresh:
+Use this for a reviewed route allowlist or public-entry probe change on either supported profile. The example selects Hackathon; choose `rdi-reference` for Full RDI:
 
 1. Review and test the change, commit and push it to the configured `main` branch, and wait for CI to pass on that commit. Do not move the branch head while a public run is active; some jobs refuse a run whose commit is no longer the head.
 2. Confirm the running deployment is retained and healthy, its profile selects both public applications, and no other deployment or application update is active. The `verify` operation checks the retained deployment before changing its entry.
-3. In **Sandbox Kit orchestrator**, start a new run with `operation=verify`, `profile=hackathon-small`, and `retry_public_entry` checked. For the public repository, the equivalent command is:
+3. In **Sandbox Kit orchestrator**, start a new run with `operation=verify`, `profile=hackathon-small`, and `retry_public_entry` checked. For your fork, replace `<owner>/<repository>` in:
 
    ```bash
-   gh workflow run sandbox-kit-orchestrator.yml --repo mosip-asia/sandbox-kit --ref main \
+   gh workflow run sandbox-kit-orchestrator.yml --repo "<owner>/<repository>" --ref main \
      -f operation=verify \
      -f profile=hackathon-small \
      -F retry_public_entry=true
@@ -89,4 +89,10 @@ flowchart TD
 
 ## Update register-id on the retained environment
 
-Use **Sandbox Kit application update** with the environment ID and current chain ID. Run `check` first, then `deploy` when ready; leaving `image_digest` blank selects the pinned image. The update can also take a digest from the pinned repository, so verify the image being installed and its route compatibility rather than assuming every digest has the pinned source's behavior. `rollback` is available for a previously installed image. Application restarts can discard in-memory sessions and drafts. Recheck face-login readiness after Keycloak restarts, and republish the public entry separately only if its policy also changed.
+Use **Sandbox Kit application update** with the environment ID and current chain ID:
+
+- Run `check`, then `deploy`; leave `image_digest` blank for the pinned image.
+- For another image, supply an immutable digest from the pinned repository and review its route compatibility.
+- Use `rollback` for a previously installed image when available.
+- Application restarts can discard in-memory sessions and drafts. Repeat face-login setup after Keycloak restarts.
+- Refresh the public entry separately only when its route policy changes.

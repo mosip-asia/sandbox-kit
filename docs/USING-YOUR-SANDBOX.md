@@ -8,7 +8,7 @@ Who this is for: **deployer** (set up and runs the sandbox), **operator** (suppo
 
 | # | What you need | Who needs it | Why you need it | How to obtain |
 |---|---|---|---|---|
-| 1 | **Your VPN access** (WireGuard client, personal peer configuration, and working hostname resolution) | Everyone | The sandbox is private; VPN and hostname resolution are both required to open its sites. Never share the runner's peer with users. | Register your device and add the returned settings to your client by hand, after **every new deployment**: see [VPN details](#2-vpn-details). Keep your private key on your device. |
+| 1 | **Your VPN access** (WireGuard client, personal peer configuration, and working hostname resolution) | Users of private sites | Private sites require VPN and working hostname resolution; published Register ID/IAM browser routes do not. Never share the runner's peer with users. | Register your device and add the returned settings to your client by hand, after **every new deployment**: see [VPN details](#2-vpn-details). Keep your private key on your device. |
 | 2 | **Sites and sign-ins** (full HTTPS address, purpose, audience and account for each site; see below) | Everyone | Find the right URL and sign-in for services enabled in your environment. | The deploy run's **Sites and sign-ins** summary lists each address, who it is for, and which pages loaded. MOSIP application accounts are provisioned separately. |
 | 3 | **Operator sign-ins** (Keycloak, Rancher, MinIO, Grafana) | Operator | Operators need separate accounts for the tools. Ordinary users do not. | Retrieve them to a file on your own computer: see [Operator sign-ins](#3-operator-sign-ins). |
 | 4 | **HTTPS certificate trust** (only if your device does not trust it) | Everyone, if needed | The certificate must be valid for the site and trusted by your device. | A publicly trusted certificate needs no action on the device. The workflow prepares it during deploy. A private CA or self-signed certificate that you uploaded may require installing its trust certificate. |
@@ -102,42 +102,27 @@ Addresses follow `https://<name>.<deployment-id>.<dns_suffix>`, plus any path. F
 ### Public access selection
 
 VPN-only is the default. Omit `public_access` or use `"public_access": {"applications": []}`.
-Public access works with the `rdi-reference` and `hackathon` profiles; only one environment in the repository may use it. A Hackathon `deploy` with public access installs register-id and publishes the entry by itself, and `pause`, `resume` and `destroy` handle the entry (a pause removes it; a resume publishes it again only if it was published before the pause).
-To move public access from one environment to another (for example from `sandboxkit` to `hackathon-small`), first `destroy` the environment that has it published, or confirm its entry is gone, then remove `public_access` from that environment and select it on the other one, and re-apply the one-time bootstrap so the new environment's role gets the public-entry permissions (see [Setup from scratch](SETUP-FROM-SCRATCH.md), section 3.1). A deploy that skips this stops at the preflight check `public_entry_permissions`. Removing the selection while the entry is still published leaves `status`, `pause` and `destroy` unable to clean it up.
-The only allowed entries are `register-id` and `iam`, selected together with
-`"public_access": {"applications": ["register-id", "iam"]}`. These stand for
-the register site and the IAM browser sign-in routes on the deployment domain.
-The IAM admin console and other operator routes stay VPN-only. Preflight rejects
-unknown applications, duplicate entries and partial selections before provisioning.
 
-For private access to the public app names while connected to VPN, use the
-hosts-file entries printed by the personal VPN workflow. The VPN routes HTTPS
-to Main support, but does not route DNS queries to a VPC resolver. This client
-override supports only `register` and `iam`; the IAM admin console and other
-operator routes remain VPN-only. Without those entries, a device resolves the
-two names to the public listener when they are published, even while connected
-to VPN, and cannot use the private IAM admin routes there. Add the entries on
-each device, including devices whose peer was registered before publication.
-When Main support changes, register or replace the peer and update the entries
-with the new address.
+- Public access supports Full RDI and Hackathon; only one configured environment may publish it.
+- Select `register-id` and `iam` together: `"public_access": {"applications": ["register-id", "iam"]}`. Unknown, duplicate or partial selections are refused before provisioning.
+- These names expose Register ID and IAM browser sign-in routes. The IAM admin console and other operator routes remain VPN-only.
+- `deploy` installs Register ID if absent and publishes the selected entry after retaining verified workloads. `pause`/`destroy` remove it; `resume` republishes it according to retained publication intent.
+- A publication failure retains the deployment and attempts entry cleanup. Inspect the failed stage before following the [entry refresh procedure](UPDATING-RUNNING-SANDBOX.md#publish-a-public-entry-change-on-a-running-deployment).
+- Avoid other deployment/application runs while deploy is active; a competing run can block its application precheck.
 
-**Note**: While the entry is published, the Kit creates private hosted zones for `register.<domain>` 
-and `iam.<domain>` that resolve to the private Main support address within the VPC. 
-This ensures that VPC-internal services will always resolve these names to the 
-private address, preventing conflicts with the public listener.
+**Private access to the published names**
 
-When public access is selected, `deploy` installs register-id if it is missing and
-publishes the two names after the verified deployment is kept. `pause` and `destroy`
-remove the public entry, and **`resume` publishes it again** if it was published before
-the pause. If publishing fails, the entry is removed, the deployment is kept and the run
-fails; the public names stay unpublished until the cause is fixed and the entry is published again by a later deploy.
-Do not queue other orchestrator or application runs while `deploy` is running: the
-application step refuses to run alongside them, and the entry is then not published.
+- On each personal VPN device, apply the `register` and `iam` hosts-file entries from its VPN summary. The tunnel does not route DNS queries to a VPC resolver, so public DNS would otherwise still select the NLB and block private IAM admin paths.
+- After Main support's address changes, register/replace the peer and update its routes and hosts entries.
+- Inside the VPC, exact-name private hosted zones resolve the same two names to Main support's private IP. See [Networking](NETWORKING.md#3-dns-depends-on-where-the-request-starts).
 
-While the entry is published, anyone who can push to the register-id image
-repository decides what code can be deployed behind the public address. Other
-names under the deployment domain resolve in public DNS to private addresses
-through the environment wildcard; those sites are not reachable from outside.
+**Moving public access**
+
+1. Destroy the old environment or confirm its public entry is gone **before** removing its `public_access` selection.
+2. Select both applications on the new environment and re-apply the required [bootstrap permissions](SETUP-FROM-SCRATCH.md#31-bootstrap-state-bucket-github-trust-and-roles).
+3. Deploy the new target. Missing grants are reported as `public_entry_permissions` during preflight.
+
+Anyone able to publish an image to the allowed Register ID repository can supply code for its public routes. Review the selected image. Other environment names resolve to private support addresses and remain unreachable from the Internet.
 
 By default, sites require your VPN connection ([VPN details](#2-vpn-details)). If public access is explicitly enabled, only the `register-id` and `iam` browser URLs are intended for use outside VPN; all other sites remain private. Sites not published publicly resolve through the configured environment DNS to private addresses. Personal VPN access reaches the web sites on HTTPS only; database and message broker ports stay closed.
 

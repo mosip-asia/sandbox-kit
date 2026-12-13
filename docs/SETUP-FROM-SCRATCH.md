@@ -101,7 +101,7 @@ The examples below show one configuration. Obtain the values for your own accoun
 | Config field | How to get or choose the value | Example / sample values |
 | --- | --- | --- |
 | `aws.account_id`, `aws.region` | Find the 12-digit account ID in the AWS console account menu, or run `aws sts get-caller-identity --profile <profile>`. Choose a region and verify its capacity. Outside `ap-south-1`, also set `compute.ami_id` to a reviewed compatible regional AMI. | `<account-id>`, `ap-south-1` |
-| `aws.profile` | Configure a local AWS CLI administrator profile and verify its account with the identity command above. Set the profile name explicitly. See [AWS CLI named profiles](https://docs.aws.amazon.com/cli/latest/userguide/cli-configure-profiles.html). | `sandbox-a` |
+| `aws.profile` | Configure a local AWS CLI administrator profile and verify its account with the identity command above. Set the profile name explicitly. See [AWS CLI named profiles](https://docs.aws.amazon.com/cli/latest/userguide/cli-configure-files.html). | `sandbox-a` |
 | `aws.state_bucket` | Delete an old account's value to derive a name from your account and region, or choose your own globally unique bucket name. Section 3.1 creates the bucket; the derived name's availability still needs checking. | Omitted; derived name: `mosip-sandbox-kit-tfstate-<account-id>-ap-south-1` |
 | `aws.store_reader_roles` | Find the IAM role names in the IAM console or ask your AWS administrator which roles should be allowed to retrieve operator sign-ins. An empty list grants no role access. | `["OrganizationAccountAccessRole"]` |
 | `github.repository` | Copy `OWNER/REPO` from your repository's GitHub URL. Runs are accepted only from `github.branch` (default `main`). | `mosip-asia/sandbox-kit` |
@@ -222,11 +222,22 @@ terraform -chdir=terraform/layers/shared-base output -json > "$P/shared-handoff.
 
 Review the plan before applying it. This creates the gateway, a NAT gateway and an Elastic IP, which are **billed from now until you remove them**. The shared-base Terraform state is in the S3 backend; keep the handoff private.
 
-> **What a deploy refreshes, and what it does not.** The shared base outlives every deployment: a destroy leaves the gateway, NAT gateway, Elastic IP and network in place, and no workflow applies this layer. Only the gateway program's document, `SandboxKit-VpnPeers`, is kept current automatically: Deploy and VPN `add`/`replace` update it in place (the `Sandbox Kit shared VPN document` job, which plans only that resource, refuses a plan that changes anything else, and applies the reviewed plan under the shared guard). Anything else in this layer (the gateway's startup script, CIDRs, ports, instance type, security group, NAT) is **not** refreshed: change it here, with the administrator session, by planning and applying this layer again. The document job needs the shared-base role's document permissions from the bootstrap (step 3.1); after upgrading from a Kit that did not have them, plan and apply the bootstrap once more. The plan adds one inline policy, `kit-shared-document`, to the shared-base role and changes nothing else. The role's trust is the configured repository and branch, and the document it may update is code that runs as root on the gateway, so **protect that branch before applying the bootstrap policy** (require review for changes to it and forbid force pushes). A run also refuses to change anything unless its commit is still the head of the branch (a re-run of an older run, or a run that waited while the branch moved, is refused with `not_branch_head`; dispatch it again), and the change and any promotion of a version happen under the shared guard. The head is read again just before each change, so a commit that lands in the seconds between that read and the apply is not caught; the next Deploy or `add`/`replace` finds the document stale and brings it to the new head. The reconcile cannot create the document and refuses a shared-base state that does not exist yet; if the document is missing, apply this layer (3.2) as the administrator.
->
-> **The gateway is stopped while no environment exists.** The last job of a destroy (and of the interrupted-chain teardown) stops the shared VPN gateway, and Deploy starts it again before the chain takes ownership (the `Sandbox Kit shared VPN gateway` workflow). The gateway keeps its own Elastic IP, so its endpoint does not change across a stop; the NAT gateway and its Elastic IP are not touched. This needs one more inline policy on the shared-base role, `kit-shared-gateway` (the bootstrap, step 3.1, plans and adds exactly one resource): it may look at the gateway and start and stop the one instance carrying this shared base's tags. It cannot create or delete the VPN document (that stays in place; the document policy keeps it current), cannot terminate, replace or re-address the gateway, and has no network, route, NAT or IAM right. The gateway's own Elastic IP is part of this layer (3.2): applying it once changes the gateway's endpoint from its old automatic address to the Elastic IP, so after that apply export the runner VPN secret again and register your personal devices again. A stop is refused while any registered environment is deployed or cannot be read, and while the gateway does not have its own Elastic IP attached (`gateway_address_mismatch`): it would come back at a different address. Apply the shared-base layer (3.2) first.
->
-> Two things to know. A run that is lost while it holds the shared guard leaves `guards/shared/<shared base id>.lock` in the state bucket; nothing in the Kit clears it, so later reconciles that need a change fail until the administrator deletes that one object (a reconcile that finds the document already current never takes the guard). `list` and `revoke` never reconcile, so they use whichever program is installed.
+**What a deploy refreshes**
+
+- The shared base outlives deployments. `destroy` retains its network, gateway, NAT and addresses; a deploy does not reapply the whole layer.
+- Deploy and VPN `add`/`replace` reconcile only the existing `SandboxKit-VpnPeers` SSM document. The job checks the plan and applies it under the shared guard; other resource changes are refused.
+- Gateway startup scripts, CIDRs, ports, sizing, security groups and NAT changes require an administrator to plan/apply this layer.
+- The document job needs the bootstrap's `kit-shared-document` policy. If the document or shared-base state is missing, repair the administrator setup first.
+- **Protect the configured branch:** the role trusts that repository/branch, and its document runs as root on the gateway. Require review and forbid force pushes.
+- Shared writes check the current branch head and use the shared guard. For `not_branch_head`, dispatch a new run from the current head. A commit can still land after the final check; the next deploy or peer registration reconciles the document again.
+
+**Gateway lifecycle**
+
+- Deploy starts the gateway before taking chain ownership. Destroy stops it after the last environment is released; early deploy failures also attempt gateway release.
+- Stop is refused if an environment is deployed or unreadable, another deploy needs the gateway, or its own Elastic IP is not attached (`gateway_address_mismatch`). Use [Teardown and destroy](TEARDOWN-AND-DESTROY.md) for recovery.
+- The bootstrap's `kit-shared-gateway` policy permits scoped gateway reads/start/stop. It does not permit termination, address replacement, network/NAT changes or IAM changes. See [runner permissions](RUNNER-AWS-ACCESS.md).
+- The gateway retains its disk, keys and Elastic IP across stop/start. If its endpoint changes, re-export the runner secret and update personal VPN settings. NAT is separate and remains billed.
+- A lost run can leave `guards/shared/<shared base id>.lock`. An administrator must confirm no active operation owns it before clearing that object. `list` and `revoke` use the installed document without reconciling it.
 
 #### Set the gateway private address in the config
 
@@ -432,7 +443,7 @@ After deployment, **Actions > Sandbox Kit personal VPN access** asks for the dep
 | Operation | What it does |
 | --- | --- |
 | `status` | Reads the deployment: held or released, stages, the recorded workload check, locks, stored certificate expiry, and next operations. Safe at any time. |
-| `deploy` | Builds, installs and verifies the workloads, then **keeps the environment running** (billed). A failure or a cancel before it is kept triggers teardown. With `public_access`, it then publishes the two public names and probes them. Never use **Re-run** on a deploy run: a re-run never tears down, but it skips what failed (register-id, the public entry) and could end green, so the run is turned red by `refuse_deploy_rerun`. After a failed or cancelled deploy, run `destroy` if anything is left, then start a new `deploy`. |
+| `deploy` | Builds and verifies workloads, retains the environment, then publishes/probes selected public names. Failure or cancellation before retention triggers teardown. **Do not re-run a deploy**: run `destroy` if resources remain, then dispatch a new `deploy`. |
 | `pause` | Stops the hosts and keeps the disks. Disks, NAT and the gateway are still billed. |
 | `resume` | Starts the hosts and verifies the workloads. With `public_access`, it publishes the two names again and probes them. |
 | `verify` | Checks the workloads of a running deployment. |
@@ -442,7 +453,7 @@ Deploying register-id does not automatically install the Keycloak face-login jar
 
 Status reports the latest recorded checks for the current host state, not live application health. Certificate dates come from the protected store and may differ from the certificates currently served. Use the personal VPN `list` operation for peer expiry and the application-update `status` operation for register-id.
 
-After a failed deploy, a public entry can remain even though a deploy re-run is refused. Use the orchestrator `destroy` for that profile to remove the entry and the environment before a new deploy. Its entry-removal job uses `remove-public-entry`; the internal `destroy-public-entry` action is not a standalone dispatch in this repository. The `refuse_deploy_rerun` job's `needs` list is maintained by hand: update and test it whenever a deploy job is added, so a failed job cannot be missed on a re-run.
+After a failed deploy, run `status` and inspect the failed stage. Use `destroy` to remove remaining deployment/public-entry resources before a new deploy. For a reviewed public-route change on a healthy retained deployment, use the [entry refresh procedure](UPDATING-RUNNING-SANDBOX.md#publish-a-public-entry-change-on-a-running-deployment).
 
 ### Lifecycle state checks
 
@@ -458,9 +469,9 @@ Run `status` before choosing an operation. The workflow checks common invalid st
 | App check or update during deployment or another app update | Refused by its precheck; if the run list cannot be checked, it fails closed with a generic retry message. |
 | App check or update while paused or hosts are not all running | Refused before connecting. Update and rollback use the environment guard against concurrent lifecycle mutations. |
 | VPN add or replace while paused | Allowed if the web hosts still exist; the VPN peer can be registered, but the sites remain unavailable until resume. |
-| VPN add or replace during teardown or after destroy | Add and replace no longer check for lifecycle runs (that check could be blocked by a run stuck in GitHub's queue), so avoid peer changes during a deployment or teardown. After destroy, missing web hosts cause refusal. List and revoke use the gateway independently. |
+| VPN add or replace during teardown or after destroy | Avoid peer changes during deployment or teardown. Add/replace require the web hosts to exist and refuse after removal. List/revoke operate through the running gateway independently. |
 
-A full `rdi-reference` deploy takes about seven hours; its MOSIP install alone can take close to three. Do not push to `main` while a run is in progress.
+Allow several hours for a full deployment. Do not push to the configured branch while a run is in progress; shared operations require its current head.
 
 If a run will not start, read the preflight summary of the run: it names each missing prerequisite. Also check **Settings > Billing and plans** for Actions usage on a private repository.
 
@@ -495,7 +506,7 @@ Destroy's VPN peer cleanup is best effort; check it separately as shown above. `
 | Unmasked diagnostics | Allowed (below) | Refused |
 | Cost | Actions minutes are metered | |
 
-Public run logs can show account, resource and host identifiers, and some script output still needs a complete sensitive-data audit. Enable secret scanning, push protection, branch protection for `main` and approval for outside contributors' workflow runs before the first run.
+Public run logs can show account, resource and host identifiers. Review workflow output before public use. Enable secret scanning, push protection, branch protection and approval for outside contributors' workflow runs.
 
 ## Unmasked diagnostic logging (private forks only)
 
@@ -509,9 +520,10 @@ Public run logs can show account, resource and host identifiers, and some script
 ## Things to know
 
 - **Cost.** A running sandbox bills EC2, disks and NAT per hour. Destroy when you finish.
-- **What the checks prove.** Workload verification checks presence and readiness. With `public_access`, one probe checks from outside that the two public names answer, and another checks over the VPN that they resolve to the reviewed private addresses. No check opens a browser or signs in to a site; sign in by hand over the VPN as described in [Using your sandbox](USING-YOUR-SANDBOX.md). None of this proves MOSIP portal sign-in or a complete registration.
+- **What the checks prove.** Workload verification checks presence and readiness. With `public_access`, one probe checks from outside that the two public names answer, and another probes the reviewed private addresses over the VPN using explicit hostname overrides. These overrides do not verify a laptop's DNS setup. No check opens a browser or signs in to a site; sign in by hand over the VPN as described in [Using your sandbox](USING-YOUR-SANDBOX.md). None of this proves MOSIP portal sign-in or a complete registration.
 - **Pinned versions.** Source and chart versions are pinned in `upstream-lock.json`. Do not change a pin without a compatibility review.
-- **Register-id updates.** An RDI `deploy` installs the pinned register-id image when it is absent. The application-update workflow checks, updates and rolls back the application (a blank digest means the pinned image), also while the public entry is published. It works on a retained, running deployment. Run it when lifecycle and application operations are idle. App sessions and drafts use in-memory storage and can be lost on restart. Health checks cover service readiness; identity creation and face authentication need their own checks. On a Hackathon deployment with `public_access` set to `register-id` and `iam`, `deploy` installs the pinned image the same way and publishes `register.` and `iam.<deployment domain>`; the workflow then updates it as above. Without public access, Hackathon does not install it automatically: run the workflow with `check`, then `deploy`, using the Hackathon deployment name and its current chain ID, and use it over VPN.
+- **Register-id installation.** RDI installs the pinned app if absent. Hackathon does so when public access selects `register-id` and `iam`; otherwise run application update with `check`, then `deploy`, using the environment name and current chain ID.
+- **Register-id updates.** Use the application-update workflow on a retained, running environment while other operations are idle. A blank image digest selects the pinned image. Sessions and drafts use in-memory storage and may be lost on restart. See [Updating a running sandbox](UPDATING-RUNNING-SANDBOX.md) for updates, rollback and separate face-login setup.
 - **Never commit** secrets, Terraform state, keys, kubeconfigs or VPN files.
 
 ## Local offline tests
@@ -531,3 +543,5 @@ python3 scripts/implementation/install_public_push_hook.py --install-gitleaks
 The installer adds pinned Gitleaks. The hook checks each pushed revision in a temporary clone using CI's Python tests, eligible Terraform tests and a secret scan of that revision's history. It caches verified packages and blocks pushes on failed checks or missing dependencies. Your configuration and global hooks stay unchanged. Unit-test Git fixtures ignore host Git configuration. Tests requiring unavailable private inputs are skipped, as in CI; local success cannot guarantee GitHub success. Use `git push --no-verify` only to explicitly bypass the checks.
 
 For a custom `core.hooksPath` that forwards to repository hooks, add `--repository-hook-delegator` to the installer command. Review check-script changes: each revision runs its own checks; older revisions require the installed fallback. Reinstall after script updates, before pushing older revisions.
+
+When changing deploy jobs, update and check the `refuse_deploy_rerun` job's dependency list so every deploy failure remains covered.

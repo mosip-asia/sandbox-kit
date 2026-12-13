@@ -130,7 +130,6 @@ MAX_WORKLOAD_OUTPUT = 9_000_000
 
 HSM_NAMESPACE, HSM_CONTAINER, HSM_TOKEN_DIR = 'softhsm', 'softhsm', '/softhsm/tokens/'
 HSM_LABEL = re.compile(r'[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\Z')
-HSM_FORBIDDEN_OUTPUT = ''           # nothing is printed from an object file: only how many files mention a label, and how many object files exist
 
 
 def hsm_resolve(instance):

@@ -31,7 +31,7 @@ flowchart LR
 - **Records are protected.** Each environment's records and generated credentials sit in an encrypted store that refuses deletion in normal operation.
 - **Ending it is a deliberate act.** Only a person with AWS administrator access, who sees the full list first and types the account ID, can remove the setup.
 
-There is also a practical reason: the workflows run *on* the setup (its roles, state storage and VPN), so they cannot cleanly remove it while using it. You created it once from your computer, and you remove it the same way.
+**Separation of duties:** workflows depend on the setup's roles, state storage and VPN. Remove that setup separately using your administrator session.
 
 "Administrator" means an **AWS** identity that may delete IAM roles, KMS keys, S3 buckets and the network. A GitHub role, including repository admin or maintainer, does not grant this.
 
@@ -53,7 +53,14 @@ When the run finishes, check:
 
 If it fails part way, do not delete anything by hand: run `status`, fix the cause and run `destroy` again.
 
-**Billing does not stop completely.** When the destroy has released the last environment, its final job (`end_shared_gateway`) **stops the shared VPN gateway**, which ends its compute charge. It refuses, and leaves the gateway running, unless every registered environment is shown not deployed and the gateway has its own Elastic IP attached (a shared base made before that address existed gets it from the shared-base layer apply, which also changes the endpoint: export the runner VPN secret again; until then the stop is refused with `gateway_address_mismatch`, here and in the control workflow). If that job fails the run turns red on purpose: the environment is gone but the gateway is still billing, so run **Sandbox Kit shared VPN gateway control** with `action` = `stop` (a destroy run again would not reach the stop: the environment is already released). The stop leaves the gateway running while a deploy is queued, waiting, held behind another run or working, because a deploy starts it before it takes ownership of its environment. A deploy that ends before its chain has taken ownership of an environment (a failed document reconcile, TLS preparation or preflight, an approval that was refused, a cancellation) runs the same stop itself (`end_shared_gateway_release`); it leaves the gateway running, and stays green, if an environment is deployed or another deploy is under way. A run cancelled before any of its jobs started cannot do that: if the gateway is still running with nothing deployed, use the control workflow. The gateway's disk, keys, registered peers and its own Elastic IP stay, and the next deploy starts it again before anything needs the VPN. VPN `add`, `replace`, `list` and `revoke` need a running gateway: with none deployed they fail with `gateway_unreachable`, whose message says so (start it with the same control workflow, or deploy). The NAT gateway and its Elastic IP, storage and keys also stay so that the next deploy can start straight away; the NAT keeps billing until you remove it (see Part 2). To stop those too, continue with Part 2. They are also not refreshed by a deploy, except the gateway's `SandboxKit-VpnPeers` document, which Deploy and VPN `add`/`replace` keep in step with the Kit (see "What a deploy refreshes" in the setup guide, step 3.2).
+**Retained resources and gateway recovery**
+
+- After release, `end_shared_gateway` stops the shared VPN gateway only when no environment or competing deploy needs it. Stop also requires its own attached Elastic IP.
+- A gateway-stop failure makes the run red even if deployment teardown succeeded. Read `status` and the failed job. Use **Sandbox Kit shared VPN gateway control**, `action=stop`, to retry gateway cleanup after release.
+- Early deploy failures attempt the same cleanup. A run cancelled before any job starts cannot do so; use the control workflow if the gateway remains running with nothing deployed.
+- Gateway stop/start retains its disk, keys and Elastic IP. For `gateway_address_mismatch`, repair the shared-base setup before retrying. If the endpoint changes, update the runner secret and personal VPN settings.
+- VPN operations need a running gateway. With no deployment, use the control workflow's `start` action if access is required; otherwise the next deploy starts it.
+- NAT, its Elastic IP, storage and keys remain billed. Use Part 2 to remove the setup. Deploy refreshes only the peer-management document automatically; other shared-base changes need the [administrator setup procedure](SETUP-FROM-SCRATCH.md#32-shared-network-and-vpn-gateway).
 
 ## Part 2: Remove the setup
 
@@ -114,7 +121,7 @@ python3 scripts/operations/remove_setup.py --profile <admin-profile> --apply
 
 It repeats the account and list, then asks you to type the account ID. Anything else cancels.
 
-It removes the items one at a time, starting each with `removing` and ending it with `REMOVED` or `SCHEDULED`. Keep the terminal open: deleting the gateways takes a few minutes, and large stores show a running count. In our rehearsal, with about 5,000 stored records, the whole removal took under five minutes.
+It removes items one at a time, starting each with `removing` and ending with `REMOVED` or `SCHEDULED`. Keep the terminal open; gateway removal and large stores can take time. The command reports progress.
 
 | Result | Meaning |
 | --- | --- |
@@ -140,7 +147,7 @@ If it is interrupted, run it again. It only works on what is still there.
 
 | Item | Why | If you want it gone |
 | --- | --- | --- |
-| Two KMS keys, one per environment | AWS never deletes a key at once. They are scheduled for deletion after 7 days | Nothing to do |
+| Environment KMS keys | AWS never deletes a key at once. They are scheduled for deletion after 7 days | Nothing to do |
 | Route 53 hosted zone and its delegation | You created them before the setup, and other things may use them | Delete them yourself in Route 53 and at the parent DNS |
 | GitHub sign-in provider, only if other roles use it | Removing it would break those roles. The listing names them | Remove those roles first, then run again |
 | GitHub repository, secrets and run history | Not part of AWS | Step 4, or repository settings |
