@@ -1,6 +1,6 @@
 """Missing, truncated and unreadable evidence: the diagnostics must still show the original failure, never hide it, and never stop cleanup.
 
-REAL: cluster_phase_diagnostics.main (collection, findings, printed tail, retention call), small_vpn_journey.journey_record, sites_summary.rows.
+REAL: cluster_phase_diagnostics.main (collection, findings, printed tail, retention call), small_vpn_journey.journey_record.
 SIMULATED: the runner's work directory (files written by the test), the protected store. Run in both modes of allow_sensitive_debug_logs."""
 import contextlib
 import io
@@ -149,14 +149,12 @@ class RetentionFails(Case):
 
 
 class JourneyEvidence(unittest.TestCase):
-    def test_a_journey_with_incomplete_evidence_still_produces_a_record_and_a_summary(self):
+    def test_a_journey_with_incomplete_evidence_still_produces_a_record(self):
         import small_vpn_journey as journey
-        import sites_summary
         record = journey.journey_record('sandboxkit', 'chain-1', 'example.org', {}, [{'step': 'Admin page'}, {'step': 'Keycloak admin sign-in', 'candidates': [{}]}, {}], [])
         self.assertEqual(record['assertions'], {'admin_page_loaded': False, 'prereg_page_loaded': False, 'keycloak_sign_in_form_presented': False, 'keycloak_admin_signed_in': False, 'keycloak_admin_api_read': False})
         self.assertEqual(len(record['sites']), 3)
         self.assertIs(record['runtime_accepted'], False)
-        sites_summary.rows({'checks': {}, 'diagnostics': []}, 'example.org')
 
 if __name__ == '__main__':
     unittest.main()

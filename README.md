@@ -110,6 +110,7 @@ A retained environment remains running until paused or destroyed. Protected gene
 - [Setup from scratch](docs/SETUP-FROM-SCRATCH.md): account, domain, bootstrap and first deploy.
 - [Using your sandbox](docs/USING-YOUR-SANDBOX.md): personal VPN, site addresses and sign-ins.
 - [Updating a running sandbox](docs/UPDATING-RUNNING-SANDBOX.md): Register ID, face login and public-entry changes.
+- [Face login](docs/FACE-LOGIN.md): set up face login after a deploy, and fix it when it fails.
 - [Code structure and maintenance](docs/CODE-STRUCTURE.md): repository map, pins, tests and CI.
 - [Dependency upgrades](docs/DEPENDENCY-UPGRADES.md): review pins, compatibility and validation.
 - [Networking](docs/NETWORKING.md): public/VPN diagrams, DNS, troubleshooting and modification points.

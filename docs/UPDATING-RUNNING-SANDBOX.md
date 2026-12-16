@@ -44,7 +44,7 @@ gh workflow run sandbox-kit-app-update.yml --repo "<owner>/<repository>" --ref m
 
 The workflow verifies the jar checksum, installs it in the running Keycloak pod, and configures the face flow in the `register-id` realm using the existing application redeem secret. Do not copy the secret into the command or a chat. Check that the run succeeds and its summary reports `face_login_ready`, then have a person test My ID sign-in with an enrolled ID and face. A `200` response for the face script alone is not an end-to-end sign-in test.
 
-The jar is copied into the pod and does not persist across a Keycloak restart or replacement. After one, run `face-login` again. If the workflow fails, a partial jar or flow change may already exist; inspect the run before retrying. See the [face-login runbook](../scripts/diagnostics/docs/face-login-setup.md) for prerequisites, results and failure reasons.
+The jar is copied into the pod and does not persist across a Keycloak restart or replacement. After one, run `face-login` again. If the workflow fails, a partial jar or flow change may already exist; inspect the run before retrying. See the [face-login runbook](FACE-LOGIN.md) for prerequisites, results and failure reasons.
 
 ```mermaid
 flowchart LR

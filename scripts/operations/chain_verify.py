@@ -173,6 +173,19 @@ def verify(environment, chain_id, attempt, review_sha256, bundle_sha256, work, *
     return summary, output
 
 
+def summary_text(result):
+    """The run summary of one verification. Only the profiles verified by profile_verify compare images, so without a comparison the summary says nothing about images."""
+    verification = result.get('verification') or {}
+    workloads = verification.get('workloads')
+    text = 'No-change plan passed for %d managed resources. ' % result['managed_resources']
+    text += 'The number of ready workloads was not reported. ' if workloads is None else '%d reviewed workloads are ready. ' % workloads
+    images = verification.get('image_comparison')
+    if images:
+        text += ('%d workload image comparison(s) differed: %s. %d could not be compared. These differences are reported and do not fail readiness verification. ' %
+                 (images['different_count'], ', '.join(images['different_workloads']) or 'none', images['unavailable_count']))
+    return '## MOSIP post-apply verification\n\n' + text + '`runtime_accepted` remains false.\n'
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--environment', required=True)
@@ -188,14 +201,8 @@ def main():
     print(json.dumps(result, sort_keys=True))
     summary = os.environ.get('GITHUB_STEP_SUMMARY')
     if summary:
-        verification = result.get('workload_verification', {})
-        images = verification.get('image_comparison', {})
-        differences = images.get('different_workloads', [])
-        image_note = ('%d workload image comparison(s) differed: %s. These differences are reported and do not fail readiness verification.' %
-                      (images.get('different_count', 0), ', '.join(differences) or 'none'))
         with open(summary, 'a', encoding='utf-8') as stream:
-            stream.write('## MOSIP post-apply verification\n\nNo-change plan passed for %d managed resources. %d reviewed workloads are ready. %s `runtime_accepted` remains false.\n' %
-                         (result['managed_resources'], verification.get('workloads', 0), image_note))
+            stream.write(summary_text(result))
 
 
 if __name__ == '__main__':

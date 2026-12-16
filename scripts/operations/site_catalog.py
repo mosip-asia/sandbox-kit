@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""The websites a deployment offers: who each is for, which account signs in, and where its generated password is kept. One list for the "Sites and sign-ins"
-summary, credential publication and retrieval.
+"""The websites a deployment offers: who each is for, which account signs in, and where its generated password is kept. One list for credential
+publication and retrieval.
 
 What is listed is what the Kit deploys and routes (the releases and hosts of the reference profile; for selection profiles only the Keycloak console and, with the
-portals group, the two portal pages). Only the browser journey's own checks count as tested. Where the Kit does not create an account or no sign-in behaviour has been
+portals group, the two portal pages). Where the Kit does not create an account or no sign-in behaviour has been
 established, the entry says so; nothing about MOSIP user provisioning is assumed.
 """
 import json

@@ -24,7 +24,6 @@
   "files": {
     "LICENSE": "8e4f778c16d276a5acef33448c1d3a954aaa9e4121145ec9311425e74b03cfbf",
     "chart/Chart.yaml": "6a5f67ab6cd425739232c3d61ccd80630d467daea9289f339507b157c88808d1",
-    "chart/README.md": "5b2ad3ace37ecf51d6d786ca9f263f4ed906635e923613ed313e0e30cf19d449",
     "chart/templates/NOTES.txt": "90e543e68bade975913830259ada85ee7f36aaaa8d8c1233a06f391540109359",
     "chart/templates/_helpers.tpl": "d9808b7085964765d226e22a9c68d2d9ace463f71644a8e4c367502b3edeba49",
     "chart/templates/deployment.yaml": "9eb2e1db38e0cc250046f0ad1fa2bac19b132140384455d999ab14a0caaa9717",

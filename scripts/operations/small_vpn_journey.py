@@ -481,7 +481,7 @@ def run(environment, chain_id, *, config=None, browser_factory=None, store_facto
     with browser_factory() as page:
         sites = checked_sites(environment, config)
         readiness = wait_until_served(page, env['domain'], sites=sites)
-        # stderr, never stdout: the workflow tees stdout into journey-result.json, which the summary parses as one document
+        # stderr, never stdout: stdout holds the journey result as one JSON document
         print(json.dumps({'readiness': readiness}, sort_keys=True), file=sys.stderr, flush=True)
         return {'environment': environment, 'chain_id': chain_id, 'readiness': readiness,
                 **exercise(page, env['domain'], password, sites)}

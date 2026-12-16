@@ -294,10 +294,9 @@ class SmallVpnJourneyTests(unittest.TestCase):
                 self.assertFalse(result['ready'])
                 self.assertIn('not_tried_deadline', result['last_statuses'].values())
 
-    def test_the_journey_output_stays_one_document_the_summary_can_read(self):
-        """Found in review of 2a891fc: the readiness line went to stdout, the workflow tees stdout into journey-result.json, and the summary parses it as one document."""
-        import contextlib, io, tempfile
-        import sites_summary
+    def test_the_journey_output_stays_one_document(self):
+        """Found in review of 2a891fc: the readiness line went to stdout, but a reader parses stdout as one document."""
+        import contextlib, io
         class Factory:
             def __enter__(self): return Page()
             def __exit__(self, *_): return False
@@ -312,14 +311,6 @@ class SmallVpnJourneyTests(unittest.TestCase):
         self.assertTrue(document['checks']['keycloak_admin_signed_in'])
         self.assertIn('readiness', document)
         self.assertEqual(json.loads(err.getvalue().strip())['readiness']['ready'], True)
-        with tempfile.TemporaryDirectory() as folder:
-            path = Path(folder) / 'journey-result.json'
-            path.write_text(out.getvalue())
-            summary = io.StringIO()
-            with contextlib.redirect_stdout(summary):
-                sites_summary.main(['--environment', 'hackathon-small', '--chain-id', 'chain-123456789', '--domain', 'hackathon-small.sandbox.fixture.invalid', '--result', str(path)])
-        self.assertNotIn('produced no result', summary.getvalue())
-        self.assertIn('| yes |', summary.getvalue())
 
     def test_the_worst_case_journey_time_is_the_sum_of_its_bounded_parts(self):
         self.assertEqual(journey.worst_case_journey_seconds(), 8 * 90 + 4 * 15 + 2 * 90)
@@ -686,12 +677,6 @@ class LayerAndFormEvidence(unittest.TestCase):
                                                 'keycloak_admin_signed_in': True, 'keycloak_admin_api_read': True})
         self.assertEqual(record['failures'], [])
         self.assertEqual([s['site'] for s in record['sites']], ['keycloak_admin_console'])
-        import sites_summary
-        rows = {r['name']: r for r in sites_summary.rows(result, DOMAIN)}
-        self.assertEqual(rows['Admin console']['loaded'], 'not deployed in this profile')
-        self.assertEqual(rows['Pre-registration']['loaded'], 'not deployed in this profile')
-        self.assertIs(rows['Keycloak admin console']['loaded'], True)
-        self.assertIn('not deployed in this profile', sites_summary.render(result, 'hackathon-small', 'chain-123456', DOMAIN))
 
     def test_a_missing_keycloak_still_fails_a_journey_that_checks_no_portal_page(self):
         class NoLogin(Page):

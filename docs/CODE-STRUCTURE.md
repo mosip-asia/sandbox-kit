@@ -78,7 +78,20 @@ From the repository root, after an initial commit:
 python3 scripts/implementation/run_synthetic_tests.py
 ```
 
-This creates an isolated copy with synthetic configuration. Tests requiring unavailable inputs can skip. For chart-cache tests, follow [tests/needs_cache/README.md](../tests/needs_cache/README.md). Some also need additional source or review inputs.
+This creates an isolated copy with synthetic configuration. Tests requiring unavailable inputs can skip. For the chart-cache tests, see [below](#tests-that-need-the-chart-cache).
+
+### Tests that need the chart cache
+
+The tests in `tests/needs_cache/` render and compile real charts, so they skip without the locked chart cache. The command above copies the checkout without `private/` and cannot see that cache. Fill the cache, then run the folder directly:
+
+```sh
+python3 scripts/implementation/fetch_locked_charts.py
+python3 -m unittest discover -s tests/needs_cache -t tests
+```
+
+Some of them also need the maintainers' retained reviews or source Git cache (`scripts/implementation/fetch_locked_sources.py`), and stay skipped elsewhere.
+
+### Local push guard
 
 Install the local pre-push guard and pinned Gitleaks with:
 

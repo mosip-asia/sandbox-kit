@@ -9,7 +9,7 @@ Who this is for: **deployer** (set up and runs the sandbox), **operator** (suppo
 | # | What you need | Who needs it | Why you need it | How to obtain |
 |---|---|---|---|---|
 | 1 | **Your VPN access** (WireGuard client, personal peer configuration, and working hostname resolution) | Users of private sites | Private sites require VPN and working hostname resolution; published Register ID/IAM browser routes do not. Never share the runner's peer with users. | Register your device and add the returned settings to your client by hand, after **every new deployment**: see [VPN details](#2-vpn-details). Keep your private key on your device. |
-| 2 | **Sites and sign-ins** (full HTTPS address, purpose, audience and account for each site; see below) | Everyone | Find the right URL and sign-in for services enabled in your environment. | The deploy run's **Sites and sign-ins** summary lists each address, who it is for, and which pages loaded. MOSIP application accounts are provisioned separately. |
+| 2 | **Sites and sign-ins** (full HTTPS address, purpose, audience and account for each site; see below) | Everyone | Find the right URL and sign-in for services enabled in your environment. | See [Sites and sign-ins](#4-sites-and-sign-ins). MOSIP application accounts are provisioned separately. |
 | 3 | **Operator sign-ins** (Keycloak, Rancher, MinIO, Grafana) | Operator | Operators need separate accounts for the tools. Ordinary users do not. | Retrieve them to a file on your own computer: see [Operator sign-ins](#3-operator-sign-ins). |
 | 4 | **HTTPS certificate trust** (only if your device does not trust it) | Everyone, if needed | The certificate must be valid for the site and trusted by your device. | A publicly trusted certificate needs no action on the device. The workflow prepares it during deploy. A private CA or self-signed certificate that you uploaded may require installing its trust certificate. |
 
@@ -97,7 +97,7 @@ Use the current chain ID from `status`. Each credential file contains the site a
 
 For operators updating a retained deployment, see [Updating a running sandbox](UPDATING-RUNNING-SANDBOX.md). It explains the separate face-login setup and public-entry refresh workflows.
 
-Addresses follow `https://<name>.<deployment-id>.<dns_suffix>`, plus any path. Find the deployment ID in `sandbox-kit.config.json` and the site addresses in the deploy run summary. "Intended in" means configured for that profile.
+Addresses follow `https://<name>.<deployment-id>.<dns_suffix>`, plus any path. Find the deployment ID and the DNS suffix in `sandbox-kit.config.json`. "Intended in" means configured for that profile.
 
 ### Public access selection
 

@@ -528,7 +528,7 @@ Public run logs can show account, resource and host identifiers. Review workflow
 
 ## Local offline tests
 
-**Run the tests with `run_synthetic_tests.py` (below), not with a bare `python3 -m unittest` or an editor's test button.** The shipped configuration is a placeholder; a bare run fails because it does not use the synthetic test configuration. Tests that need the locked chart cache are in `tests/needs_cache/` (see its README) and skip with a reason when the cache is absent.
+**Run the tests with `run_synthetic_tests.py` (below), not with a bare `python3 -m unittest` or an editor's test button.** The shipped configuration is a placeholder; a bare run fails because it does not use the synthetic test configuration. Tests that need the locked chart cache are in `tests/needs_cache/` ([how to run them](CODE-STRUCTURE.md#tests-that-need-the-chart-cache)) and skip with a reason when the cache is absent.
 
 After the repository has an initial commit, run `python3 scripts/implementation/run_synthetic_tests.py`. It copies the checkout to a temporary directory, excludes private inputs, and uses a synthetic account and domain only in that copy. It does not change your configuration. Tests requiring private inputs or a local chart cache can be skipped; CI fetches the locked public charts for broader coverage.
 

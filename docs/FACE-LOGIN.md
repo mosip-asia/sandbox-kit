@@ -9,7 +9,7 @@ The **Application update** workflow does both steps with one command, operation 
 
 **A fresh deploy does not run this operation automatically.** Even when deploy installs register-id and publishes its pages, the jar and the `register-id` browser flow are not configured by that deploy. My ID can therefore show only the username/password flow until `face-login` succeeds. Run it after each fresh deployment, before telling people face login is ready. This is a targeted update of the running environment, not another full deploy. The `face_script_http=200` check alone does not prove that the provider is installed or that a person can sign in.
 
-For the distinction between application updates, public-entry changes, and infrastructure changes, see [Updating a running sandbox](../../../docs/UPDATING-RUNNING-SANDBOX.md).
+For the distinction between application updates, public-entry changes, and infrastructure changes, see [Updating a running sandbox](UPDATING-RUNNING-SANDBOX.md).
 
 ## What it changes, and what it never touches
 
@@ -90,3 +90,7 @@ These are steps 5 and 6 of the guide, and people do them in the browser:
    - My ID asks for the UIN and then the camera.
    - **Staff** asks for the UIN and then the camera, and the Desk opens. With a public entry, test sign-in, sign-out, and login restart without the VPN after publishing the current IAM routes.
 3. **Token lifespan:** a new realm uses Keycloak's default 5-minute access token. If people are logged out after about 5 minutes, set realm `register-id`'s **Realm Settings** → **Tokens** → **Access Token Lifespan** to match realm `mosip`.
+
+## Installing the chart without the Kit
+
+The Kit installs register-id's chart and fills in every setting, including `FACE_LOGIN_REDEEM_SECRET`. For a standalone Helm install, follow the pinned [deployment manual](https://github.com/mosip-asia/dpi-register-id/blob/5e0b3df5df1fc5d79a9b277b6a361b0a68d15074/docs/deployment-manual.md), and add a nonempty `FACE_LOGIN_REDEEM_SECRET` to the Secret named by `existingSecret`: the pod cannot start without that key.

@@ -1,6 +1,6 @@
-"""Website sign-ins: one catalogue for what is deployed, the summary that shows it, the copies kept at fixed places in the protected store, and retrieval to a file.
+"""Website sign-ins: one catalogue for what is deployed, the copies kept at fixed places in the protected store, and retrieval to a file.
 
-REAL: the catalogue, summary, retrieval and publication code, the Kit's configuration and credential generator shape. SIMULATED: the protected store."""
+REAL: the catalogue, retrieval and publication code, the Kit's configuration and credential generator shape. SIMULATED: the protected store."""
 import contextlib
 import datetime as dt
 import io
@@ -18,7 +18,6 @@ for folder in ('scripts/operations', 'scripts/implementation'):
 import kit_environments as ke
 import retrieve_credential as rc
 import site_catalog
-import sites_summary
 
 CONFIG = ke.load()
 RDI, HACKATHON = ke.reference(CONFIG)['id'], 'hackathon-small'
@@ -84,44 +83,14 @@ class Catalogue(unittest.TestCase):
         self.assertEqual([s['key'] for s in site_catalog.for_profile('hackathon')], ['admin', 'prereg', 'iam'])
 
 
-class Summary(unittest.TestCase):
-    def render(self, environment, result=None):
-        domain = ke.environment(environment, CONFIG)['domain']
-        return sites_summary.render(result, environment, 'chain-9', domain), domain
-
-    def test_the_reference_summary_lists_every_site_with_who_account_and_untested_results(self):
-        result = {'checks': {'admin_page_loaded': True, 'prereg_page_loaded': True, 'keycloak_admin_signed_in': True, 'keycloak_admin_api_read': True},
-                  'diagnostics': [], 'sites_checked': ['admin', 'prereg', 'iam']}
-        text, domain = self.render(RDI, result)
-        rows = {line.split('|')[1].strip(): [c.strip() for c in line.split('|')[1:-1]] for line in text.splitlines() if line.startswith('| ') and 'URL' not in line and '---' not in line}
-        self.assertEqual(len(rows), len(site_catalog.for_profile('rdi-reference')))
-        self.assertEqual(rows['Admin console'][5:], ['yes', 'not tested'])
-        self.assertEqual(rows['Keycloak admin console'][2:5], ['Operators', 'Generated user `admin`', '`iam`'])
-        self.assertEqual(rows['Rancher'][1:], ['https://rancher.%s/' % domain, 'Operators', 'Generated user `admin`', '`rancher`', 'not tested', 'not tested'])
-        self.assertEqual(rows['Kibana (logs)'][4:], ['none from the Kit', 'not tested', 'not tested'])
-        self.assertIn('The Kit does not create one', rows['Partner Management portal'][3])
-        self.assertEqual(rows['Grafana (inside Rancher monitoring, no address of its own)'][1], 'no address of its own')
-        self.assertIn('Sandbox Kit personal VPN access', text)
-        self.assertIn('checks current ownership', text)
-        self.assertIn('fixed-path convenience copies can be stale', text)
-        self.assertIn('No MOSIP application function', text)
-        for secret in SECRETS:
-            self.assertNotIn(secret, text)
-        self.assertNotIn(CONFIG['aws']['account_id'], text)
-
-    def test_a_selection_without_portals_marks_them_not_deployed_and_lists_nothing_it_does_not_deploy(self):
-        text, _ = self.render(HACKATHON, {'checks': {'keycloak_admin_signed_in': True}, 'diagnostics': [], 'sites_checked': ['iam']})
-        self.assertIn('| Admin console | not deployed | MOSIP administrators | not applicable | not applicable | not deployed in this profile | not tested |', text)
-        for absent in ('Rancher', 'Kibana', 'Partner Management'):
-            self.assertNotIn(absent, text)
-
-
 class Publication(unittest.TestCase):
     def test_each_generated_sign_in_is_written_to_its_fixed_place_and_replaced_for_the_next_deployment(self):
         store = Store()
         self.assertEqual(publish(store, RDI), ['iam', 'iam-observ', 'rancher', 'minio', 'grafana'])
         rancher = json.loads(store.objects['environments/' + RDI + '/credentials/rancher.json'][0])
         self.assertEqual((rancher['username'], rancher['password'], rancher['deployment_generation']), ('admin', 'RNCH' * 10, 'gen-1'))
+        self.assertEqual(rancher['url'], 'https://rancher.%s/' % ke.environment(RDI, CONFIG)['domain'])
+        self.assertIsNone(json.loads(store.objects['environments/' + RDI + '/credentials/grafana.json'][0])['url'])     # it has no address of its own
         self.assertEqual(json.loads(store.objects['environments/' + RDI + '/credentials/minio.json'][0])['username'], 'kituser')
         self.assertEqual(json.loads(store.objects['environments/' + RDI + '/credentials/iam.json'][0])['password'], 'MAIN' * 10)
         publish(store, RDI, 'gen-2')

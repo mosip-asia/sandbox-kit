@@ -249,6 +249,37 @@ class Verification(LaterRun):
             summary, _ = chain_verify.verify(deployment.environment, CHAIN, 1, digests['stage.json'], digests['bundle.tar'], self.folder(), store=deployment.store)
         return summary
 
+    def run_summary(self, environment, verification):
+        """What main() writes to the run summary for a stage runner result, through the real verify()."""
+        deployment = self.deployment(environment)
+        digests, planned = self.retained_review(deployment)
+        summary = self.folder() / 'summary.md'
+        arguments = ['chain_verify.py', '--environment', environment, '--chain-id', CHAIN, '--attempt', '1', '--review-sha256', digests['stage.json'],
+                     '--bundle-sha256', digests['bundle.tar'], '--work', str(self.folder())]
+        with mock.patch.dict(os.environ, {'GITHUB_SHA': DEPLOY_SHA, 'KIT_OPERATION_GUARD': 'environment/' + environment, 'GITHUB_STEP_SUMMARY': str(summary)}), \
+                mock.patch.object(sys, 'argv', arguments), mock.patch('os.umask'), mock.patch('builtins.print'), \
+                mock.patch.object(chain_verify.dispatch, 'authorization_store', return_value=deployment.store), \
+                mock.patch('hosts_apply.extract'), mock.patch.object(reference_stages, 'prepare_bundle_tools'), \
+                mock.patch.object(reference_stages, 'plan_stage', return_value={'mosip': planned}), \
+                mock.patch.object(reference_stages, 'run_stages', return_value={} if verification is None else {'workload_verification': verification}):
+            chain_verify.main()
+        return summary.read_text()
+
+    def test_the_run_summary_reports_the_verified_workloads_and_image_differences(self):
+        text = self.run_summary(HACKATHON, {'workload_contract_verified': True, 'workloads': 51, 'runtime_accepted': False, 'image_comparison': {
+            'different_count': 1, 'unavailable_count': 2, 'different_workloads': ['ida/ida-auth']}})
+        self.assertIn('51 reviewed workloads are ready.', text)
+        self.assertIn('1 workload image comparison(s) differed: ida/ida-auth. 2 could not be compared.', text)
+
+    def test_the_run_summary_claims_nothing_that_was_not_reported(self):
+        # The reference profile's verification reports no image comparison.
+        text = self.run_summary(RDI, {'workload_contract_verified': True, 'workloads': 99, 'runtime_accepted': False})
+        self.assertIn('99 reviewed workloads are ready.', text)
+        self.assertNotIn('image', text)
+        text = self.run_summary(RDI, None)
+        self.assertIn('The number of ready workloads was not reported.', text)
+        self.assertNotIn('reviewed workloads are ready', text)
+
     def test_verification_repeats_days_later_and_records_only_the_first_success_in_state(self):
         for environment in (HACKATHON, RDI):
             with self.subTest(environment=environment):
