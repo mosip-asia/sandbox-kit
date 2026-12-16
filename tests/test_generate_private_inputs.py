@@ -37,7 +37,8 @@ class Generator(unittest.TestCase):
         self.assertTrue(g.bootstrap(reversed_selection, '1', '2')['enable_reference_public_entry_dns'])
         self.assertNotIn('foundation_permissions', g.bootstrap(config, '1', '2'))
         private = copy.deepcopy(config)
-        private['environments']['hackathon-small'].pop('public_access')
+        for environment in private['environments'].values():
+            environment.pop('public_access', None)
         private_got = g.bootstrap(private, '1', '2')
         self.assertNotIn('enable_reference_public_entry_permissions', private_got)
         self.assertNotIn('enable_reference_public_entry_dns', private_got)

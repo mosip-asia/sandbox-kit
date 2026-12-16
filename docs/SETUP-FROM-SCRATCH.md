@@ -187,7 +187,7 @@ terraform -chdir=terraform/bootstrap apply -state="$P/bootstrap.tfstate" "$P/boo
 
 `OWNER/REPO` in a GitHub URL is a placeholder, not a literal repository name. For example, your copy might be `my-org/sandbox-kit`. If `gh api` returns 404, check the name, `gh auth status` and the authenticated account's access. In a fresh account the expected plan creates resources; investigate unexpected changes. The roles trust only your repository and its configured branch. Preserve `$P/bootstrap.tfstate` and its backups; the second pass uses the same state.
 
-> **Which environments can be public.** Each environment that sets `"public_access": {"applications": ["register-id", "iam"]}` in `sandbox-kit.config.json` can publish its own entry. Both profiles may set it, so switching between them needs no commit. A run publishes only the environment it was started for. Still run one deployment at a time. The shipped file selects `hackathon-small` only.
+> **Which environments can be public.** Each environment that sets `"public_access": {"applications": ["register-id", "iam"]}` in `sandbox-kit.config.json` can publish its own entry. Both profiles may set it, so switching between them needs no commit. A run publishes only the environment it was started for. Still run one deployment at a time. The shipped file selects both.
 >
 > **The one-time bootstrap grants the permissions, not the workflows.** Each selecting environment gets its own policy, limited to its own load balancer and names. Without it, the preflight of `deploy`, `pause`, `resume` and `destroy` stops with `public_entry_permissions` failed (`PublicEntryPermissionsMissing`). To add public access to an environment after the bootstrap:
 > 1. Set `public_access` on it in the config. Do not push yet.
