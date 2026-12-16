@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Report whether the public entry of the registered RDI environment is published, closed, absent or partial. Read-only.
+"""Report whether the public entry of an environment that selects public access is published, closed, absent or partial. Read-only.
 
 It reads the entry's network load balancer and ingress rules and the two application records in the registered public zone, and
 prints one line (also added to the run summary). It changes nothing and fails soft: an unreadable state is reported as unknown.

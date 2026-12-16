@@ -40,8 +40,8 @@ def bootstrap(config, github_owner_id, github_repository_id, vpc_id=None, privat
                            for env_id, env in config['environments'].items()
                            if env.get('public_access', {}).get('applications')]
     if public_environments:
-        if len(public_environments) != 1 or set(public_environments[0][1]) != {'register-id', 'iam'}:
-            raise ValueError('Bootstrap public-entry permissions require the sole environment selecting register-id and iam')
+        if any(set(applications) != {'register-id', 'iam'} for _, applications in public_environments):
+            raise ValueError('Bootstrap public-entry permissions require every public environment to select register-id and iam')
         result['enable_reference_public_entry_permissions'] = True
         result['enable_reference_public_entry_dns'] = True
     if vpc_id or private_subnet_id:

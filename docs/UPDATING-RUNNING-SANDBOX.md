@@ -33,7 +33,7 @@ When a Hackathon environment selects `register-id` and `iam` for public access, 
 
 Run the application-update workflow with `operation=face-login`, the environment ID and the current chain ID from orchestrator `status`. For example, select environment `hackathon-small` in **Sandbox Kit application update**, or run:
 
-Replace `<owner>/<repository>` with your fork.
+Replace `<owner>/<repository>` with your repository.
 
 ```bash
 gh workflow run sandbox-kit-app-update.yml --repo "<owner>/<repository>" --ref main \
@@ -61,7 +61,7 @@ Use this for a reviewed route allowlist or public-entry probe change on either s
 
 1. Review and test the change, commit and push it to the configured `main` branch, and wait for CI to pass on that commit. Do not move the branch head while a public run is active; some jobs refuse a run whose commit is no longer the head.
 2. Confirm the running deployment is retained and healthy, its profile selects both public applications, and no other deployment or application update is active. The `verify` operation checks the retained deployment before changing its entry.
-3. In **Sandbox Kit orchestrator**, start a new run with `operation=verify`, `profile=hackathon-small`, and `retry_public_entry` checked. For your fork, replace `<owner>/<repository>` in:
+3. In **Sandbox Kit orchestrator**, start a new run with `operation=verify`, `profile=hackathon-small`, and `retry_public_entry` checked. For your own repository, replace `<owner>/<repository>` in:
 
    ```bash
    gh workflow run sandbox-kit-orchestrator.yml --repo "<owner>/<repository>" --ref main \

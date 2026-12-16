@@ -41,14 +41,12 @@ class SupportHost(unittest.TestCase):
 
     def test_the_hackathon_support_instance_is_taken_from_its_two_host_inventory(self):
         from tests.test_profile_cluster import inventory as selection_inventory
-        import kit_environments
         data = selection_inventory()
         environment = 'hackathon-small'
         name = host_name(environment, 'main', 'support')
         data['hosts'][name]['security_group_ids'] = ['sg-0123456789abcdef0']
         got = access.support_host(data, environment)
         self.assertEqual((got['support_id'], got['support_ip']), (data['hosts'][name]['id'], data['hosts'][name]['private_ip']))
-        self.assertEqual(kit_environments.public_identity()['id'], environment)
 
     def test_missing_or_invalid_retained_support_groups_are_refused(self):
         name = host_name(reference_identity()['id'], 'main', 'support')
@@ -56,17 +54,17 @@ class SupportHost(unittest.TestCase):
             data = inventory()
             data['hosts'][name]['security_group_ids'] = groups
             with self.subTest(groups=groups), self.assertRaises(ValueError):
-                access.support_host(data)
+                access.support_host(data, reference_identity()['id'])
 
     def test_an_incomplete_or_public_inventory_is_refused(self):
         data = inventory()
         del data['hosts'][host_name(reference_identity()['id'], 'main', 'worker', 2)]
         with self.assertRaises(ValueError):
-            access.support_host(data)
+            access.support_host(data, reference_identity()['id'])
         data = inventory()
         data['hosts'][host_name(reference_identity()['id'], 'main', 'support')]['public_ipv4'] = True
         with self.assertRaises(ValueError):
-            access.support_host(data)
+            access.support_host(data, reference_identity()['id'])
 
 
 class PinnedHostKey(unittest.TestCase):

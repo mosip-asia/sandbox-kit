@@ -169,7 +169,8 @@ def terraform_tests(root):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--root', type=Path, default=Path.cwd())
+    parser.add_argument('--root', type=Path, help='A throwaway checkout: the unit and terraform groups replace its sandbox-kit.config.json. '
+                        'Required for those groups outside GitHub Actions (default: the current directory).')
     parser.add_argument('--group', choices=('all', 'unit', 'terraform', 'secrets'), default='all')
     parser.add_argument('--cache', type=Path)
     parser.add_argument('--revision', default='HEAD', help='Scan only the history reachable from this commit (default: HEAD).')
@@ -178,9 +179,13 @@ def main(argv=None):
     if args.install_gitleaks is not None:
         install_gitleaks(args.install_gitleaks)
         return 0
-    root = args.root.resolve()
+    prepares = args.group in ('all', 'unit', 'terraform')
+    if prepares and args.root is None and not os.environ.get('GITHUB_ACTIONS'):
+        raise RuntimeError('The %s checks replace sandbox-kit.config.json with test values. Run scripts/implementation/run_synthetic_tests.py instead, '
+                           'or name a throwaway clone with --root.' % args.group)
+    root = (args.root or Path.cwd()).resolve()
     require_tools(root, args.group)
-    if args.group in ('all', 'unit', 'terraform'):
+    if prepares:
         prepare(root, args.cache)
     failed = []
     groups = ('unit', 'terraform', 'secrets') if args.group == 'all' else (args.group,)
@@ -189,6 +194,8 @@ def main(argv=None):
             if group == 'unit':
                 env = os.environ.copy()
                 env.pop('GITHUB_ACTIONS', None)
+                # Tests run code that writes a run summary. Their made-up results must not reach the real one.
+                env.pop('GITHUB_STEP_SUMMARY', None)
                 # Tests create disposable Git fixtures. Host signing and hooks must not alter them.
                 env['GIT_CONFIG_GLOBAL'] = os.devnull
                 env['GIT_CONFIG_NOSYSTEM'] = '1'

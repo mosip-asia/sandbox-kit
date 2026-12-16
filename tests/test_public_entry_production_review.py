@@ -34,7 +34,6 @@ class Production(unittest.TestCase):
         import kit_environments
         config = rdi_public(kit_environments.load())   # these reviews are of the RDI environment
         loader = mock.patch.object(kit_environments, 'load', return_value=config); loader.start(); self.addCleanup(loader.stop)
-        identity = mock.patch.object(kit_environments, 'public_identity', return_value=kit_environments.reference_identity(config)); identity.start(); self.addCleanup(identity.stop)
 
     def write_tfvars(self, inputs):
         raw = (json.dumps(inputs, sort_keys=True, indent=2) + '\n').encode()
@@ -107,9 +106,10 @@ class Production(unittest.TestCase):
             self.derive(self.review({'foundation': {'vpc_id': 'x'}}, public_entry_action='smoke-create'), 'prepare')
         with self.assertRaisesRegex(ValueError, 'deployed hosts'):
             self.derive(self.review({'foundation': None}), 'prepare')
-        with self.assertRaisesRegex(ValueError, 'registered public environment'):
-            review = self.review({'foundation': {'vpc_id': 'x'}}); review['environment'] = 'other'
-            self.derive(review, 'prepare')
+        for environment, reason in (('hackathon-small', 'selects public access'), ('other', 'not declared')):     # declared without public access, and unknown
+            with self.subTest(environment=environment), self.assertRaisesRegex(ValueError, reason):
+                review = self.review({'foundation': {'vpc_id': 'x'}}); review['environment'] = environment
+                self.derive(review, 'prepare')
 
     def test_publish_opens_dns_and_binds_a_key_and_a_pinned_host_key(self):
         review = self.derive(self.approved(self.prepared()), 'publish')

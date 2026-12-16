@@ -103,7 +103,7 @@ Addresses follow `https://<name>.<deployment-id>.<dns_suffix>`, plus any path. F
 
 VPN-only is the default. Omit `public_access` or use `"public_access": {"applications": []}`.
 
-- Public access supports Full RDI and Hackathon; only one configured environment may publish it.
+- Public access supports Full RDI and Hackathon. Both may select it; each run publishes only the environment it was started for.
 - Select `register-id` and `iam` together: `"public_access": {"applications": ["register-id", "iam"]}`. Unknown, duplicate or partial selections are refused before provisioning.
 - These names expose Register ID and IAM browser sign-in routes. The IAM admin console and other operator routes remain VPN-only.
 - `deploy` installs Register ID if absent and publishes the selected entry after retaining verified workloads. `pause`/`destroy` remove it; `resume` republishes it according to retained publication intent.
@@ -116,11 +116,10 @@ VPN-only is the default. Omit `public_access` or use `"public_access": {"applica
 - After Main support's address changes, register/replace the peer and update its routes and hosts entries.
 - Inside the VPC, exact-name private hosted zones resolve the same two names to Main support's private IP. See [Networking](NETWORKING.md#3-dns-depends-on-where-the-request-starts).
 
-**Moving public access**
+**Adding or removing public access**
 
-1. Destroy the old environment or confirm its public entry is gone **before** removing its `public_access` selection.
-2. Select both applications on the new environment and re-apply the required [bootstrap permissions](SETUP-FROM-SCRATCH.md#31-bootstrap-state-bucket-github-trust-and-roles).
-3. Deploy the new target. Missing grants are reported as `public_entry_permissions` during preflight.
+- **Add** it to an environment: select both applications on it and re-apply the required [bootstrap permissions](SETUP-FROM-SCRATCH.md#31-bootstrap-state-bucket-github-trust-and-roles) once. Missing grants are reported as `public_entry_permissions` during preflight. After that, switching between public environments needs only `destroy` and `deploy`.
+- **Remove** it: destroy the environment or confirm its public entry is gone **before** removing its `public_access` selection.
 
 Anyone able to publish an image to the allowed Register ID repository can supply code for its public routes. Review the selected image. Other environment names resolve to private support addresses and remain unreachable from the Internet.
 

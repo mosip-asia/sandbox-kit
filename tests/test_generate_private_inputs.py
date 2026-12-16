@@ -43,8 +43,11 @@ class Generator(unittest.TestCase):
         self.assertNotIn('enable_reference_public_entry_dns', private_got)
         unsupported = copy.deepcopy(config)
         unsupported['environments']['hackathon-small']['public_access']['applications'] = ['register-id']
-        with self.assertRaisesRegex(ValueError, 'sole environment selecting'):
+        with self.assertRaisesRegex(ValueError, 'every public environment'):
             g.bootstrap(unsupported, '1', '2')
+        both = copy.deepcopy(config)
+        both['environments']['sandboxkit']['public_access'] = {'applications': ['register-id', 'iam']}
+        self.assertEqual(g.bootstrap(both, '1', '2'), g.bootstrap(config, '1', '2'))     # the Terraform reads which environments from the config
         for ids in (('abc', '2'), ('1', ''), ('1', 'x2')):
             with self.assertRaises(ValueError):
                 g.bootstrap(config, *ids)

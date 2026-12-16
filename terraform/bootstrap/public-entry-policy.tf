@@ -4,17 +4,20 @@ variable "enable_reference_public_entry_permissions" {
   default = false
 }
 
+# Each environment that selects public access gets its own policy, on its own role, for its own entry only.
 locals {
-  reference_entry_name   = "sbk-public-${substr(sha256(try(module.kit.public.id, "")), 0, 12)}"
-  reference_entry_prefix = "arn:aws:elasticloadbalancing:${var.region}:${var.account_id}"
-  reference_entry_lb     = "${local.reference_entry_prefix}:loadbalancer/net/${local.reference_entry_name}/*"
-  reference_entry_target = "${local.reference_entry_prefix}:targetgroup/${local.reference_entry_name}/*"
-  reference_entry_listen = "${local.reference_entry_prefix}:listener/net/${local.reference_entry_name}/*/*"
+  public_entry_environments = var.enable_reference_public_entry_permissions ? module.kit.publics : {}
+  public_entry_arn_prefix   = "arn:aws:elasticloadbalancing:${var.region}:${var.account_id}"
+  public_entry_arns = { for id in keys(local.public_entry_environments) : id => {
+    load_balancer = "${local.public_entry_arn_prefix}:loadbalancer/net/sbk-public-${substr(sha256(id), 0, 12)}/*"
+    target_group  = "${local.public_entry_arn_prefix}:targetgroup/sbk-public-${substr(sha256(id), 0, 12)}/*"
+    listener      = "${local.public_entry_arn_prefix}:listener/net/sbk-public-${substr(sha256(id), 0, 12)}/*/*"
+  } }
 }
 
 resource "aws_iam_policy" "reference_public_entry" {
-  count = var.enable_reference_public_entry_permissions && module.kit.public != null ? 1 : 0
-  name  = "sandboxkit-reference-public-entry"
+  for_each = local.public_entry_environments
+  name     = "sandboxkit-public-entry-${each.key}"
 
   policy = jsonencode({
     Version = "2012-10-17"
@@ -52,7 +55,7 @@ resource "aws_iam_policy" "reference_public_entry" {
         Action   = ["ec2:AuthorizeSecurityGroupIngress", "ec2:AuthorizeSecurityGroupEgress"]
         Resource = "arn:aws:ec2:${var.region}:${var.account_id}:security-group-rule/*"
         Condition = { StringEquals = {
-          "aws:RequestTag/KitEnvironment" = module.kit.public.id
+          "aws:RequestTag/KitEnvironment" = each.key
           "aws:RequestedRegion"           = var.region
         } }
       },
@@ -63,7 +66,7 @@ resource "aws_iam_policy" "reference_public_entry" {
         Resource = "arn:aws:ec2:${var.region}:${var.account_id}:security-group-rule/*"
         Condition = {
           StringEquals = {
-            "aws:RequestTag/KitEnvironment" = module.kit.public.id
+            "aws:RequestTag/KitEnvironment" = each.key
             "aws:RequestedRegion"           = var.region
           }
           "ForAnyValue:StringEquals" = { "ec2:CreateAction" = ["AuthorizeSecurityGroupIngress", "AuthorizeSecurityGroupEgress"] }
@@ -73,9 +76,9 @@ resource "aws_iam_policy" "reference_public_entry" {
         Sid      = "CreateNamedNetworkEntry"
         Effect   = "Allow"
         Action   = "elasticloadbalancing:CreateLoadBalancer"
-        Resource = local.reference_entry_lb
+        Resource = local.public_entry_arns[each.key].load_balancer
         Condition = {
-          StringEquals = { "aws:RequestTag/KitEnvironment" = module.kit.public.id }
+          StringEquals = { "aws:RequestTag/KitEnvironment" = each.key }
           # The pinned provider omits Scheme for an internet-facing load balancer.
           StringEqualsIfExists = { "elasticloadbalancing:Scheme" = "internet-facing" }
         }
@@ -84,43 +87,43 @@ resource "aws_iam_policy" "reference_public_entry" {
         Sid       = "CreateNamedTargetGroup"
         Effect    = "Allow"
         Action    = "elasticloadbalancing:CreateTargetGroup"
-        Resource  = local.reference_entry_target
-        Condition = { StringEquals = { "aws:RequestTag/KitEnvironment" = module.kit.public.id } }
+        Resource  = local.public_entry_arns[each.key].target_group
+        Condition = { StringEquals = { "aws:RequestTag/KitEnvironment" = each.key } }
       },
       {
         Sid      = "TagNamedEntryOnCreation"
         Effect   = "Allow"
         Action   = "elasticloadbalancing:AddTags"
-        Resource = [local.reference_entry_lb, local.reference_entry_target]
+        Resource = [local.public_entry_arns[each.key].load_balancer, local.public_entry_arns[each.key].target_group]
         Condition = { StringEquals = {
           "elasticloadbalancing:CreateAction" = ["CreateLoadBalancer", "CreateTargetGroup"]
-          "aws:RequestTag/KitEnvironment"     = module.kit.public.id
+          "aws:RequestTag/KitEnvironment"     = each.key
         } }
       },
       {
         Sid      = "ManageNamedNetworkEntry"
         Effect   = "Allow"
         Action   = ["elasticloadbalancing:DeleteLoadBalancer", "elasticloadbalancing:ModifyLoadBalancerAttributes"]
-        Resource = local.reference_entry_lb
+        Resource = local.public_entry_arns[each.key].load_balancer
       },
       {
         Sid      = "ManageNamedTargetGroup"
         Effect   = "Allow"
         Action   = ["elasticloadbalancing:RegisterTargets", "elasticloadbalancing:DeregisterTargets", "elasticloadbalancing:ModifyTargetGroupAttributes", "elasticloadbalancing:DeleteTargetGroup"]
-        Resource = local.reference_entry_target
+        Resource = local.public_entry_arns[each.key].target_group
       },
       {
         Sid       = "CreateTcpListenerOnNamedEntry"
         Effect    = "Allow"
         Action    = "elasticloadbalancing:CreateListener"
-        Resource  = local.reference_entry_lb
+        Resource  = local.public_entry_arns[each.key].load_balancer
         Condition = { StringEquals = { "elasticloadbalancing:ListenerProtocol" = "TCP" } }
       },
       {
         Sid      = "DeleteListenerOnNamedEntry"
         Effect   = "Allow"
         Action   = "elasticloadbalancing:DeleteListener"
-        Resource = local.reference_entry_listen
+        Resource = local.public_entry_arns[each.key].listener
       },
       {
         # Attaching the entry's target group to Main support is authorized on the group and the instance as well as the interface.
@@ -129,7 +132,7 @@ resource "aws_iam_policy" "reference_public_entry" {
         Action   = "ec2:ModifyNetworkInterfaceAttribute"
         Resource = ["arn:aws:ec2:${var.region}:${var.account_id}:security-group/*", "arn:aws:ec2:${var.region}:${var.account_id}:instance/*"]
         Condition = { StringEquals = {
-          "ec2:ResourceTag/KitEnvironment" = module.kit.public.id
+          "ec2:ResourceTag/KitEnvironment" = each.key
           "aws:RequestedRegion"            = var.region
         } }
       },
@@ -149,16 +152,16 @@ resource "aws_iam_policy" "reference_public_entry" {
   })
   lifecycle {
     precondition {
-      condition     = var.account_id == module.kit.aws.account_id && var.region == module.kit.aws.region && contains(var.environment_ids, module.kit.public.id)
-      error_message = "Public entry permissions require the configured reference environment, region and account."
+      condition     = var.account_id == module.kit.aws.account_id && var.region == module.kit.aws.region && contains(var.environment_ids, each.key)
+      error_message = "Public entry permissions require a registered environment in the configured region and account."
     }
   }
 }
 
 resource "aws_iam_role_policy_attachment" "reference_public_entry" {
-  count      = var.enable_reference_public_entry_permissions && module.kit.public != null ? 1 : 0
-  role       = aws_iam_role.actions["env-${module.kit.public.id}"].name
-  policy_arn = aws_iam_policy.reference_public_entry[0].arn
+  for_each   = local.public_entry_environments
+  role       = aws_iam_role.actions["env-${each.key}"].name
+  policy_arn = aws_iam_policy.reference_public_entry[each.key].arn
 }
 
 # Public alias writes are separately enabled after the VPN DNS path is ready.
@@ -168,9 +171,9 @@ variable "enable_reference_public_entry_dns" {
 }
 
 resource "aws_iam_role_policy" "reference_public_entry_dns" {
-  count = var.enable_reference_public_entry_dns && module.kit.public != null ? 1 : 0
-  name  = "sandboxkit-reference-public-entry-dns"
-  role  = aws_iam_role.actions["env-${module.kit.public.id}"].id
+  for_each = var.enable_reference_public_entry_dns ? module.kit.publics : {}
+  name     = "sandboxkit-public-entry-dns"
+  role     = aws_iam_role.actions["env-${each.key}"].id
 
   policy = jsonencode({
     Version = "2012-10-17"
@@ -183,8 +186,8 @@ resource "aws_iam_role_policy" "reference_public_entry_dns" {
         Condition = {
           "ForAllValues:StringEquals" = {
             "route53:ChangeResourceRecordSetsNormalizedRecordNames" = [
-              "register.${module.kit.public.domain}",
-              "iam.${module.kit.public.domain}",
+              "register.${each.value.domain}",
+              "iam.${each.value.domain}",
             ]
             "route53:ChangeResourceRecordSetsRecordTypes" = ["A"]
             "route53:ChangeResourceRecordSetsActions"     = ["CREATE", "DELETE"]
@@ -211,8 +214,8 @@ resource "aws_iam_role_policy" "reference_public_entry_dns" {
       condition = (var.enable_reference_public_entry_permissions &&
         var.account_id == module.kit.aws.account_id && var.region == module.kit.aws.region &&
         local.dns_zone_id != null &&
-      try(module.kit.environments[module.kit.public.id].dns_records, false))
-      error_message = "Public alias permissions require enabled entry permissions and the registered RDI hosted zone."
+      each.value.dns_records)
+      error_message = "Public alias permissions require enabled entry permissions and the registered hosted zone."
     }
   }
 }

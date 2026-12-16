@@ -16,11 +16,10 @@ KEY_NAME = 'public-entry-ssh-key'
 KNOWN_HOSTS_NAME = 'public-entry-known-hosts'
 
 
-def support_host(inventory, environment=None):
+def support_host(inventory, environment):
     """The Main support instance id and private address from a verified host inventory of the environment that publishes."""
-    from kit_environments import environment as declared, host_name, public_identity
+    from kit_environments import environment as declared, host_name
 
-    environment = environment or public_identity()['id']
     if declared(environment)['profile'] == 'rdi-reference':
         from reference_cluster import verify_inventory
         hosts = verify_inventory(inventory)

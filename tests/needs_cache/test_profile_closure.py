@@ -38,7 +38,7 @@ class PinnedClosure(unittest.TestCase):
         from profile_closure import accepted
         selection = load('hackathon')
         row = {'from': 'pms-partner', 'to': 'esignet', 'key': 'mosip.pms.esignet.config-url'}
-        self.assertIn('eSignet is an opt-in group', accepted(selection, row)['why'])
+        self.assertIn('With eSignet disabled', accepted(selection, row)['why'])
         for other in (dict(row, key='mosip.pms.esignet.something-new'), dict(row, **{'from': 'admin-service'})):
             self.assertIsNone(accepted(selection, other), other)
 

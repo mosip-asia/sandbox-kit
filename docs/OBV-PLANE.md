@@ -185,6 +185,20 @@ These have no address of their own; they open through Rancher, so **sign in to R
 
 If `etcdMembersDown` or `etcdInsufficientMembers` fires, check Prometheus scrape targets and etcd/scheduler metrics before diagnosing a cluster failure.
 
+### Node alerts to Slack or Discord (optional)
+
+Off by default, `rdi-reference` only. To be told when a node stops responding:
+
+1. Create an incoming webhook in Slack (address starts with `https://hooks.slack.com/services/`), or a channel webhook in Discord.
+2. Save its address as a repository secret: `gh secret set KIT_NODE_ALERT_WEBHOOK_URL -R <owner>/<repository>`.
+3. Run `deploy`. Its last job posts a test message to the channel and turns the alerts on.
+
+- **What is sent:** a node not ready or unreachable for 15 minutes, or repeatedly changing state, and a message when it recovers. Other alerts stay in Alertmanager.
+- **Covers** the MOSIP cluster only. Alertmanager runs inside it, so it cannot report the loss of its own node or of the whole cluster.
+- **Set the secret before you deploy.** It is read only during `deploy`, and a deploy cannot be re-run. Adding or changing it later needs `destroy` and a new `deploy`.
+- If the job fails, for example on a mistyped address, the deployment stays up without alerts.
+- To stop the messages, delete the webhook in Slack or Discord.
+
 ## Debugging on hackathon-small
 
 The same questions, answered for each profile. Where a cell says "same", use the `rdi-reference` method.

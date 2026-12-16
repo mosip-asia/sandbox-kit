@@ -8,21 +8,24 @@ from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 KIT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(KIT / 'scripts/operations'))
+sys.path[:0] = [str(KIT / 'scripts/operations'), str(KIT / 'scripts/implementation')]
 import public_entry_plan as guard
+from kit_environments import environment
+
+PUBLISHER = 'hackathon-small'      # selects public access in the synthetic configuration
 
 
 class PublicEntrySavedPlan(unittest.TestCase):
     def test_prepare_apply_is_limited_to_deploy_in_reviewed_environment(self):
         import reference_capacity as capacity
 
-        review = {'public_entry_action': 'prepare', 'public_entry_scope': {'environment': capacity.PUB['id']}}
-        commands = SimpleNamespace(environment=capacity.PUB['id'])
+        review = {'public_entry_action': 'prepare', 'public_entry_scope': {'environment': PUBLISHER}}
+        commands = SimpleNamespace(environment=PUBLISHER)
         with patch.object(capacity.PublicEntryPlan, 'verify_binary', return_value={'resource_changes': []}), \
                 patch.object(capacity.SavedPlan, 'apply', autospec=True) as apply:
             with self.assertRaisesRegex(ValueError, 'requires deploy'):
                 capacity.capacity_stage('cleanup', review, commands)
-            with self.assertRaisesRegex(ValueError, 'reviewed environment'):
+            with self.assertRaisesRegex(ValueError, 'another environment'):
                 capacity.capacity_stage('deploy', review, SimpleNamespace(environment='different-environment'))
             apply.assert_not_called()
 
@@ -37,11 +40,11 @@ class PublicEntrySavedPlan(unittest.TestCase):
     def test_publication_and_rollback_require_matching_dispatch_actions(self):
         import reference_capacity as capacity
 
-        commands = SimpleNamespace(environment=capacity.PUB['id'])
+        commands = SimpleNamespace(environment=PUBLISHER)
         for operation, allowed, refused in [('publish', 'deploy', 'cleanup'),
                                             ('unpublish', 'cleanup', 'deploy')]:
             with self.subTest(operation=operation), patch.object(capacity, f'{operation}_entry') as execute:
-                review = {'public_entry_action': operation}
+                review = {'public_entry_action': operation, 'public_entry_scope': {'environment': PUBLISHER}}
                 with self.assertRaisesRegex(ValueError, f'requires the {allowed} action'):
                     capacity.capacity_stage(refused, review, commands)
                 execute.assert_not_called()
@@ -71,10 +74,10 @@ class PublicEntrySavedPlan(unittest.TestCase):
                             validate_public_entry_review=Mock(), _verify_smoke_role=Mock(),
                             _smoke_entry_inventory=Mock(return_value=inventory),
                             _smoke_dns_inventory=Mock(), aws=read_rules), patch.object(capacity.SavedPlan, 'apply') as apply:
-            result = capacity.cleanup_smoke_entry(plan, SimpleNamespace(environment=capacity.PUB['id']))
+            result = capacity.cleanup_smoke_entry(plan, SimpleNamespace(environment=PUBLISHER))
             rule['ToPort'] = 444
             with self.assertRaisesRegex(ValueError, 'ingress outside'):
-                capacity.cleanup_smoke_entry(plan, SimpleNamespace(environment=capacity.PUB['id']))
+                capacity.cleanup_smoke_entry(plan, SimpleNamespace(environment=PUBLISHER))
         self.assertEqual(read_rules.call_count, 2)
         apply.assert_called_once_with(plan, 'public-entry-smoke-cleanup-apply')
         self.assertTrue(result['smoke_entry_removed'])
@@ -91,7 +94,9 @@ class PublicEntrySavedPlan(unittest.TestCase):
 
     def test_publication_verification_binds_live_inventory_to_plan_ids(self):
         import reference_capacity as capacity
-        patcher = patch.object(capacity, 'PUB', capacity.REF)   # an RDI publication, whose inventory holds eleven hosts
+        import kit_environments
+        from rdi_public_config import rdi_public
+        patcher = patch.object(kit_environments, 'load', return_value=rdi_public(kit_environments.load()))   # an RDI publication, whose inventory holds eleven hosts
         patcher.start()
         self.addCleanup(patcher.stop)
 
@@ -102,7 +107,7 @@ class PublicEntrySavedPlan(unittest.TestCase):
                 'address': f'module.foundation[0].aws_instance.host["host-{index}"]',
                 'mode': 'managed', 'change': {'before': {'id': host_id}},
             })
-        scope = {'environment': capacity.PUB['id'], 'domain': capacity.PUB['domain'],
+        scope = {'environment': capacity.REF['id'], 'domain': capacity.REF['domain'],
                  'support_id': ids[0], 'support_ip': '10.0.3.10', 'subnet_ids': ['subnet-0123456789abcdef0']}
         review = {'public_entry_scope': scope, 'public_entry_action': 'publish'}
         with patch('public_entry_verify.observe_prepared', return_value={'snapshot': True}) as observe, \
@@ -121,7 +126,7 @@ class PublicEntrySavedPlan(unittest.TestCase):
     def test_publish_does_not_apply_when_isolated_listener_fails(self):
         import reference_capacity as capacity
 
-        commands = SimpleNamespace(environment=capacity.PUB['id'])
+        commands = SimpleNamespace(environment=PUBLISHER)
         plan = Mock(review={'public_entry_action': 'publish'}, spec=['review', 'verify_binary'])
         with patch.object(capacity, 'verify_live_publication_target'), \
                 patch.object(capacity, 'verify_publication_register_image'), \
@@ -138,7 +143,7 @@ class PublicEntrySavedPlan(unittest.TestCase):
 
     def test_publication_fails_if_private_nginx_configuration_changes(self):
         import reference_capacity as capacity
-        commands = SimpleNamespace(environment=capacity.PUB['id'])
+        commands = SimpleNamespace(environment=PUBLISHER)
         plan = Mock(review={'public_entry_action': 'publish'}, spec=['review', 'verify_binary'])
         with patch.object(capacity, 'verify_live_publication_target'), patch.object(capacity, 'verify_publication_register_image'), \
                 patch.object(capacity, 'verify_private_name_resolution', return_value={'vpc_dns_resolves_privately': True}), \
@@ -151,7 +156,7 @@ class PublicEntrySavedPlan(unittest.TestCase):
 
     def test_publish_never_applies_if_register_image_guard_fails(self):
         import reference_capacity as capacity
-        commands = SimpleNamespace(environment=capacity.PUB['id'])
+        commands = SimpleNamespace(environment=PUBLISHER)
         plan = Mock(review={'public_entry_action': 'publish'}, spec=['review', 'verify_binary'])
         with patch.object(capacity, 'verify_live_publication_target'), \
                 patch.object(capacity, 'verify_publication_register_image', side_effect=ValueError('unreviewed image')), \
@@ -177,11 +182,11 @@ class PublicEntrySavedPlan(unittest.TestCase):
                 before['security_group_rule_id'] = 'sgr-' + '1' * 17
                 group = before['security_group_id'] = 'sg-' + '2' * 17
         domain = records[0]['Name'].rstrip('.').split('.', 1)[1]
-        commands = SimpleNamespace(environment=capacity.PUB['id'])
+        commands = SimpleNamespace(environment=PUBLISHER)
         plan = Mock(review={'public_entry_action': 'unpublish', 'public_entry_scope': {
             'domain': domain, 'public_zone_id': 'Z1234567890ABC'}}, spec=['review', 'verify_binary'])
         plan.verify_binary.return_value = decoded
-        account, environment = capacity.PUB['account'], capacity.PUB['id']
+        account, environment = capacity.REF['account'], PUBLISHER
         identity = {'Account': account, 'Arn': f'arn:aws:sts::{account}:assumed-role/sandboxkit-actions-env-{environment}/test'}
         rules = {'SecurityGroupRules': [{'GroupId': group, 'SecurityGroupRuleId': 'sgr-' + '1' * 17,
                                         'IsEgress': False, 'IpProtocol': 'tcp', 'FromPort': 443,
@@ -203,7 +208,7 @@ class PublicEntrySavedPlan(unittest.TestCase):
     def test_verify_only_stage_redecodes_the_bound_binary(self):
         import reference_capacity as capacity
 
-        scope = {'environment': capacity.PUB['id'], 'domain': capacity.PUB['domain'],
+        scope = {'environment': PUBLISHER, 'domain': environment(PUBLISHER)['domain'],
                  'vpc_id': 'vpc-0123456789abcdef0', 'subnet_ids': ['subnet-0123456789abcdef0'],
                  'smoke_source_cidr': '8.8.4.4/32', 'public_zone_id': 'Z1234567890ABC'}
         review = {'approved': True, 'authorization_id': 'reviewed', 'capacity_apply_allowed': False,
@@ -211,7 +216,7 @@ class PublicEntrySavedPlan(unittest.TestCase):
                   'allowed_addresses': [], 'plan_path': 'saved.plan', 'plan_json_path': 'saved.json',
                   'plan_json_sha256': 'bound-digest'}
         plan = {'resource_changes': []}
-        inputs = {'configuration': {'environment_id': capacity.PUB['id'], 'profile': 'rdi-reference'},
+        inputs = {'configuration': {'environment_id': PUBLISHER, 'profile': 'rdi-reference'},
                   'foundation': None,
                   'public_entry': {'public_subnet_ids': scope['subnet_ids'], 'publish_dns': True,
                                    'smoke_source_cidr': scope['smoke_source_cidr'], 'vpc_id': scope['vpc_id']}}
@@ -220,13 +225,13 @@ class PublicEntrySavedPlan(unittest.TestCase):
                 patch.object(capacity.PublicEntryPlan, 'verify'), \
                 patch.object(capacity, 'create_smoke_entry', return_value={'smoke_entry_created': True}) as create, \
                 patch('reference_runtime.read_bound', return_value=b'{"resource_changes":[]}'):
-            outcome = capacity.capacity_stage('verify', review, SimpleNamespace(invoke=command))
+            outcome = capacity.capacity_stage('verify', review, SimpleNamespace(environment=PUBLISHER, invoke=command))
             self.assertFalse(outcome['capacity_applied'])
             self.assertIn('show', command.call_args.args[1])
             command.return_value = b'{"resource_changes":[{}]}'
             with self.assertRaisesRegex(ValueError, 'actual Terraform binary'):
-                capacity.capacity_stage('verify', review, SimpleNamespace(invoke=command))
-            self.assertEqual(capacity.capacity_stage('deploy', review, SimpleNamespace(invoke=command)), {'smoke_entry_created': True})
+                capacity.capacity_stage('verify', review, SimpleNamespace(environment=PUBLISHER, invoke=command))
+            self.assertEqual(capacity.capacity_stage('deploy', review, SimpleNamespace(environment=PUBLISHER, invoke=command)), {'smoke_entry_created': True})
             create.assert_called_once()
 
 

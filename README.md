@@ -34,7 +34,7 @@ eSignet is optional and off by default.
 
 ### One profile per repository and AWS account
 
-Each repository and AWS account runs **one profile**. Configure a single environment in your fork, with one account, one domain and one set of generated secrets. To run another profile, such as `hackathon-small` next to `rdi-reference`, create a new repository (or fork) and set it up in its own AWS account or organization.
+Each repository and AWS account runs **one profile**. Configure a single environment in your copy, with one account, one domain and one set of generated secrets. To run another profile, such as `hackathon-small` next to `rdi-reference`, create another copy and set it up in its own AWS account or organization.
 
 ## Workflows you can run
 
@@ -120,13 +120,14 @@ A retained environment remains running until paused or destroyed. Protected gene
 
 ## Before you start
 
-- Run your fork as a **private** repository. Anyone can read a public repository's run logs.
+- Make your own copy: on GitHub, choose **Use this template > Create a new repository** and select **Private**. Anyone can read a public repository's run logs, and a fork of a public repository cannot be made private.
+- A copy starts with one commit and no link to this repository, so it does not receive later updates by itself. Secrets and AWS access are not copied: each copy needs its own setup.
 - You need an AWS account, a Route 53 domain, enough EC2 vCPU quota and GitHub operator access. The setup guide lists each one.
 - Never commit secrets, Terraform state, keys, kubeconfigs or VPN files.
 
 ## Contributing
 
-Issues and pull requests are welcome. Releases are cut by the maintainers, so an accepted change may arrive as part of a later release commit. The kit ships the lifecycle workflows only; build your own acceptance or test campaigns in your fork.
+Issues and pull requests are welcome. Releases are cut by the maintainers, so an accepted change may arrive as part of a later release commit. The kit ships the lifecycle workflows only; build your own acceptance or test campaigns in your copy.
 
 ## Licence
 

@@ -167,8 +167,8 @@ def public_entry_prepare(review, action, bundle, revision, *, kit=KIT):
     """Derive a reviewed smoke create or cleanup candidate from a retained capacity review."""
     if action not in ('smoke-create', 'smoke-cleanup') or tuple(review.get('stages', {})) != ('capacity',):
         raise ValueError('Public-entry smoke requires one RDI capacity review')
-    if review['environment'] != ke.public_identity()['id']:
-        raise ValueError('Public-entry smoke is restricted to the registered public environment')
+    if not ke.selected_public_applications(review['environment']):
+        raise ValueError('Public-entry smoke is restricted to an environment that selects public access')
     stage = review['stages']['capacity']
     if action == 'smoke-cleanup':
         if (stage.get('public_entry_action') != 'smoke-create' or stage.get('approved') is not True or
@@ -254,8 +254,8 @@ def public_entry_production(review, action, bundle, revision, fetch, ssh_key, *,
     """
     if action not in ('prepare', 'publish', 'unpublish', 'destroy', 'close') or tuple(review.get('stages', {})) != ('capacity',):
         raise ValueError('Production public entry requires one RDI capacity review')
-    if review['environment'] != ke.public_identity()['id']:
-        raise ValueError('Production public entry is restricted to the registered public environment')
+    if not ke.selected_public_applications(review['environment']):
+        raise ValueError('Production public entry is restricted to an environment that selects public access')
     stage = review['stages']['capacity']
     tfvars_path = Path(stage['tfvars_path'])
     inputs = decode_json(read_bound(tfvars_path, stage['tfvars_sha256']))

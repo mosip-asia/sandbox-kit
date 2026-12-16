@@ -49,7 +49,7 @@ class Account:
             trust = {'Principal': {'Federated': NAMES['oidc']}}
             return {'Roles': [{'RoleName': r, 'AssumeRolePolicyDocument': trust} for r in self.roles]}
         if operation == 'list-instance-profiles': return {'InstanceProfiles': has('profile', {'InstanceProfileName': NAMES['instance_profile']})}
-        if operation == 'list-policies': return {'Policies': has('policy', {'Arn': NAMES['policy']})}
+        if operation == 'list-policies': return {'Policies': has('policy', {'Arn': NAMES['policies'][0]})}
         if operation == 'list-open-id-connect-providers': return {'OpenIDConnectProviderList': has('oidc', {'Arn': NAMES['oidc']})}
         if operation == 'list-keys': return {'Keys': [{'KeyId': 'k1'}]}
         if operation == 'describe-key':

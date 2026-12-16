@@ -56,16 +56,17 @@ class Environments(unittest.TestCase):
         env['profile'] = 'something-else'
         self.assertTrue(any('rdi-reference and hackathon' in p for p in kit_environments.public_access_problems('h', env, 'Z123')))
 
-    def test_only_one_environment_may_select_public_access(self):
+    def test_both_profiles_may_select_public_access_and_each_keeps_its_own_identity(self):
         config = copy.deepcopy(self.config)
-        selection = {'applications': ['register-id', 'iam']}
-        config['dns']['hosted_zone_id'] = 'Z0000000000000000'
-        config['environments'] = {
-            'first-entry': {'profile': 'rdi-reference', 'size': 'full', 'dns_records': True, 'public_access': dict(selection)},
-            'second-entry': {'profile': 'rdi-reference', 'size': 'full', 'dns_records': True, 'public_access': dict(selection)}}
-        self.assertTrue(any('at most one environment selects public access' in problem for problem in check(config)))
-        config['environments']['second-entry']['public_access'] = {'applications': []}
-        self.assertFalse(any('at most one environment selects public access' in problem for problem in check(config)))
+        for name in ('sandboxkit', 'hackathon-small'):
+            config['environments'][name].update(dns_records=True, public_access={'applications': ['register-id', 'iam']})
+        self.assertEqual(check(config), [])
+        for name in ('sandboxkit', 'hackathon-small'):
+            identity = kit_environments.public_identity(name, config)
+            self.assertEqual((identity['id'], identity['domain']), (name, environment(name, config)['domain']))
+        config['environments']['sandboxkit']['public_access'] = {'applications': []}
+        with self.assertRaisesRegex(ValueError, 'does not select public access'):
+            kit_environments.public_identity('sandboxkit', config)
 
     def test_checked_in_file_is_valid(self):
         self.assertEqual(check(self.config), [])

@@ -22,7 +22,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import guard_check
 import kit_environments
 
-PUBLIC_ENTRY_POLICY = 'sandboxkit-reference-public-entry'
+PUBLIC_ENTRY_POLICY = 'sandboxkit-public-entry-'               # one per environment that selects public access
+LEGACY_PUBLIC_ENTRY_POLICY = 'sandboxkit-reference-public-entry'   # the single policy of a setup applied before 16 December 2026
 VPN_DOCUMENT = 'SandboxKit-VpnPeers'
 OIDC_HOST = 'token.actions.githubusercontent.com'
 KMS_PENDING_DAYS = 7
@@ -66,7 +67,8 @@ def names(config):
         'instance_profile': 'sandboxkit-%s-access-host' % base,
         'key_descriptions': {'Protected chain store for ' + env for env in environments},
         'oidc': 'arn:aws:iam::%s:oidc-provider/%s' % (account, OIDC_HOST),
-        'policy': 'arn:aws:iam::%s:policy/%s' % (account, PUBLIC_ENTRY_POLICY),
+        'policies': ['arn:aws:iam::%s:policy/%s' % (account, name) for name in
+                     [PUBLIC_ENTRY_POLICY + env for env in environments] + [LEGACY_PUBLIC_ENTRY_POLICY]],
     }
 
 
@@ -82,7 +84,7 @@ def discover(aws, config):
     found['roles'] = [row['RoleName'] for row in roles if row['RoleName'] in n['roles']]
     found['instance_profile'] = [row['InstanceProfileName'] for row in aws('iam', 'list-instance-profiles').get('InstanceProfiles', [])
                                  if row['InstanceProfileName'] == n['instance_profile']]
-    found['policy'] = [row['Arn'] for row in aws('iam', 'list-policies', '--scope', 'Local').get('Policies', []) if row['Arn'] == n['policy']]
+    found['policy'] = [row['Arn'] for row in aws('iam', 'list-policies', '--scope', 'Local').get('Policies', []) if row['Arn'] in n['policies']]
     providers = [row['Arn'] for row in aws('iam', 'list-open-id-connect-providers').get('OpenIDConnectProviderList', [])]
     found['oidc'] = [n['oidc']] if n['oidc'] in providers else []
     found['oidc_other_users'] = sorted(row['RoleName'] for row in roles if row['RoleName'] not in n['roles']

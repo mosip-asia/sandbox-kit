@@ -1,0 +1,112 @@
+name: Sandbox Kit node alerts
+
+# Called at the end of an rdi-reference deploy. Off unless the repository secret KIT_NODE_ALERT_WEBHOOK_URL is set (docs/OBV-PLANE.md).
+'on':
+  workflow_call:
+    inputs:
+      refuse_rerun: { required: false, type: boolean, default: false }
+      environment: { required: true, type: string }
+      chain_id: { required: true, type: string }
+
+permissions:
+  contents: read
+  actions: read
+  id-token: write
+
+jobs:
+  # A job's `if` cannot read a secret, so this job answers first. Nothing else runs, and no VPN is used, while alerts are off.
+  selected:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      enabled: ${{ steps.webhook.outputs.enabled }}
+    steps:
+      - name: Refuse a re-run of a deploy
+        if: ${{ inputs.refuse_rerun && github.run_attempt != '1' }}
+        run: |
+          echo "::error title=A deploy cannot be re-run::This is attempt ${{ github.run_attempt }} of a deploy. Run destroy first if the environment exists, then start a new deploy."
+          exit 1
+      - name: See whether a webhook is set
+        id: webhook
+        env:
+          KIT_NODE_ALERT_WEBHOOK_URL: ${{ secrets.KIT_NODE_ALERT_WEBHOOK_URL }}
+        run: |
+          if [[ -n "$KIT_NODE_ALERT_WEBHOOK_URL" ]]; then
+            echo 'enabled=true' >> "$GITHUB_OUTPUT"
+          else
+            echo 'enabled=false' >> "$GITHUB_OUTPUT"
+            echo 'Node alerts are off: no webhook secret is set.'
+          fi
+
+  configure:
+    needs: selected
+    if: ${{ needs.selected.outputs.enabled == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    concurrency:
+      group: sandbox-kit-wireguard-${{ github.repository }}
+      cancel-in-progress: false
+      queue: max
+    env:
+      ENVIRONMENT: ${{ inputs.environment }}
+      CHAIN_ID: ${{ inputs.chain_id }}
+    steps:
+      - name: Refuse a re-run of a deploy
+        if: ${{ inputs.refuse_rerun && github.run_attempt != '1' }}
+        run: |
+          echo "::error title=A deploy cannot be re-run::This is attempt ${{ github.run_attempt }} of a deploy. Run destroy first if the environment exists, then start a new deploy."
+          exit 1
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/verify-authorized-actor
+      - name: Validate registered scope before AWS authentication
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$CHAIN_ID" =~ ^chain-[0-9]{6,20}$ ]]
+          python3 scripts/operations/export_kit_scope.py --environment "$ENVIRONMENT" --prefix ''
+      - uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd
+        with:
+          role-to-assume: ${{ env.ROLE }}
+          aws-region: ${{ env.REGION }}
+          role-duration-seconds: 3600
+      - name: Install the transport dependencies and the pinned kubectl
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m pip install --quiet 'boto3==1.35.99'
+          sudo apt-get update -qq > /dev/null 2>&1
+          sudo apt-get install -y wireguard-tools > /dev/null 2>&1
+          mkdir -p "$RUNNER_TEMP/node-alerts"
+          read -r URL SHA < <(python3 -c "import json; k = json.load(open('terraform/upstream/kubectl-tool.json')); print(k['url'], k['sha256'])")
+          curl -fsSL "$URL" -o "$RUNNER_TEMP/node-alerts/kubectl"
+          echo "$SHA  $RUNNER_TEMP/node-alerts/kubectl" | sha256sum -c - > /dev/null
+          chmod 700 "$RUNNER_TEMP/node-alerts/kubectl"
+      - name: Connect the private cluster network
+        env:
+          KIT_WIREGUARD_CONFIG: ${{ secrets.KIT_WIREGUARD_CONFIG }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          printf '%s\n' "$KIT_WIREGUARD_CONFIG" > "$RUNNER_TEMP/kit-reference.conf"
+          sudo wg-quick up "$RUNNER_TEMP/kit-reference.conf" > "$RUNNER_TEMP/node-alerts/network.log" 2>&1
+      # The environment guard keeps a destroy, pause or verification from running beside the change.
+      - name: Send node alerts to the webhook
+        env:
+          KIT_NODE_ALERT_WEBHOOK_URL: ${{ secrets.KIT_NODE_ALERT_WEBHOOK_URL }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          python3 scripts/operations/with_guard.py --oidc-role-arn "$ROLE" --account "$ACCOUNT" --region "$REGION" --bucket "$BUCKET" --scope environment --identity "$ENVIRONMENT" -- \
+            python3 scripts/diagnostics/node_alerts.py --environment "$ENVIRONMENT" --chain-id "$CHAIN_ID" \
+            --kubectl "$RUNNER_TEMP/node-alerts/kubectl" --work "$RUNNER_TEMP/node-alerts/work"
+          printf '## Node alerts\n\nOn. A test message was sent to the configured channel.\n' >> "$GITHUB_STEP_SUMMARY"
+      - name: Disconnect and remove temporary secrets
+        if: always()
+        shell: bash
+        run: |
+          if sudo test -f "$RUNNER_TEMP/kit-reference.conf"; then sudo wg-quick down "$RUNNER_TEMP/kit-reference.conf" > /dev/null 2>&1 || true; fi
+          rm -rf "$RUNNER_TEMP/kit-reference.conf" "$RUNNER_TEMP/node-alerts/work"

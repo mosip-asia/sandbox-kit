@@ -291,9 +291,6 @@ def check(config, only_environment=None):
     references = [i for i, e in config['environments'].items() if e.get('profile') == 'rdi-reference']
     if len(references) > 1:
         problems.append('at most one rdi-reference environment')
-    public = [i for i, e in config['environments'].items() if isinstance(e, dict) and isinstance(e.get('public_access'), dict) and e['public_access'].get('applications')]
-    if len(public) > 1:
-        problems.append('at most one environment selects public access (%s do); one AWS account has one public environment' % ', '.join(sorted(public)))
     entries = config['environments'].items() if only_environment is None else [
         (only_environment, config['environments'][only_environment])]
     for env_id, env in entries:
@@ -482,21 +479,15 @@ def reference_identity(config=None):
             'hosts': {prefix: '%s.%s' % (prefix, domain) for prefix in REFERENCE_HOST_PREFIXES}}
 
 
-def public_environment_id(config=None):
-    """The one environment that selects public access, or None when none does."""
+def public_identity(env_id, config=None):
+    """Identity of one environment that selects public access, whatever its profile; refuses one that does not select it.
+
+    Several environments may select it: each run publishes only the environment it was started for. It has the keys the
+    public-entry modules read from reference_identity(): id, domain, account, region, profile, label and identity_tags."""
     config = config or load()
-    ids = [i for i, e in config['environments'].items() if isinstance(e.get('public_access'), dict) and e['public_access'].get('applications')]
-    return ids[0] if len(ids) == 1 else None
-
-
-def public_identity(config=None):
-    """Identity of the environment that publishes, whatever its profile; the reference identity when none selects public access.
-
-    It has the keys the public-entry modules read from reference_identity(): id, domain, account, region, profile,
-    label and identity_tags."""
-    config = config or load()
-    env_id = public_environment_id(config)
-    if env_id is None or config['environments'][env_id]['profile'] == 'rdi-reference':
+    if not selected_public_applications(env_id, config):
+        raise ValueError('%s does not select public access' % env_id)
+    if config['environments'][env_id]['profile'] == 'rdi-reference':
         return reference_identity(config)
     ident = selection_identity(env_id, config)
     return {key: ident[key] for key in ('id', 'domain', 'account', 'region', 'bucket', 'profile', 'label', 'identity_tags', 'kit_profile')}

@@ -28,7 +28,7 @@ locals {
     env.profile == "rdi-reference" ? ["iam-observ.${id}.${try(env.dns_suffix, local.config.dns.dns_suffix)}", "rancher.${id}.${try(env.dns_suffix, local.config.dns.dns_suffix)}"] : [])
   } }
   references = [for id, env in local.environments : id if env.profile == "rdi-reference"]
-  # The environment that selects public access, whatever its profile (the validator allows at most one).
+  # The environments that select public access, whatever their profile.
   publics = [for id, env in local.environments : id if length(env.public_applications) > 0]
 
   # Optional settings and their defaults. These mirror scripts/implementation/kit_environments.py
@@ -61,9 +61,9 @@ output "reference" {
   value       = length(local.references) == 1 ? merge(local.environments[local.references[0]], { id = local.references[0] }) : null
 }
 
-output "public" {
-  description = "The single environment that selects public access, or null when none or several are declared."
-  value       = length(local.publics) == 1 ? merge(local.environments[local.publics[0]], { id = local.publics[0] }) : null
+output "publics" {
+  description = "Every environment that selects public access, by id."
+  value       = { for id in local.publics : id => local.environments[id] }
 }
 
 output "aws" {

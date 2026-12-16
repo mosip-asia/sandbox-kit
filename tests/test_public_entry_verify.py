@@ -10,8 +10,12 @@ import unittest
 
 KIT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(KIT / 'scripts/operations'))
+sys.path.insert(0, str(KIT / 'scripts/implementation'))
+from kit_environments import environment
 from public_entry_verify import observe_prepared, verify_listener_dump, verify_prepared
 from public_access_routes import render_public_servers
+
+PUBLISHER = 'hackathon-small'      # selects public access in the synthetic configuration
 
 
 def fixture():
@@ -226,10 +230,10 @@ class ListenerBindings(unittest.TestCase):
         binding = {'key': '/review/key', 'known_hosts': '/review/known'}
         rows = [{'path': path, 'sha256': 'a' * 64, 'private': True} for path in binding.values()]
         review = {'public_entry_scope': {'support_id': instance, 'support_ip': address}, 'public_entry_ssh': binding, 'bound_files': rows}
-        expected = render_public_servers(capacity.PUB['domain'], address, ['register-id', 'iam'])
+        expected = render_public_servers(environment(PUBLISHER)['domain'], address, ['register-id', 'iam'])
         dump = ('http { server { listen 443 ssl; } ' + expected + '}').encode()
-        commands = SimpleNamespace(invoke=Mock(side_effect=[b'200', b'200', b'401', b'200', b'404', dump]))
-        with patch.object(capacity, 'read_bound'), patch('kit_environments.selected_public_applications', return_value=['register-id', 'iam']):
+        commands = SimpleNamespace(environment=PUBLISHER, invoke=Mock(side_effect=[b'200', b'200', b'401', b'200', b'404', dump]))
+        with patch.object(capacity, 'read_bound'):
             self.assertTrue(capacity.verify_isolated_listener(review, commands)['isolated_listener_verified'])
         for call in commands.invoke.call_args_list:
             self.assertIn('HostKeyAlias=' + instance, call.args[1])
@@ -240,10 +244,10 @@ class ListenerBindings(unittest.TestCase):
         binding = {'key': '/review/key', 'known_hosts': '/review/known'}
         review = {'public_entry_scope': {'support_id': 'i-' + '1' * 17, 'support_ip': '10.0.3.10'}, 'public_entry_ssh': binding,
                   'bound_files': [{'path': path, 'sha256': 'a' * 64, 'private': True} for path in binding.values()]}
-        expected = render_public_servers(capacity.PUB['domain'], '10.0.3.10', ['register-id', 'iam'])
+        expected = render_public_servers(environment(PUBLISHER)['domain'], '10.0.3.10', ['register-id', 'iam'])
         dump = ('http { server { listen 443 ssl; } ' + expected + '}').encode()
-        commands = SimpleNamespace(invoke=Mock(side_effect=[b'200', b'200', b'401', b'200', b'404', dump] * 2))
-        with patch.object(capacity, 'read_bound'), patch('kit_environments.selected_public_applications', return_value=['register-id', 'iam']):
+        commands = SimpleNamespace(environment=PUBLISHER, invoke=Mock(side_effect=[b'200', b'200', b'401', b'200', b'404', dump] * 2))
+        with patch.object(capacity, 'read_bound'):
             for _ in range(2):
                 capacity.verify_isolated_listener(review, commands)
         phases = [call.args[0] for call in commands.invoke.call_args_list]
@@ -254,19 +258,19 @@ class ListenerBindings(unittest.TestCase):
         binding = {'key': '/review/key', 'known_hosts': '/review/known'}
         review = {'public_entry_scope': {'support_id': 'i-' + '1' * 17, 'support_ip': '10.0.3.10'}, 'public_entry_ssh': binding,
                   'bound_files': [{'path': path, 'sha256': 'a' * 64, 'private': True} for path in binding.values()]}
-        wanted = render_public_servers(capacity.PUB['domain'], '10.0.3.10', ['register-id', 'iam'])
+        wanted = render_public_servers(environment(PUBLISHER)['domain'], '10.0.3.10', ['register-id', 'iam'])
         self.assertIn('proxy_http_version 1.1;', wanted)
         older = wanted.replace('            proxy_http_version 1.1;\n', '')
         layout = 'http {\n    server { listen 443 ssl; }\n\n%s\n}\n\nstream {\n}\n'
-        with patch.object(capacity, 'read_bound'), patch('kit_environments.selected_public_applications', return_value=['register-id', 'iam']):
-            commands = SimpleNamespace(invoke=Mock(side_effect=[(layout % older).encode(), b'']))
+        with patch.object(capacity, 'read_bound'):
+            commands = SimpleNamespace(environment=PUBLISHER, invoke=Mock(side_effect=[(layout % older).encode(), b'']))
             self.assertTrue(capacity.sync_isolated_listener(review, commands))
             self.assertEqual(commands.invoke.call_args.kwargs['input'].decode(), layout % wanted)
             self.assertIn('nginx -t', commands.invoke.call_args.args[1][-1])
-            commands = SimpleNamespace(invoke=Mock(return_value=(layout % wanted).encode()))
+            commands = SimpleNamespace(environment=PUBLISHER, invoke=Mock(return_value=(layout % wanted).encode()))
             self.assertFalse(capacity.sync_isolated_listener(review, commands))
             commands.invoke.assert_called_once()
-            commands = SimpleNamespace(invoke=Mock(return_value=b'http {\n}\n\nstream {\n}\n'))
+            commands = SimpleNamespace(environment=PUBLISHER, invoke=Mock(return_value=b'http {\n}\n\nstream {\n}\n'))
             with self.assertRaisesRegex(ValueError, 'hosts stage'):
                 capacity.sync_isolated_listener(review, commands)
 
@@ -275,10 +279,10 @@ class ListenerBindings(unittest.TestCase):
         binding = {'key': '/review/key', 'known_hosts': '/review/known'}
         review = {'public_entry_scope': {'support_id': 'i-' + '1' * 17, 'support_ip': '10.0.3.10'}, 'public_entry_ssh': binding,
                   'bound_files': [{'path': path, 'sha256': 'a' * 64, 'private': True} for path in binding.values()]}
-        wanted = render_public_servers(capacity.PUB['domain'], '10.0.3.10', ['register-id', 'iam'])
+        wanted = render_public_servers(environment(PUBLISHER)['domain'], '10.0.3.10', ['register-id', 'iam'])
         bare = 'http {\n    server_names_hash_bucket_size 128;\n    server { listen 443 ssl; }\n}\n\nstream {\n}\n'
-        with patch.object(capacity, 'read_bound'), patch('kit_environments.selected_public_applications', return_value=['register-id', 'iam']):
-            commands = SimpleNamespace(invoke=Mock(side_effect=[bare.encode(), b'']))
+        with patch.object(capacity, 'read_bound'):
+            commands = SimpleNamespace(environment=PUBLISHER, invoke=Mock(side_effect=[bare.encode(), b'']))
             self.assertTrue(capacity.sync_isolated_listener(review, commands))
             written = commands.invoke.call_args.kwargs['input'].decode()
             self.assertIn('server_names_hash_bucket_size 512;', written)
@@ -289,7 +293,7 @@ class ListenerBindings(unittest.TestCase):
             self.assertIn('nginx.conf.kit-previous nginx.conf', script.split('curl -sk', 1)[1])
             self.assertIn('systemctl reload nginx ||', script)   # a failed reload restores the previous file too
             self.assertIn('for try in 1 2 3 4 5', script)         # a slow reload is retried before anything is restored
-            commands = SimpleNamespace(invoke=Mock(return_value=b'http {\n}\n\nstream {\n}\n'))
+            commands = SimpleNamespace(environment=PUBLISHER, invoke=Mock(return_value=b'http {\n}\n\nstream {\n}\n'))
             with self.assertRaisesRegex(ValueError, 'pinned layout'):
                 capacity.sync_isolated_listener(review, commands)
 
@@ -300,8 +304,8 @@ class ListenerBindings(unittest.TestCase):
         review = {'public_entry_scope': {'support_id': 'i-' + '1' * 17, 'support_ip': '10.0.3.10'}, 'public_entry_ssh': binding,
                   'bound_files': [{'path': path, 'sha256': 'a' * 64, 'private': True} for path in binding.values()]}
         bare = 'http {\n    server_names_hash_bucket_size 128;\n}\n\nstream {\n}\n'
-        with patch.object(capacity, 'read_bound'), patch('kit_environments.selected_public_applications', return_value=['register-id', 'iam']):
-            commands = SimpleNamespace(invoke=Mock(side_effect=[bare.encode(), b'']))
+        with patch.object(capacity, 'read_bound'):
+            commands = SimpleNamespace(environment=PUBLISHER, invoke=Mock(side_effect=[bare.encode(), b'']))
             capacity.sync_isolated_listener(review, commands)
         script = commands.invoke.call_args.args[1][-1]
         for reload_rc, http_code, restored in (('0', '200', False), ('1', '200', True), ('0', '000', True)):
@@ -329,23 +333,23 @@ class ListenerBindings(unittest.TestCase):
         review = {'public_entry_scope': {'support_id': 'i-' + '1' * 17, 'support_ip': '10.0.3.10'}, 'public_entry_ssh': binding,
                   'bound_files': [{'path': path, 'sha256': 'a' * 64, 'private': True} for path in binding.values()]}
         with patch.object(capacity, 'read_bound'):
-            good = SimpleNamespace(invoke=Mock(return_value=b'10.0.3.10 STREAM x\n10.0.3.10 DGRAM\n'))
+            good = SimpleNamespace(environment=PUBLISHER, invoke=Mock(return_value=b'10.0.3.10 STREAM x\n10.0.3.10 DGRAM\n'))
             self.assertTrue(capacity.verify_private_name_resolution(review, good)['vpc_dns_resolves_privately'])
-            wrong = SimpleNamespace(invoke=Mock(return_value=b'3.4.5.6 STREAM x\n'))
+            wrong = SimpleNamespace(environment=PUBLISHER, invoke=Mock(return_value=b'3.4.5.6 STREAM x\n'))
             with self.assertRaisesRegex(ValueError, 'inside the VPC'):
                 capacity.verify_private_name_resolution(review, wrong, attempts=2, sleep=lambda _: None)
 
     def test_the_publish_preflight_installs_the_listener_before_it_checks_the_prepared_entry(self):
         import reference_capacity as capacity
         order = []
-        review = {'public_entry_action': 'publish'}
+        review = {'public_entry_action': 'publish', 'public_entry_scope': {'environment': PUBLISHER}}
         plan = Mock(verify_binary=Mock(return_value={}))
         with patch.object(capacity, 'PublicEntryPlan', return_value=plan), \
                 patch.object(capacity, 'sync_isolated_listener', side_effect=lambda *a: order.append('listener') or True), \
                 patch.object(capacity, 'verify_live_publication_target', side_effect=lambda *a: order.append('entry') or {}), \
                 patch.object(capacity, 'verify_publication_register_image', side_effect=lambda *a: order.append('image') or {}), \
                 patch.object(capacity, 'verify_isolated_listener', side_effect=lambda *a: order.append('check') or {}):
-            capacity.capacity_stage('verify', review, SimpleNamespace(environment=capacity.PUB['id']))
+            capacity.capacity_stage('verify', review, SimpleNamespace(environment=PUBLISHER))
         self.assertEqual(order, ['listener', 'entry', 'image', 'check'])
 
     def test_missing_extra_unbound_and_tampered_ssh_material_is_refused(self):
@@ -362,8 +366,8 @@ class ListenerBindings(unittest.TestCase):
             for binding in (None, {'key': str(key)}, {'key': str(key), 'known_hosts': str(known), 'extra': 'x'},
                             {'key': str(key), 'known_hosts': str(root / 'unbound')}):
                 with self.subTest(binding=binding), self.assertRaises(ValueError):
-                    capacity.verify_isolated_listener(dict(base, public_entry_ssh=binding), SimpleNamespace(invoke=Mock()))
+                    capacity.verify_isolated_listener(dict(base, public_entry_ssh=binding), SimpleNamespace(environment=PUBLISHER, invoke=Mock()))
             key.write_bytes(b'tampered')
             with self.assertRaisesRegex(ValueError, 'changed after review'):
                 capacity.verify_isolated_listener(dict(base, public_entry_ssh={'key': str(key), 'known_hosts': str(known)}),
-                                                  SimpleNamespace(invoke=Mock()))
+                                                  SimpleNamespace(environment=PUBLISHER, invoke=Mock()))

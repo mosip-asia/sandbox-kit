@@ -11,6 +11,7 @@ KIT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(KIT / 'scripts/operations'))
 import public_entry_plan as guard
 
+PUBLISHER = 'hackathon-small'      # selects public access in the synthetic configuration
 OTHER = 'sg-0aaaaaaaaaaaaaaaa'
 
 
@@ -225,7 +226,7 @@ class DestroyExecutor(Fixture):
         self.review = {'public_entry_action': 'destroy', 'approved': True, 'authorization_id': 'user-x', 'public_entry_scope': dict(self.scope),
                        'tfvars_path': '/x', 'tfvars_sha256': 'x'}
         self.plan = SimpleNamespace(review=self.review, verify_binary=lambda name: self.decoded)
-        self.commands = SimpleNamespace(environment=capacity.PUB['id'])
+        self.commands = SimpleNamespace(environment=PUBLISHER)
         self.decoded = {'resource_changes': [{'address': 'module.public_entry.aws_lb.entry[0]', 'mode': 'managed'}]}
         self.calls = []
 
@@ -249,9 +250,9 @@ class DestroyExecutor(Fixture):
         self.assertEqual(self.calls[-1][1], {'expected_names': set()})
 
     def test_an_attached_target_group_is_detached_before_the_apply(self):
-        row = support_row(self.capacity.PUB['id'], [OTHER, self.target], [OTHER])
+        row = support_row(PUBLISHER, [OTHER, self.target], [OTHER])
         row['change']['before']['primary_network_interface_id'] = 'eni-0123456789abcdef0'
-        self.review['public_entry_scope']['environment'] = self.capacity.PUB['id']
+        self.review['public_entry_scope']['environment'] = PUBLISHER
         self.decoded['resource_changes'].append(row)
         self.commands.invoke = lambda phase, argv: self.calls.append((phase, argv))
         self.run_destroy()
@@ -283,12 +284,12 @@ class DestroyExecutor(Fixture):
 
     def test_the_dispatcher_runs_it_only_as_a_cleanup_action(self):
         capacity = self.capacity
-        commands = SimpleNamespace(environment=capacity.PUB['id'])
+        commands = SimpleNamespace(environment=PUBLISHER)
         with patch.object(capacity, 'destroy_entry', return_value='done') as run:
             with self.assertRaisesRegex(ValueError, 'cleanup action'):
-                capacity.capacity_stage('deploy', {'public_entry_action': 'destroy'}, commands)
+                capacity.capacity_stage('deploy', {'public_entry_action': 'destroy', 'public_entry_scope': {'environment': PUBLISHER}}, commands)
             run.assert_not_called()
-            self.assertEqual(capacity.capacity_stage('cleanup', {'public_entry_action': 'destroy'}, commands), 'done')
+            self.assertEqual(capacity.capacity_stage('cleanup', {'public_entry_action': 'destroy', 'public_entry_scope': {'environment': PUBLISHER}}, commands), 'done')
 
 
 if __name__ == '__main__':

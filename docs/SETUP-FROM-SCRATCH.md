@@ -1,6 +1,6 @@
 # Set up Sandbox Kit from scratch
 
-Goal: fork this repository, fill in **one config file**, do a one-time AWS setup, then deploy, use and destroy a MOSIP sandbox from the **GitHub Actions** tab.
+Goal: make your own copy of this repository, fill in **one config file**, do a one-time AWS setup, then deploy, use and destroy a MOSIP sandbox from the **GitHub Actions** tab.
 
 eSignet is optional and off by default.
 
@@ -8,7 +8,7 @@ eSignet is optional and off by default.
 
 ```mermaid
 flowchart TD
-    A["Fork the repository"] --> B["Gather account, domain,<br/>quota and permissions (1)"]
+    A["Use this template:<br/>create a private repository"] --> B["Gather account, domain,<br/>quota and permissions (1)"]
     B --> C["Edit sandbox-kit.config.json<br/>and push to main (2)"]
     C --> D["One-time setup on your computer:<br/>bootstrap, shared network,<br/>protected store (3)"]
     D --> E["Runner VPN secret (4)<br/>and certificates (5)"]
@@ -29,7 +29,7 @@ flowchart TD
 | 1 | An **AWS account** | Administrator access for the one-time setup (step 3). Workflows then use short-lived access through GitHub OIDC; no long-lived AWS keys are stored in GitHub. |
 | 2 | **EC2 vCPU quota** | Running On-Demand Standard instances (quota code `L-1216C47A`). Every environment declared in the config is counted. The `rdi-reference` full size needs 82, the shared gateway 2, `hackathon-small` 10. |
 | 3 | A **publicly delegated domain in Route 53** in the same account | Hosted zone ID and suffix. Check from outside AWS that `dig +short NS <suffix>` returns the zone's name servers before going on: certificates and browser access both depend on it. |
-| 4 | A **GitHub repository** (your fork) with Actions enabled | See [Public or private](#public-or-private-repository). |
+| 4 | Your own **GitHub repository** with Actions enabled | On this repository's page, choose **Use this template > Create a new repository** and select **Private**. See [Public or private](#public-or-private-repository). |
 | 5 | **Write, Maintain or Admin** permission on it | Checked in every job. No user list is needed. |
 | 6 | A computer with Git, Python 3, AWS CLI, GitHub CLI (`gh`), **Terraform 1.16.0** and OpenSSL 3 | Only for steps 3 and 4, and later to retrieve sign-ins. |
 
@@ -185,20 +185,20 @@ Review the saved plan, then apply it:
 terraform -chdir=terraform/bootstrap apply -state="$P/bootstrap.tfstate" "$P/bootstrap.tfplan"
 ```
 
-`OWNER/REPO` in a GitHub URL is a placeholder, not a literal repository name. For example, a fork might be `my-org/sandbox-kit`. If `gh api` returns 404, check the name, `gh auth status` and the authenticated account's access. In a fresh account the expected plan creates resources; investigate unexpected changes. The roles trust only your repository and its configured branch. Preserve `$P/bootstrap.tfstate` and its backups; the second pass uses the same state.
+`OWNER/REPO` in a GitHub URL is a placeholder, not a literal repository name. For example, your copy might be `my-org/sandbox-kit`. If `gh api` returns 404, check the name, `gh auth status` and the authenticated account's access. In a fresh account the expected plan creates resources; investigate unexpected changes. The roles trust only your repository and its configured branch. Preserve `$P/bootstrap.tfstate` and its backups; the second pass uses the same state.
 
-> **Only ONE environment per repository and AWS account can be public.**
-> In the shipped `sandbox-kit.config.json`, `hackathon-small` has `"public_access": {"applications": ["register-id", "iam"]}` (public ON) and `sandboxkit` (RDI) has no `public_access` (public OFF). If you select it for both, the config check fails with "at most one environment selects public access".
+> **Which environments can be public.** Each environment that sets `"public_access": {"applications": ["register-id", "iam"]}` in `sandbox-kit.config.json` can publish its own entry. Both profiles may set it, so switching between them needs no commit. A run publishes only the environment it was started for. Still run one deployment at a time. The shipped file selects `hackathon-small` only.
 >
-> **The public-entry permissions belong to the environment that selects public access, and they are applied by the one-time bootstrap, not by the workflows.** Changing `public_access` in the config alone is therefore not enough. The deploy's preflight reads the entry's load balancer and target group with the environment's own role (only the public-entry policy grants those reads) and stops with `public_entry_permissions` failed (`PublicEntryPermissionsMissing`) when the role cannot. To move public access to another environment:
-> 1. If the current entry is published, `destroy` that deployment first (or confirm its entry is gone).
-> 2. In `sandbox-kit.config.json`, remove `public_access` from the old environment and to `{"applications": ["register-id", "iam"]}` on the new one; commit and push.
-> 3. Generate the bootstrap inputs again (with the live VPC and private subnet IDs from the account, as in step 3.4, not from an old setup folder) and plan against the **same bootstrap state**. The expected plan changes only IAM: the managed policy `sandboxkit-reference-public-entry` and its attachment, and the inline policy `sandboxkit-reference-public-entry-dns`, move to the new environment's role (2 to add, 1 to change, 2 to destroy). Investigate anything else.
-> 4. Apply that plan, then run `deploy`. The preflight also runs before `pause`, `resume` and `destroy`, so a role without these permissions cannot remove an entry either: apply the setup first.
+> **The one-time bootstrap grants the permissions, not the workflows.** Each selecting environment gets its own policy, limited to its own load balancer and names. Without it, the preflight of `deploy`, `pause`, `resume` and `destroy` stops with `public_entry_permissions` failed (`PublicEntryPermissionsMissing`). To add public access to an environment after the bootstrap:
+> 1. Set `public_access` on it in the config. Do not push yet.
+> 2. Generate the bootstrap inputs again (with the live VPC and private subnet IDs from the account, as in step 3.4, not from an old setup folder) and plan against the **same bootstrap state**. Expect 3 IAM resources to add for the new environment: the policy `sandboxkit-public-entry-<environment>`, its attachment, and the inline policy `sandboxkit-public-entry-dns`. Investigate anything else.
+> 3. Apply that plan while no workflow is running, then commit and push the config and run `deploy`.
 >
-> Never remove the selection from an environment whose entry is still published: `status`, `pause` and `destroy` could then no longer clean the entry up. If you only run one profile (the intended use), put the selection on that one environment. Omit a second selection; do not select both.
+> **Setup applied before 16 December 2026:** the same plan also replaces the old shared policy `sandboxkit-reference-public-entry`, its attachment and its DNS policy with the new ones (3 more to add, 3 to destroy). A published site stays up and its operations keep working before and after; do not run any while the apply is running.
+>
+> Never remove the selection from an environment whose entry is still published: `status`, `pause` and `destroy` could then no longer clean the entry up.
 
-**Public access:** if an environment sets `public_access` (see [Using your sandbox](USING-YOUR-SANDBOX.md#public-access-selection)), it must be an `rdi-reference` or `hackathon` environment with `dns_records: true`, and only one environment may select it, because the Kit allows one public entry per repository and AWS account. The input generator then adds the public-entry permissions to the bootstrap. If you add `public_access` after the bootstrap, generate the inputs again and re-apply it with the same state. These permissions include `route53:*` on all resources of the account, so use an account where that is acceptable.
+**Public access:** if an environment sets `public_access` (see [Using your sandbox](USING-YOUR-SANDBOX.md#public-access-selection)), it must be an `rdi-reference` or `hackathon` environment with `dns_records: true`. The input generator then adds the public-entry permissions to the bootstrap. These permissions include `route53:*` on all resources of the account, so use an account where that is acceptable.
 
 ### 3.2 Shared network and VPN gateway
 
@@ -386,6 +386,7 @@ The file is removed only after GitHub accepts the secret; if setting the secret 
 | `KIT_TLS_MAIN_CERT`, `KIT_TLS_MAIN_KEY` | Optional supplied wildcard certificate and key (step 5). |
 | `ESIGNET_CAPTCHA_SITE_KEY`, `ESIGNET_CAPTCHA_SECRET_KEY` | For eSignet CAPTCHA or `optional_groups.esignet`. Retained `deploy` currently supports configurations with eSignet off. |
 | `MOSIP_CAPTCHA_SITE_KEY`, `MOSIP_CAPTCHA_SECRET_KEY` | Only with `mosip_captcha` on. |
+| `KIT_NODE_ALERT_WEBHOOK_URL` | Optional [node alerts](OBV-PLANE.md#node-alerts-to-slack-or-discord-optional) on `rdi-reference`. |
 
 ## 5. Certificates
 
@@ -508,7 +509,7 @@ Destroy's VPN peer cleanup is best effort; check it separately as shown above. `
 
 Public run logs can show account, resource and host identifiers. Review workflow output before public use. Enable secret scanning, push protection, branch protection and approval for outside contributors' workflow runs.
 
-## Unmasked diagnostic logging (private forks only)
+## Unmasked diagnostic logging (private repositories only)
 
 `allow_sensitive_debug_logs` is `false` by default. `true` turns off the kit's masking of diagnostic output, so run logs can contain **passwords, tokens, keys and kubeconfig contents** in clear text. Use it only to debug a failure you cannot otherwise explain.
 

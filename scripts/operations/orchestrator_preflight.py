@@ -318,8 +318,8 @@ def report(environment, config_path=None, actions=None, secrets=None, aws=aws_re
             raise CheckFailure()
 
     def public_entry_permissions():
-        # The roles get the public-entry permissions from the one-time setup, for the single environment that selects public access.
-        # After the selection moves to another environment the setup must be applied again; without this check the deployment runs to
+        # The roles get the public-entry permissions from the one-time setup, for each environment that selects public access.
+        # After another environment selects it the setup must be applied again; without this check the deployment runs to
         # the register step before the missing read is noticed. The load balancer reads are granted only by the public-entry policy, so a
         # denied read means the setup was not applied for this environment. An entry that does not exist yet is the expected answer.
         # The DNS policy moves with it in the same setup apply; a read call cannot tell it apart, because the base role already lists

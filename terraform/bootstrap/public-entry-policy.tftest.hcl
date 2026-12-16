@@ -28,7 +28,7 @@ run "entry_permissions_target_the_named_reference_owner" {
   }
   assert {
     condition = alltrue([
-      for statement in jsondecode(aws_iam_policy.reference_public_entry[0].policy).Statement :
+      for statement in jsondecode(aws_iam_policy.reference_public_entry["hackathon-small"].policy).Statement :
       contains(["ReadRegionalEntryInventory", "CreateElasticLoadBalancingServiceLinkedRole", "AuthorizeTaggedEntryRules", "TagEntryRulesOnCreation", "AttachGroupsToOwnedSupport", "ModifyInterfaceInApprovedVpc"], statement.Sid) || alltrue([
         for arn in flatten([statement.Resource]) :
         startswith(arn, "arn:aws:elasticloadbalancing:ap-south-1:999900001111:") &&
@@ -39,7 +39,7 @@ run "entry_permissions_target_the_named_reference_owner" {
   }
   assert {
     condition = one([
-      for statement in jsondecode(aws_iam_policy.reference_public_entry[0].policy).Statement : statement
+      for statement in jsondecode(aws_iam_policy.reference_public_entry["hackathon-small"].policy).Statement : statement
       if statement.Sid == "CreateElasticLoadBalancingServiceLinkedRole"
       ]) == {
       Sid      = "CreateElasticLoadBalancingServiceLinkedRole"
@@ -54,17 +54,17 @@ run "entry_permissions_target_the_named_reference_owner" {
   }
   assert {
     condition = one([
-      for statement in jsondecode(aws_iam_policy.reference_public_entry[0].policy).Statement : statement
+      for statement in jsondecode(aws_iam_policy.reference_public_entry["hackathon-small"].policy).Statement : statement
       if statement.Sid == "ReadRegionalEntryInventory"
       ]).Condition == { StringEquals = { "aws:RequestedRegion" = "ap-south-1" } } && contains(one([
-        for statement in jsondecode(aws_iam_policy.reference_public_entry[0].policy).Statement : statement
+        for statement in jsondecode(aws_iam_policy.reference_public_entry["hackathon-small"].policy).Statement : statement
         if statement.Sid == "ReadRegionalEntryInventory"
     ]).Action, "ec2:GetSecurityGroupsForVpc")
     error_message = "The entry reads, including the VPC security group lookup a network load balancer needs, stay region-pinned."
   }
   assert {
     condition = one([
-      for statement in jsondecode(aws_iam_policy.reference_public_entry[0].policy).Statement : statement
+      for statement in jsondecode(aws_iam_policy.reference_public_entry["hackathon-small"].policy).Statement : statement
       if statement.Sid == "AuthorizeTaggedEntryRules"
       ]) == {
       Sid      = "AuthorizeTaggedEntryRules"
@@ -79,7 +79,7 @@ run "entry_permissions_target_the_named_reference_owner" {
   }
   assert {
     condition = one([
-      for statement in jsondecode(aws_iam_policy.reference_public_entry[0].policy).Statement : statement
+      for statement in jsondecode(aws_iam_policy.reference_public_entry["hackathon-small"].policy).Statement : statement
       if statement.Sid == "TagEntryRulesOnCreation"
       ]) == {
       Sid      = "TagEntryRulesOnCreation"
@@ -95,7 +95,7 @@ run "entry_permissions_target_the_named_reference_owner" {
   }
   assert {
     condition = one([
-      for statement in jsondecode(aws_iam_policy.reference_public_entry[0].policy).Statement :
+      for statement in jsondecode(aws_iam_policy.reference_public_entry["hackathon-small"].policy).Statement :
       statement.Condition if statement.Sid == "CreateNamedNetworkEntry"
       ]) == {
       StringEquals         = { "aws:RequestTag/KitEnvironment" = "hackathon-small" }
@@ -104,12 +104,12 @@ run "entry_permissions_target_the_named_reference_owner" {
     error_message = "Require the owner tag and allow the provider to omit the default internet-facing scheme."
   }
   assert {
-    condition     = !strcontains(aws_iam_policy.reference_public_entry[0].policy, "route53:")
+    condition     = !strcontains(aws_iam_policy.reference_public_entry["hackathon-small"].policy, "route53:")
     error_message = "The DNS override smoke test must not grant Route 53 access."
   }
   assert {
     condition = (
-      aws_iam_role_policy_attachment.reference_public_entry[0].role ==
+      aws_iam_role_policy_attachment.reference_public_entry["hackathon-small"].role ==
       aws_iam_role.actions["env-hackathon-small"].name
     )
     error_message = "The managed ELB policy must attach only to the configured RDI role."
@@ -140,11 +140,11 @@ run "production_target_registration_and_host_attachment_are_scoped" {
   assert {
     condition = alltrue([
       for action in ["elasticloadbalancing:RegisterTargets", "elasticloadbalancing:DeregisterTargets"] : contains(one([
-        for statement in jsondecode(aws_iam_policy.reference_public_entry[0].policy).Statement : statement
+        for statement in jsondecode(aws_iam_policy.reference_public_entry["hackathon-small"].policy).Statement : statement
         if statement.Sid == "ManageNamedTargetGroup"
       ]).Action, action)
       ]) && one([
-      for statement in jsondecode(aws_iam_policy.reference_public_entry[0].policy).Statement : statement
+      for statement in jsondecode(aws_iam_policy.reference_public_entry["hackathon-small"].policy).Statement : statement
       if statement.Sid == "ManageNamedTargetGroup"
     ]).Resource == "arn:aws:elasticloadbalancing:ap-south-1:999900001111:targetgroup/sbk-public-${substr(sha256("hackathon-small"), 0, 12)}/*"
     error_message = "Target registration must remain scoped to the named RDI target group."
@@ -161,10 +161,10 @@ run "production_target_registration_and_host_attachment_are_scoped" {
   }
   assert {
     condition = one([
-      for statement in jsondecode(aws_iam_policy.reference_public_entry[0].policy).Statement : statement
+      for statement in jsondecode(aws_iam_policy.reference_public_entry["hackathon-small"].policy).Statement : statement
       if statement.Sid == "AttachGroupsToOwnedSupport"
       ]).Condition.StringEquals["ec2:ResourceTag/KitEnvironment"] == "hackathon-small" && one([
-      for statement in jsondecode(aws_iam_policy.reference_public_entry[0].policy).Statement : statement
+      for statement in jsondecode(aws_iam_policy.reference_public_entry["hackathon-small"].policy).Statement : statement
       if statement.Sid == "ModifyInterfaceInApprovedVpc"
     ]).Condition.ArnEquals["ec2:Vpc"] == "arn:aws:ec2:ap-south-1:999900001111:vpc/vpc-0123456789abcdef0"
     error_message = "Interface changes must stay limited to owned groups and instances and the approved VPC."
@@ -179,11 +179,51 @@ run "dns_permissions_are_scoped_to_two_names_and_create_delete" {
   }
   assert {
     condition = (
-      jsondecode(aws_iam_role_policy.reference_public_entry_dns[0].policy).Statement[0].Condition["ForAllValues:StringEquals"]["route53:ChangeResourceRecordSetsNormalizedRecordNames"] ==
+      jsondecode(aws_iam_role_policy.reference_public_entry_dns["hackathon-small"].policy).Statement[0].Condition["ForAllValues:StringEquals"]["route53:ChangeResourceRecordSetsNormalizedRecordNames"] ==
       ["register.hackathon-small.sandbox.fixture.invalid", "iam.hackathon-small.sandbox.fixture.invalid"] &&
-      jsondecode(aws_iam_role_policy.reference_public_entry_dns[0].policy).Statement[0].Condition["ForAllValues:StringEquals"]["route53:ChangeResourceRecordSetsActions"] ==
+      jsondecode(aws_iam_role_policy.reference_public_entry_dns["hackathon-small"].policy).Statement[0].Condition["ForAllValues:StringEquals"]["route53:ChangeResourceRecordSetsActions"] ==
       ["CREATE", "DELETE"]
     )
     error_message = "Public DNS writes must select only the two approved names and never upsert."
+  }
+}
+
+run "each_public_environment_gets_permissions_for_its_own_entry_only" {
+  command = plan
+  override_module {
+    target = module.kit
+    outputs = {
+      aws                    = { account_id = "999900001111", region = "ap-south-1", state_bucket = "mosip-sandbox-kit-tfstate-999900001111-ap-south-1", profile = "fixture-profile", store_reader_roles = [] }
+      compute                = { ami_id = "ami-00000000000000001" }
+      dns                    = { hosted_zone_id = "ZEXAMPLE12345" }
+      github_repository      = "mosip-asia/sandbox-kit"
+      shared_base_id         = "sandboxkit"
+      environment_role_names = {}
+      reference              = null
+      environments = {
+        sandboxkit      = { profile = "rdi-reference", domain = "sandboxkit.sandbox.fixture.invalid", dns_records = true, dns_names = [] }
+        hackathon-small = { profile = "hackathon", domain = "hackathon-small.sandbox.fixture.invalid", dns_records = true, dns_names = [] }
+      }
+      publics = {
+        sandboxkit      = { profile = "rdi-reference", domain = "sandboxkit.sandbox.fixture.invalid", dns_records = true }
+        hackathon-small = { profile = "hackathon", domain = "hackathon-small.sandbox.fixture.invalid", dns_records = true }
+      }
+    }
+  }
+  variables {
+    enable_reference_public_entry_permissions = true
+    enable_reference_public_entry_dns         = true
+  }
+  assert {
+    condition = alltrue([for pair in [["sandboxkit", "hackathon-small"], ["hackathon-small", "sandboxkit"]] : (
+      aws_iam_policy.reference_public_entry[pair[0]].name == "sandboxkit-public-entry-${pair[0]}" &&
+      aws_iam_role_policy_attachment.reference_public_entry[pair[0]].role == "sandboxkit-actions-env-${pair[0]}" &&
+      strcontains(aws_iam_policy.reference_public_entry[pair[0]].policy, "sbk-public-${substr(sha256(pair[0]), 0, 12)}/") &&
+      !strcontains(aws_iam_policy.reference_public_entry[pair[0]].policy, substr(sha256(pair[1]), 0, 12)) &&
+      !strcontains(aws_iam_policy.reference_public_entry[pair[0]].policy, "\"${pair[1]}\"") &&
+      strcontains(aws_iam_role_policy.reference_public_entry_dns[pair[0]].policy, "register.${pair[0]}.") &&
+      !strcontains(aws_iam_role_policy.reference_public_entry_dns[pair[0]].policy, "register.${pair[1]}.")
+    )])
+    error_message = "Each environment's role must hold permissions for its own entry and names only."
   }
 }

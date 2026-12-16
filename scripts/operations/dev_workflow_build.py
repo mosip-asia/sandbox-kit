@@ -108,7 +108,7 @@ def check_references(name, block, allowed):
 # What the orchestrator's jobs say only for `deploy` (keep the environment). No generated workflow offers it, so it is removed before any job is copied.
 DEPLOY_JOB = 'keep_deployment'
 # The public entry is published only after a kept `deploy`, so no generated workflow carries its job or the lines that enable it.
-DEPLOY_ONLY_JOBS = (DEPLOY_JOB, 'refuse_deploy_rerun', 'register_app', 'public_entry_publish', 'public_entry_public_probe', 'public_entry_private_probe', 'public_entry_probe_cleanup')
+DEPLOY_ONLY_JOBS = (DEPLOY_JOB, 'refuse_deploy_rerun', 'register_app', 'public_entry_publish', 'public_entry_public_probe', 'public_entry_private_probe', 'public_entry_probe_cleanup', 'node_alerts')
 DEPLOY_CLAUSES = ((" && (inputs.operation != 'deploy' || github.run_attempt == '1')", ''), (" || inputs.operation == 'deploy'\n", '\n'), (" && inputs.operation != 'deploy'", ''),
                   ("(needs.resume_apply.result == 'success' || inputs.operation == 'deploy')", "needs.resume_apply.result == 'success'"),
                   (" && needs.keep_deployment.result != 'success'", ''),

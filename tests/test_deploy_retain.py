@@ -136,6 +136,7 @@ class Deploy(unittest.TestCase):
             'sandbox-kit-unattended-chain.yml': ("github.event.inputs.operation == 'deploy' && github.run_attempt != '1'", ('authorize', 'start', 'credentials')),
             'sandbox-kit-app-update.yml': ("inputs.refuse_rerun && github.run_attempt != '1'", None),
             'sandbox-kit-reference-stages.yml': ("inputs.refuse_rerun && github.run_attempt != '1'", None),
+            'sandbox-kit-node-alerts.yml': ("inputs.refuse_rerun && github.run_attempt != '1'", None),
             'sandbox-kit-chain-private-probe.yml': ("inputs.refuse_rerun && github.run_attempt != '1'", None),
             'sandbox-kit-orchestrator.yml': ("inputs.operation == 'deploy' && github.run_attempt != '1'", ('authorize_start',)),
         }
@@ -158,8 +159,8 @@ class Deploy(unittest.TestCase):
         """The keep clause of the post-keep jobs is widened so a re-run evaluates them again and their called workflow refuses (probe 48452231064: only `application` re-ran,
         its first step failed it, the run ended red). Everything else in their conditions (operation, profile, public access) is unchanged."""
         on = {name for name, job in self.jobs.items() if (job.get('with') or {}).get('refuse_rerun') is True}
-        self.assertEqual(on, {'register_app', 'public_entry_publish', 'public_entry_private_probe', 'public_entry_probe_cleanup'})
-        for name in ('register_app', 'public_entry_publish'):
+        self.assertEqual(on, {'register_app', 'public_entry_publish', 'public_entry_private_probe', 'public_entry_probe_cleanup', 'node_alerts'})
+        for name in ('register_app', 'public_entry_publish', 'node_alerts'):
             condition = self.jobs[name]['if']
             self.assertIn("(needs.keep_deployment.result == 'success' || github.run_attempt != '1')", condition, name)
             self.assertIn("inputs.operation == 'deploy'", condition, name)
