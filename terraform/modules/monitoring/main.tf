@@ -1,4 +1,3 @@
-# Adapted from Allen's monitoring module at 44d1186362f1b1a2c2c2ca0774307d3ff6db438a.
 # The platform root must order this after the CRD release and Infra-derived Istio bootstrap.
 terraform {
   required_version = "= 1.16.0"

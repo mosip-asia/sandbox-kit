@@ -1,4 +1,3 @@
-# Adapted from Allen's monitoring module at 44d1186362f1b1a2c2c2ca0774307d3ff6db438a.
 # Split before the monitoring release to preserve Infra's CRDs -> Istio -> monitoring order.
 terraform {
   required_version = "= 1.16.0"

@@ -5,7 +5,6 @@ terraform {
   }
 }
 
-# Kit adapter extracted from Allen 44d1186 terraform/aws/main.tf's EC2 family.
 # Shared networking/access remain outside this module. Infra's audited NFS/PG
 # data disks have independent ownership and are never root or NFS-shared PG data.
 variable "environment_id" {
