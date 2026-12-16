@@ -1,8 +1,8 @@
 """Contract tests for the push gate: revision selection, isolation, and skip rules."""
+import hashlib
 import importlib.util
 import io
 import os
-import secrets
 import shutil
 from pathlib import Path
 import subprocess
@@ -241,7 +241,9 @@ class GitHistoryIsolation(unittest.TestCase):
         if not binary:
             self.skipTest('pinned Gitleaks is required for history isolation integration test')
         self.git('checkout', '-qb', 'unrelated')
-        (self.root / 'credentials.txt').write_text('api_key = "' + secrets.token_urlsafe(36) + '"\n')
+        # A fixed value: Gitleaks skips about 1 in 65 random ones, which made this test fail by chance.
+        (self.root / 'credentials.txt').write_text(
+            'api_key = "' + hashlib.sha256(b'synthetic finding fixture').hexdigest() + '"\n')
         self.git('add', '.')
         self.git('commit', '-qm', 'synthetic finding fixture')
         finding = self.git('rev-parse', 'HEAD')
