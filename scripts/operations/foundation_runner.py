@@ -153,7 +153,7 @@ def verify_private_source(config, instances):
     tags = {tag['Key']: tag['Value'] for tag in access.get('Tags', [])}
     if (access.get('State', {}).get('Name') != 'running'
             or access.get('VpcId') != config['foundation']['vpc_id']
-            or tags.get('KitSharedBase') != registered()['shared']['id'] or tags.get('KitRole') != 'wireguard'):
+            or tags.get('KitSharedBase') != shared_identifiers(load_config())['id'] or tags.get('KitRole') != 'wireguard'):
         raise ValueError('Shared access host identity, VPC or state differs from the reviewed foundation')
     source = ipaddress.ip_address(access['PrivateIpAddress'])
     allowed = ipaddress.ip_network(config['foundation']['vpn_cidr'], strict=True)

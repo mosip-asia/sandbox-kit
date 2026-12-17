@@ -57,7 +57,7 @@ Run `sandbox-kit-orchestrator.yml` from GitHub Actions with a profile and an ope
 | `status` | Report the deployment and available next actions. |
 | `verify` | Recheck the workloads of a running deployment. |
 | `pause` | Stop the deployment EC2 hosts while retaining disks, data and credentials. |
-| `resume` | Start the hosts and recheck the workloads. |
+| `resume` | Start the hosts and recheck the workloads. If you use Register ID face login, then run [`face-login`](docs/UPDATING-RUNNING-SANDBOX.md#after-a-fresh-deploy-set-up-face-login) again: the restart removes its plug-in. |
 | `destroy` | Review and remove the deployment, check the inventory and release ownership. |
 
 **While paused:** The shared WireGuard gateway stays running, so a valid VPN peer can connect, but sandbox sites and applications are unavailable until `resume`. On-Demand compute charges for the stopped deployment instances stop; retained disks, the shared gateway, NAT gateway and other retained AWS resources continue to incur charges.

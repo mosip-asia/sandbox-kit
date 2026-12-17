@@ -115,7 +115,7 @@ The examples below show one configuration. Obtain the values for your own accoun
 
 `access.personal_vpn_expiry_hours` sets how long a personal VPN registration lasts. **The maximum is 2160 hours (90 days)**; the minimum is 1. A larger value is refused by the config check, and a longer limit needs a code change.
 
-To change it, edit the value in `sandbox-kit.config.json`, then commit and push to the configured branch. The workflow has no duration field of its own. The gateway enforces the limit too, with the program it runs (`scripts/operations/vpn_gateway_peers.py`), which lives in the shared base's `SandboxKit-VpnPeers` document. Deploy, and the personal VPN workflow when you `add` or `replace` a peer, bring that one document up to this commit first (one reviewed in-place update, nothing else of the shared base), so a changed limit or program needs no manual step. If the update cannot be made, the run stops with `shared_base_stale` before any peer is registered; `list` and `revoke` are not held up. A registration also ends when its environment is destroyed, and needs new settings after a redeploy. The new value applies to registrations made with `add` or `replace` afterwards; existing ones keep their expiry. A longer duration also means a lost or shared device keeps access for longer unless it is revoked.
+To change it, edit the value in `sandbox-kit.config.json`, then commit and push to the configured branch (through a pull request if it is protected). The workflow has no duration field of its own. The gateway enforces the limit too, with the program it runs (`scripts/operations/vpn_gateway_peers.py`), which lives in the shared base's `SandboxKit-VpnPeers` document. Deploy, and the personal VPN workflow when you `add` or `replace` a peer, bring that one document up to this commit first (one reviewed in-place update, nothing else of the shared base), so a changed limit or program needs no manual step. If the update cannot be made, the run stops with `shared_base_stale` before any peer is registered; `list` and `revoke` are not held up. A registration also ends when its environment is destroyed, and needs new settings after a redeploy. The new value applies to registrations made with `add` or `replace` afterwards; existing ones keep their expiry. A longer duration also means a lost or shared device keeps access for longer unless it is revoked.
 
 The `rdi-reference` profile states its off settings: `"esignet": {"captcha": false}`, `"optional_groups": {"esignet": false}` and `"mosip_captcha": false`.
 
@@ -192,7 +192,7 @@ terraform -chdir=terraform/bootstrap apply -state="$P/bootstrap.tfstate" "$P/boo
 > **The one-time bootstrap grants the permissions, not the workflows.** Each selecting environment gets its own policy, limited to its own load balancer and names. Without it, the preflight of `deploy`, `pause`, `resume` and `destroy` stops with `public_entry_permissions` failed (`PublicEntryPermissionsMissing`). To add public access to an environment after the bootstrap:
 > 1. Set `public_access` on it in the config. Do not push yet.
 > 2. Generate the bootstrap inputs again (with the live VPC and private subnet IDs from the account, as in step 3.4, not from an old setup folder) and plan against the **same bootstrap state**. Expect 3 IAM resources to add for the new environment: the policy `sandboxkit-public-entry-<environment>`, its attachment, and the inline policy `sandboxkit-public-entry-dns`. Investigate anything else.
-> 3. Apply that plan while no workflow is running, then commit and push the config and run `deploy`.
+> 3. Apply that plan while no workflow is running, then commit and push the config (through a pull request if the branch is protected) and run `deploy`.
 >
 > **Setup applied before 16 December 2026:** the same plan also replaces the old shared policy `sandboxkit-reference-public-entry`, its attachment and its DNS policy with the new ones (3 more to add, 3 to destroy). A published site stays up and its operations keep working before and after; do not run any while the apply is running.
 >
@@ -228,7 +228,7 @@ Review the plan before applying it. This creates the gateway, a NAT gateway and 
 - Deploy and VPN `add`/`replace` reconcile only the existing `SandboxKit-VpnPeers` SSM document. The job checks the plan and applies it under the shared guard; other resource changes are refused.
 - Gateway startup scripts, CIDRs, ports, sizing, security groups and NAT changes require an administrator to plan/apply this layer.
 - The document job needs the bootstrap's `kit-shared-document` policy. If the document or shared-base state is missing, repair the administrator setup first.
-- **Protect the configured branch:** the role trusts that repository/branch, and its document runs as root on the gateway. Require review and forbid force pushes.
+- **Protect the configured branch:** the role trusts that repository/branch, and its document runs as root on the gateway. Require pull requests and forbid force pushes. In a team, require review. If you work alone, you cannot approve your own pull request, so require passing checks instead.
 - Shared writes check the current branch head and use the shared guard. For `not_branch_head`, dispatch a new run from the current head. A commit can still land after the final check; the next deploy or peer registration reconciles the document again.
 
 **Gateway lifecycle**
@@ -271,7 +271,7 @@ The gateway receives its private IP when AWS creates it. The workflows use this 
    ```
 
 2. Set `access.private_probe_ip` in `sandbox-kit.config.json` to the verified address.
-3. Run the config check below, then commit and push the completed config to the configured branch before starting a workflow. This checks the config, not VPN reachability:
+3. Run the config check below, then commit and push the completed config to the configured branch (through a pull request if it is protected) before starting a workflow. This checks the config, not VPN reachability:
 
    ```bash
    python3 -c "import sys; sys.path.insert(0,'scripts/implementation'); import kit_machines as km; problems = km.check(); print(problems or 'config check: no problems'); sys.exit(bool(problems))"
@@ -350,7 +350,7 @@ Review the saved permissions plan, then apply it:
 terraform -chdir=terraform/bootstrap apply -state="$P/bootstrap.tfstate" "$P/permissions.tfplan"
 ```
 
-Review the plan before applying it. Existing bootstrap resources should remain unchanged; investigate any unexpected changes. Retain the updated bootstrap state and backups in `$P`.
+Review the plan before applying it. It adds the deployment permission policies. If an environment has `public_access` configured, it also **updates** that environment's public entry policy, adding one statement (`ModifyInterfaceInApprovedVpc`) limited to your VPC. Investigate any other change, and any deletion. Retain the updated bootstrap state and backups in `$P`.
 
 ## 4. Runner VPN secret
 
@@ -446,7 +446,7 @@ After deployment, **Actions > Sandbox Kit personal VPN access** asks for the dep
 | `status` | Reads the deployment: held or released, stages, the recorded workload check, locks, stored certificate expiry, and next operations. Safe at any time. |
 | `deploy` | Builds and verifies workloads, retains the environment, then publishes/probes selected public names. Failure or cancellation before retention triggers teardown. **Do not re-run a deploy**: run `destroy` if resources remain, then dispatch a new `deploy`. |
 | `pause` | Stops the hosts and keeps the disks. Disks, NAT and the gateway are still billed. |
-| `resume` | Starts the hosts and verifies the workloads. With `public_access`, it publishes the two names again and probes them. |
+| `resume` | Starts the hosts and verifies the workloads. With `public_access`, it publishes the two names again and probes them. If you use Register ID face login, then run [`face-login`](UPDATING-RUNNING-SANDBOX.md#after-a-fresh-deploy-set-up-face-login) again: the restart removes its plug-in. |
 | `verify` | Checks the workloads of a running deployment. |
 | `destroy` | **Permanently removes** the environment's resources and data. Type the selected profile again in `confirm`. Allowed at any time, also after the deploy authorization (72 hours) has expired. |
 

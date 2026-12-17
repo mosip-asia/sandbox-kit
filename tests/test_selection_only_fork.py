@@ -4,10 +4,12 @@ from pathlib import Path
 import subprocess
 import sys
 import unittest
+from unittest.mock import patch
 
 KIT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(KIT / 'scripts/implementation'))
 sys.path.insert(0, str(KIT / 'scripts/operations'))
+import foundation_runner
 import kit_environments
 
 IMPORT_ALL = r'''
@@ -37,8 +39,7 @@ def import_failures(config):
 
 def selection_only():
     config = kit_environments.load()
-    reference = next(name for name, env in config['environments'].items() if env['profile'] == 'rdi-reference')
-    del config['environments'][reference]
+    config['environments'] = {name: env for name, env in config['environments'].items() if env['profile'] != 'rdi-reference'}
     return config
 
 
@@ -61,6 +62,17 @@ class SelectionOnlyFork(unittest.TestCase):
             kit_environments.operation_scope(ref['id'], config)  # no guard or scope can be built for it
         with self.assertRaises(ValueError):
             kit_environments.reference(config)
+
+    def test_the_shared_gateway_check_needs_no_reference_environment(self):
+        config = selection_only()
+        def gateway(base):
+            return {'State': {'Name': 'running'}, 'VpcId': 'vpc-1', 'PrivateIpAddress': '10.0.1.5',
+                    'Tags': [{'Key': 'KitSharedBase', 'Value': base}, {'Key': 'KitRole', 'Value': 'wireguard'}]}
+        inputs = {'foundation': {'vpc_id': 'vpc-1', 'vpn_cidr': '10.0.1.5/32'}}
+        with patch.object(foundation_runner, 'load_config', return_value=config):
+            foundation_runner.verify_private_source(inputs, [gateway(config['shared_base']['id'])])
+            with self.assertRaisesRegex(ValueError, 'Shared access host identity'):
+                foundation_runner.verify_private_source(inputs, [gateway('another-base')])
 
     def test_the_inert_id_cannot_be_registered(self):
         config = kit_environments.load()

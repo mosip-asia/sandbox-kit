@@ -67,7 +67,10 @@ class PreflightWorkflowTests(unittest.TestCase):
         environment = next(iter(config['environments']))
         with tempfile.TemporaryDirectory() as directory:
             summary = Path(directory) / 'summary'
-            env = dict(os.environ, KIT_ENVIRONMENT=environment, RUNNER_TEMP=directory,
+            # Ignore this computer's AWS settings, so the identity check always finds no credentials.
+            clean = {name: value for name, value in os.environ.items() if not name.startswith('AWS_')}
+            env = dict(clean, AWS_CONFIG_FILE=os.devnull, AWS_SHARED_CREDENTIALS_FILE=os.devnull,
+                       AWS_EC2_METADATA_DISABLED='true', KIT_ENVIRONMENT=environment, RUNNER_TEMP=directory,
                        GITHUB_STEP_SUMMARY=str(summary), GITHUB_REPOSITORY=config['github']['repository'],
                        GITHUB_REF='refs/heads/' + config['github'].get('branch', 'main'),
                        KIT_WIREGUARD_CONFIG='sensitive-invalid-wireguard', ESIGNET_CAPTCHA_SITE_KEY='sensitive-site',

@@ -59,7 +59,7 @@ flowchart LR
 
 Use this for a reviewed route allowlist or public-entry probe change on either supported profile. The example selects Hackathon; choose `rdi-reference` for Full RDI:
 
-1. Review and test the change, commit and push it to the configured `main` branch, and wait for CI to pass on that commit. Do not move the branch head while a public run is active; some jobs refuse a run whose commit is no longer the head.
+1. Review and test the change, commit and push it to the configured `main` branch (through a pull request if it is protected), and wait for CI to pass on that commit. Do not move the branch head while a public run is active; some jobs refuse a run whose commit is no longer the head.
 2. Confirm the running deployment is retained and healthy, its profile selects both public applications, and no other deployment or application update is active. The `verify` operation checks the retained deployment before changing its entry.
 3. In **Sandbox Kit orchestrator**, start a new run with `operation=verify`, `profile=hackathon-small`, and `retry_public_entry` checked. For your own repository, replace `<owner>/<repository>` in:
 
